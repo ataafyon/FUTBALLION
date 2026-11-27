@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DemoMatch } from "@/features/demo-match/DemoMatch";
 
 export default function Home() {
@@ -14,6 +15,12 @@ export default function Home() {
           Eşit başla. Efsane bitir.
         </p>
       </div>
+      <Link
+        href="/kulup"
+        className="rounded-lg border border-brand-green bg-brand-deep px-6 py-3 font-display font-bold italic text-brand-lime hover:underline"
+      >
+        Oyuna gir
+      </Link>
       <DemoMatch />
     </main>
   );
