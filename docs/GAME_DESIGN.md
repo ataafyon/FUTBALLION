@@ -4,77 +4,143 @@
 > **Kesin** = ekip karar verdi. **Öneri** = varsayılan değer; denerken değişebilir.
 
 ## Özet
-Arkadaşlar bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Her oyuncu bir kulübü yönetir: kadro, detaylı taktik, antrenman, açık artırmalı transferler ve finans. Maçlar 2 günde bir saat 21:00'de sunucuda otomatik oynanır. Sezon bitince küme düşme/çıkma olur ve aynı kulüple yeni sezon başlar.
+Oyunda gerçek takım ve gerçek oyuncu yoktur. Her menajer **kendi kulübünü sıfırdan kurar**: kulüp adı, logo ve **tüm özellikleri 50/100 olan 25 oyuncu**. Böylece herkes tamamen eşit başlar. Fark; yönetim, taktik, antrenman, tesisler ve transferlerle oluşur.
 
-## 1. Dünya ve ligler — Kesin
+Menajerler bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Maçlar 2 günde bir saat 21:00'de sunucuda oynanır. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
+
+## 1. Kulüp kurma — Kesin
+- Gerçek kulüp, gerçek oyuncu ve gerçek isim/logo **yoktur**.
+- Menajer kulübün **adını** ve **kısaltmasını** girer (ör. "Yıldızspor", "YLD").
+- **Logo** iki şekilde yapılır (ikisi de var):
+  - **Oyun içi logo editörü** (varsayılan): arma şekli, renkler, desen, simge ve kısaltma.
+  - **Resim yükleme**: menajer kendi resmini yükler.
+    - Öneri: PNG/JPG/WEBP, en fazla 1 MB, kare olarak kırpılır.
+    - Gerçek bir kulübün logosu veya uygunsuz içerik yasaktır; "bildir" butonu olur ve yönetici logoyu kaldırabilir.
+- Öneri: forma renkleri (ev/deplasman) de seçilir.
+- Bir kişi her dünyada tek kulüp yönetir.
+
+## 2. Kadro oluşturma — Kesin
+- Her menajer **tam olarak 25 oyuncu** oluşturur: ne eksik ne fazla. 25 olmadan kurulum bitmez.
+- Mevki dağılımı serbesttir: istediği sayıda, istediği mevkide oyuncu oluşturabilir.
+  - Öneri: en az 2 kaleci zorunlu olsun, böylece maç oynanabilir kalır.
+- Oyuncu başına seçilenler:
+  - isim ve soyisim
+  - mevki
+  - **yaş (17–34 arası)**
+  - forma numarası
+  - görünüm (öneri: ten, saç ve yüz seçenekleri)
+- **Tüm oyuncuların tüm özellikleri 50/100** ile başlar. Özellik puanı dağıtma yoktur.
+- **Düzenleme sadece kuruluşta** yapılır.
+  - Lig başladıktan sonra mevki, yaş ve özellikler kilitlenir.
+  - Sonrasında sadece isim, forma numarası ve görünüm değişebilir.
+- Yeni katılan menajer kurduğu kulüple ligdeki bir **bot kulübün yerine** geçer. Öneri: başlangıçta 3. Lig.
+
+### Yaş dengesi — Öneri (testle ayarlanacak)
+Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
+
+| Yaş | Gelişim | Deneyim | Gerileme / kariyer |
+|---|---|---|---|
+| 17–21 | Hızlı | Düşük: kritik anlarda daha çok hata | Uzun kariyer |
+| 22–29 | Orta | Orta | Dengeli |
+| 30–34 | Yok | Yüksek: moral ve takım uyumu bonusu, daha az kart | Düşüş başlar, emeklilik yakın |
+
+- Öneri: 35 yaşından sonra emeklilik ihtimali başlar.
+
+## 3. Oyuncu özellikleri — Kesin: hepsi 50'den başlar
+Özellikler 1–100 arasıdır. Liste aşağıdadır (öneri; motor geliştikçe netleşir):
+
+| Grup | Özellikler |
+|---|---|
+| Hücum | bitiricilik, şut gücü, pas, dribbling, orta |
+| Savunma | top kapma, markaj, kafa vuruşu |
+| Fizik | hız, güç, dayanıklılık |
+| Zihinsel | pozisyon alma, karar verme, liderlik |
+| Kaleci | refleks, elle oyun, kaleci pozisyonu |
+
+- Genel güç (`rating`), oyuncunun mevkisine göre özelliklerinin ağırlıklı ortalamasıdır.
+- Mevkisinde oynamayan oyuncu performans kaybı yaşar (öneri).
+- Ek durum alanları: kondisyon (0–100), moral, sakatlık, kart cezası, maaş, sözleşme.
+
+## 4. Dünya ve ligler — Kesin
 - Bir **dünya** = 3 lig: **1. Lig, 2. Lig, 3. Lig**. Her ligde **16 takım** var, toplam 48 kulüp.
-- İnsanların yönetmediği kulüpleri **bot** yönetir. Lig her zaman doludur.
-- Yeni katılan menajer, bir bot kulübü devralır. Öneri: başlangıçta 3. Lig'den bir kulüp seçer.
-- Menajer oyundan ayrılırsa veya uzun süre girmezse kulübü bota geçer. Öneri: 14 gün.
-- Kulüp ve oyuncu isimleri kurgusaldır.
+- İnsanların yönetmediği yerleri **bot kulüpler** doldurur.
+  - Bot kulüpler de 25 oyuncu, tüm özellikleri 50 ve kurgusal isimlerle otomatik oluşturulur.
+- Menajer ayrılırsa veya uzun süre girmezse kulübü bota geçer. Öneri: 14 gün.
 
-## 2. Takvim — Kesin
-- Maçlar **2 günde bir, saat 21:00'de** (Türkiye saati, Europe/Istanbul) oynanır.
+## 5. Takvim — Kesin
+- Maçlar **2 günde bir, saat 21:00'de** (Europe/Istanbul) oynanır.
 - Çift devreli lig: 16 takım → **30 hafta** → sezon yaklaşık **60 gün** sürer.
-- Maçlar sunucuda oynanır. Sonuç seed ile hesaplanır ve kaydedilir, tekrar hesaplansa da değişmez.
-- Maç saatinden önceki son kadro ve taktik geçerlidir. Öneri: maça 5 dakika kala kilitlenir.
-- Öneri: sezon arası 4 gün (transfer dönemi ve yeni fikstür).
+- Maçlar sunucuda, seed ile oynanır; sonuç tekrar hesaplansa da değişmez.
+- Öneri: kadro ve taktik maça 5 dakika kala kilitlenir.
+- Öneri: sezon arası 4 gün.
 
-## 3. Sezon sonu — Kesin
-- 1. Lig'in şampiyonu dünya şampiyonudur.
-- **Son 3 takım bir alt lige düşer, ilk 3 takım bir üst lige çıkar** (1↔2 ve 2↔3 arasında).
+## 6. Sezon sonu — Kesin
+- 1. Lig şampiyonu dünya şampiyonudur.
+- **Son 3 takım bir alt lige düşer, ilk 3 takım bir üst lige çıkar.**
 - Puanlama: galibiyet 3, beraberlik 1, mağlubiyet 0. Eşitlikte sırasıyla averaj, atılan gol, ikili maçlar.
-- Yeni sezonda kadrolar korunur; oyuncular 1 yaş büyür, sözleşmeler 1 yıl azalır.
-- Öneri: kademeye göre sezon sonu para ödülü ve TV geliri (1. Lig > 2. Lig > 3. Lig).
+- Kadrolar korunur; oyuncular 1 yaş büyür.
+- Öneri: kademeye göre para ödülü ve TV geliri.
 
-## 4. Oyuncular — Kesin + Öneri
-- Mevkiler: GK, DF, MF, FW (ileride LB/CB/RB, DM/CM/AM, LW/RW/ST'ye ayrılabilir).
-- Genel güç `rating` 1–100 arası. Öneri: alt özellikler (hücum, savunma, pas, hız, kondisyon) ileride eklenecek.
-- Ek alanlar: yaş, kondisyon (0–100), moral, potansiyel, maaş, sözleşme süresi, piyasa değeri.
-- Öneri: kadro en az 16, en fazla 25 oyuncu.
-
-## 5. Gelişim ve antrenman — Kesin
-- Genç oyuncular antrenman ve maç süresiyle gelişir; potansiyellerini aşamazlar.
-- Öneri: 30 yaşından sonra yavaş düşüş, 33 yaşından sonra hızlı düşüş.
+## 7. Gelişim ve antrenman — Kesin
+- Özellikler antrenman ve maç süresiyle gelişir (yaş tablosuna göre), yaşlılıkta düşer.
 - Antrenman yoğunluğu (düşük/orta/yüksek): yükseldikçe gelişim artar, ama kondisyon düşer ve sakatlık riski artar.
+- **Antrenman sahası** seviyesi gelişim hızını artırır (bkz. Tesisler).
+- Öneri: antrenmanda odak seçilebilir (hücum/savunma/fizik/zihinsel/kaleci).
 
-## 6. Sakatlık ve kartlar — Kesin
-- Maçta sakatlık olabilir; sakat oyuncu belli bir süre (maç sayısı) oynayamaz.
-- Sarı ve kırmızı kart var. Kırmızı kart: 1 maç ceza (öneri). Sarı kart birikimi: 5 sarı = 1 maç ceza (öneri).
-- Düşük kondisyon ve yüksek tempo/pres sakatlık riskini artırır.
+## 8. Sakatlık ve kartlar — Kesin
+- Maçta sakatlık olabilir; sakat oyuncu belli sayıda maç oynayamaz.
+- **Fizik tedavi kliniği** seviyesi iyileşme süresini kısaltır.
+- Sarı ve kırmızı kart var. Öneri: kırmızı kart 1 maç ceza; 5 sarı kart 1 maç ceza.
 
-## 7. Taktik — Kesin: detaylı (adım adım geliştirilecek)
-Hedef seviye **detaylı**. Sırayla eklenecek:
+## 9. Taktik — Kesin: detaylı (adım adım)
 1. **Temel:** diziliş (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2…), ilk 11 ve yedekler.
-2. **Takım talimatları:** oyun tarzı (hücum / dengeli / savunma), pres yoğunluğu, tempo, savunma hattı yüksekliği, paslaşma (kısa / uzun).
+2. **Takım talimatları:** oyun tarzı, pres, tempo, savunma hattı, pas tipi.
 3. **Oyuncu talimatları:** ileri çık / geride kal, serbest rol, adam markajı.
 4. **Duran toplar:** penaltı, frikik ve korner kullanıcısı.
-5. **Maç planı:** önceden kurallar, örneğin "60'ta gerideysek hücuma geç, X yerine Y girsin". Maç sunucuda oynandığı için canlı müdahale yok; plan önceden yapılır.
+5. **Maç planı:** önceden belirlenen kurallar, ör. "60'ta gerideysek hücuma geç, X yerine Y girsin".
 
-Her taktik seçimi motorda **ölçülebilir bir etki** yaratmalıdır ve bir avantajı varsa bedeli de olmalıdır (ör. yüksek pres → daha fazla top kapma, ama kondisyon düşer).
+Her taktik seçiminin motorda ölçülebilir bir etkisi ve bir bedeli olmalıdır.
 
-## 8. Transfer — Kesin: açık artırma
-- Menajer oyuncusunu **açık artırmaya** çıkarır ve bir başlangıç fiyatı belirler.
-- Açık artırma **24 saat** sürer. Süre bitince en yüksek teklifi veren oyuncuyu alır.
-- Öneri: son 5 dakikada teklif gelirse süre 5 dakika uzar (son saniye kapma önlemi).
-- Teklif veren kulübün bütçesi teklif tutarını karşılamalıdır. Öneri: teklif tutarı bütçede "bloke" edilir.
-- Kulüpsüz (serbest) oyuncular ve bot kulüplerin satışları da açık artırmaya düşer.
-- Kadro sınırı aşılamaz (25).
-- Öneri: transferler sadece belirli dönemlerde değil, her zaman açık olacak (basitlik için). Tartışılabilir.
+## 10. Tesisler — Kesin: tesis yönetimi var
+Her kulüp tüm tesislere **seviye 1** ile başlar. Herkes eşittir.
 
-## 9. Finans — Öneri (tamamı denenip ayarlanacak)
-- Gelirler: bilet (iç saha maçları), TV payı (kademeye göre), sezon sonu ödülü, oyuncu satışı.
-- Giderler: maaşlar (her maç günü düşer), antrenman tesisi.
-- Bütçe eksiye düşerse transfer yapılamaz.
-- Öneri: stadyum ve tesis geliştirme Aşama 3–4'te gelecek.
+| Tesis | Ne işe yarar |
+|---|---|
+| **Stadyum** | Kapasite artar → bilet geliri. Öneri: iç saha avantajı da biraz artar. |
+| **Antrenman sahası** | Oyuncu gelişim hızı artar. |
+| **Fizik tedavi kliniği** | Sakatlık süresi kısalır, sakatlık riski azalır. |
+| **Kondisyon merkezi** (öneri) | Maçlar arası kondisyon daha hızlı yenilenir. |
+| **Taraftar mağazası** (öneri) | Ek gelir (forma, ürün satışı). |
+| **Gençlik akademisi** (öneri) | Ara sıra genç oyuncu üretir. Kadro sınırı ve "50 eşitliği" ile nasıl uyacağı açık soru. |
 
-## 10. Hile ve adalet — Kesin
-- Maç, para ve transfer gibi tüm önemli hesaplar **sunucuda** yapılır; tarayıcıya güvenilmez.
-- Bir kişi her dünyada tek kulüp yönetebilir.
+Geliştirme kuralları (öneri, dengelenecek):
+- Seviyeler **1–10**. Her seviye bir öncekinden pahalıdır.
+- Geliştirme hem **para** hem **inşaat süresi** ister. Öneri: seviye 2 için 1 gün, seviye 10 için 10 gün.
+- Aynı anda tek inşaat yapılabilir.
+- Stadyum inşaatı sırasında kapasite düşmez (basitlik için).
+- Tesislerin bakım gideri olur; yüksek seviye = yüksek gider.
+
+## 11. Transfer — Kesin: açık artırma
+- Menajer oyuncusunu **açık artırmaya** çıkarır ve başlangıç fiyatı belirler.
+- Açık artırma **24 saat** sürer; en yüksek teklif kazanır.
+  - Öneri: son 5 dakikada teklif gelirse süre 5 dakika uzar.
+- Teklif tutarı bütçede bloke edilir.
+- Bot kulüplerin oyuncuları da zaman zaman açık artırmaya düşer.
+- Kadro limiti: kuruluşta tam 25 oyuncu. Sezon içinde öneri: **en az 18, en fazla 30**.
+
+## 12. Finans — Öneri (dengelenecek)
+- Herkes **aynı başlangıç bütçesiyle** başlar.
+- Gelirler: bilet (stadyum), TV payı (kademeye göre), sezon sonu ödülü, taraftar mağazası, oyuncu satışı.
+- Giderler: maaşlar (her maç günü), tesis bakımı, tesis inşaatı.
+- Bütçe eksiye düşerse transfer ve inşaat yapılamaz.
+
+## 13. Hile ve adalet — Kesin
+- Maç, para, transfer, inşaat ve antrenman hesaplarının hepsi **sunucuda** yapılır; tarayıcıya güvenilmez.
+- Kadro kuralları (25 oyuncu, tüm özellikler 50, yaş 17–34) sunucuda da doğrulanır.
 
 ## Açık sorular
-- Başlangıç bütçesi ve maaş seviyeleri ne olsun? (ilk dengeleme testlerinde karar)
-- Gençlik akademisi olsun mu?
+- Başlangıç bütçesi, maaşlar ve tesis fiyatları ne olsun? (dengeleme testleri)
+- Gençlik akademisi olsun mu; olursa kadro sınırıyla nasıl uyar?
+- Oyuncu potansiyeli herkes için aynı mı, yoksa yaşa mı bağlı?
 - Bir kişi birden fazla dünyaya katılabilsin mi?
-- Kupa turnuvası (lig dışı eleme) olsun mu?
-- Lig içi sohbet / bildirim kanalı ne olsun?
+- Kupa turnuvası olsun mu?
