@@ -1,4 +1,4 @@
-import type { Player, Position, Team } from "@futballion/shared";
+import type { MatchPlayer, Position, Team } from "@futballion/shared";
 
 // Kurgusal örnek takımlar — sadece motorun çalıştığını göstermek için.
 // Gerçek veri ileride veritabanından (Supabase) gelecek.
@@ -6,12 +6,11 @@ import type { Player, Position, Team } from "@futballion/shared";
 const FORMATION: Position[] = ["GK", "DF", "DF", "DF", "DF", "MF", "MF", "MF", "FW", "FW", "FW"];
 
 function makeTeam(id: string, name: string, names: string[], baseRating: number): Team {
-  const lineup: Player[] = FORMATION.map((position, i) => ({
+  const lineup: MatchPlayer[] = FORMATION.map((position, i) => ({
     id: `${id}-${i}`,
     name: names[i] ?? `Oyuncu ${i + 1}`,
     position,
     rating: baseRating + ((i * 7) % 9) - 4,
-    age: 20 + ((i * 5) % 13),
   }));
   return { id, name, lineup };
 }

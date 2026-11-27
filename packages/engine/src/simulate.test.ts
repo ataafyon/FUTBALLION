@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { Player, Position, Team } from "@futballion/shared";
+import type { MatchPlayer, Position, Team } from "@futballion/shared";
 import { simulateMatch } from "./simulate";
 
 const FORMATION: Position[] = ["GK", "DF", "DF", "DF", "DF", "MF", "MF", "MF", "FW", "FW", "FW"];
 
 function makeTeam(id: string, rating: number): Team {
-  const lineup: Player[] = FORMATION.map((position, i) => ({
+  const lineup: MatchPlayer[] = FORMATION.map((position, i) => ({
     id: `${id}-${i}`,
     name: `${id} Oyuncu ${i + 1}`,
     position,
     rating,
-    age: 25,
   }));
   return { id, name: id, lineup };
 }

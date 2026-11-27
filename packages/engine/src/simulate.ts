@@ -1,4 +1,4 @@
-import type { MatchEvent, MatchResult, Player, Team } from "@futballion/shared";
+import type { MatchEvent, MatchPlayer, MatchResult, Team } from "@futballion/shared";
 import { createRng } from "./rng";
 
 /** Ev sahibi avantajı (güce eklenen puan). */
@@ -6,7 +6,7 @@ const HOME_ADVANTAGE = 3;
 /** Maç başına ortalama atak sayısı (her takım için). */
 const ATTACKS_PER_TEAM = 12;
 
-function average(players: Player[], filter: (p: Player) => boolean): number {
+function average(players: MatchPlayer[], filter: (p: MatchPlayer) => boolean): number {
   const list = players.filter(filter);
   if (list.length === 0) return 30;
   return list.reduce((sum, p) => sum + p.rating, 0) / list.length;
@@ -29,8 +29,8 @@ export function teamStrength(team: Team): TeamStrength {
   };
 }
 
-function pickScorer(team: Team, rng: () => number): Player | undefined {
-  const weights: Record<Player["position"], number> = { FW: 6, MF: 3, DF: 1, GK: 0 };
+function pickScorer(team: Team, rng: () => number): MatchPlayer | undefined {
+  const weights: Record<MatchPlayer["position"], number> = { FW: 6, MF: 3, DF: 1, GK: 0 };
   const total = team.lineup.reduce((s, p) => s + weights[p.position], 0);
   let roll = rng() * total;
   for (const p of team.lineup) {

@@ -1,0 +1,47 @@
+// Oyun kurallarının sayısal karşılıkları. Kaynak: docs/GAME_DESIGN.md
+// Bir değer değişecekse önce GAME_DESIGN.md güncellenir, sonra burası.
+
+// --- Kadro (GAME_DESIGN §2) ---
+/** Kuruluşta oluşturulması zorunlu oyuncu sayısı: ne eksik ne fazla. */
+export const SQUAD_SIZE_AT_CREATION = 25;
+/** Öneri: kuruluşta en az bu kadar kaleci. */
+export const MIN_GOALKEEPERS_AT_CREATION = 2;
+/** Öneri: sezon içi kadro sınırları (transferlerden sonra). */
+export const SQUAD_MIN_IN_SEASON = 18;
+export const SQUAD_MAX_IN_SEASON = 30;
+
+export const PLAYER_MIN_AGE = 17;
+export const PLAYER_MAX_AGE = 34;
+
+// --- Özellikler (GAME_DESIGN §3) ---
+export const ATTRIBUTE_MIN = 1;
+export const ATTRIBUTE_MAX = 100;
+/** Herkes eşit başlar: tüm özellikler bu değerle başlar. */
+export const STARTING_ATTRIBUTE = 50;
+
+// --- Dünya ve lig (GAME_DESIGN §4–6) ---
+export const LEAGUES_PER_WORLD = 3;
+export const CLUBS_PER_LEAGUE = 16;
+/** Çift devre: (16 - 1) × 2 */
+export const ROUNDS_PER_SEASON = (CLUBS_PER_LEAGUE - 1) * 2;
+export const MATCH_INTERVAL_DAYS = 2;
+export const MATCH_KICKOFF_TIME = "21:00";
+export const MATCH_TIMEZONE = "Europe/Istanbul";
+/** Her lig arasında düşen ve çıkan takım sayısı. */
+export const PROMOTION_RELEGATION_SPOTS = 3;
+export const POINTS_FOR_WIN = 3;
+export const POINTS_FOR_DRAW = 1;
+export const POINTS_FOR_LOSS = 0;
+
+// --- Tesisler (GAME_DESIGN §10) ---
+export const FACILITY_MIN_LEVEL = 1;
+export const FACILITY_MAX_LEVEL = 10;
+
+// --- Transfer (GAME_DESIGN §11) ---
+export const AUCTION_DURATION_HOURS = 24;
+/** Öneri: son dakikalarda teklif gelirse süre bu kadar uzar. */
+export const AUCTION_EXTENSION_MINUTES = 5;
+
+// --- Diğer ---
+/** Öneri: bu kadar gün girmeyen menajerin kulübü bota geçer. */
+export const INACTIVE_MANAGER_DAYS = 14;
