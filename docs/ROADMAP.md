@@ -11,10 +11,12 @@ Görev kartları: [TASKS-ASAMA-1.md](TASKS-ASAMA-1.md)
 - Ortak tipler ve veritabanı tabloları (önce bunlar)
 - Hesap: kayıt/giriş
 - Dünya: 3 lig × 16 kulüp üret, bot kulüp devral
-- Kurgusal kulüp/oyuncu üretici
+- Takım kurma sihirbazı: kulüp adı, tam 25 oyuncu, tüm özellikler 50
+- Logo editörü ve logo yükleme
+- Bot kulüp üretici
 - Fikstür (çift devre) ve puan tablosu
-- Motor: diziliş + takım talimatlarının etkisi
-- Arayüz kabuğu ve kadro ekranı
+- Motor: özellikler, diziliş ve takım talimatlarının etkisi
+- Marka temalı arayüz kabuğu ve kadro ekranı
 
 ## Aşama 2 — Oyun döngüsü
 - Zamanlayıcı: 2 günde bir 21:00'de maçları sunucuda oynat
@@ -27,6 +29,7 @@ Görev kartları: [TASKS-ASAMA-1.md](TASKS-ASAMA-1.md)
 - 24 saatlik açık artırmalı transfer pazarı
 - Bütçe, maaşlar, bilet ve TV gelirleri
 - Antrenman ve oyuncu gelişimi/yaşlanma
+- Tesis yönetimi: stadyum, antrenman sahası, fizik tedavi kliniği ve diğerleri (seviye 1–10, para ve inşaat süresi)
 - Sezon sonu: küme düşme/çıkma, yeni sezon
 
 ## Aşama 4 — Derinlik ve cilalama

@@ -1,26 +1,26 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Marka renkleri — kaynak: docs/BRAND.md. Rastgele renk yerine bunları kullanın
+   (ör. bg-brand-charcoal, text-brand-lime, border-brand-green). */
+@theme {
+  --color-brand-deep: #0b3d2e;
+  --color-brand-green: #1f7a4e;
+  --color-brand-lime: #a6ff4d;
+  --color-brand-gold: #d4af37;
+  --color-brand-silver: #c9d1d9;
+  --color-brand-charcoal: #0e0f14;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--color-brand-charcoal);
+  --color-foreground: var(--color-brand-silver);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-display: var(--font-exo2);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
