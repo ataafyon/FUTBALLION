@@ -1,0 +1,9 @@
+# Ortak dosyalar — bu yollara dokunan PR'lar belirtilen kişilerin onayını ister.
+# GitHub kullanıcı adlarınızı aşağıya yazın (örn. @kullaniciadi) ve
+# repo ayarlarında "Require review from Code Owners" açın.
+#
+# /packages/shared/        @SAHIP1
+# /supabase/migrations/    @SAHIP1
+# /AGENTS.md               @SAHIP1 @SAHIP2
+# /.github/                @SAHIP1
+# /package.json            @SAHIP1
