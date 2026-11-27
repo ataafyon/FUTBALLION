@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Exo_2, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -12,16 +12,24 @@ const geistMono = Geist_Mono({
   subsets: ["latin", "latin-ext"],
 });
 
+// Başlık yazı tipi (docs/BRAND.md). Kullanım: className="font-display"
+const exo2 = Exo_2({
+  variable: "--font-exo2",
+  subsets: ["latin", "latin-ext"],
+  weight: ["700", "800"],
+  style: ["normal", "italic"],
+});
+
 export const metadata: Metadata = {
   title: "FUTBALLION",
-  description: "Arkadaşlarınla online futbol menajerliği",
+  description: "Eşit başla. Efsane bitir. Arkadaşlarınla online futbol menajerliği.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="tr"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${exo2.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
