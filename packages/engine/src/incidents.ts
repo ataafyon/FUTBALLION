@@ -1,4 +1,4 @@
-import type { MatchEvent, TeamInstructions } from "@futballion/shared";
+import type { TeamInstructions } from "@futballion/shared";
 import type { SimulationPlayer } from "./tactics";
 
 export const INCIDENT_EFFECTS = {
@@ -15,35 +15,22 @@ export const INCIDENT_EFFECTS = {
   maxInjuryMatchesOut: 3,
 } as const;
 
-type Incident = Pick<MatchEvent, "type" | "playerId" | "matchesOut">;
-
-export function rollIncident(
-  player: SimulationPlayer,
-  pressing: TeamInstructions["pressing"],
-  booked: boolean,
-  lineupShare: number,
-  roll: number,
-  severityRoll: number,
-): Incident[] {
+export function prepareIncidentRisk(player: SimulationPlayer, pressing: TeamInstructions["pressing"]) {
   const effects = INCIDENT_EFFECTS;
   const condition = Math.min(100, Math.max(0, player.condition ?? 100));
   const fatigue = 1 - condition / 100;
-  const exposure = effects.pressing[pressing] * lineupShare;
+  const pressingMultiplier = effects.pressing[pressing];
   const experience = (player.age ?? 0) >= effects.experience.minAge ? effects.experience.cardMultiplier : 1;
-  const cardRisk = exposure * experience * (1 + fatigue * effects.maxConditionIncrease.cards);
-  const directRed = effects.base.directRed * cardRisk;
-  const yellow = effects.base.yellow * cardRisk * (booked ? effects.bookedMultiplier : 1);
-  const injury = effects.base.injury * exposure * (1 + fatigue * effects.maxConditionIncrease.injury);
-  const playerId = player.id;
-  const red: Incident = { type: "red", playerId, matchesOut: effects.redMatchesOut };
+  const cardFatigue = 1 + fatigue * effects.maxConditionIncrease.cards;
+  const injuryFatigue = 1 + fatigue * effects.maxConditionIncrease.injury;
 
-  if (roll < injury) {
-    return [{ type: "injury", playerId, matchesOut: 1 + Math.floor(severityRoll * effects.maxInjuryMatchesOut) }];
-  }
-  if (roll < injury + directRed) return [red];
-  if (roll < injury + directRed + yellow) {
-    const booking: Incident = { type: "yellow", playerId };
-    return booked ? [booking, red] : [booking];
-  }
-  return [];
+  return (lineupShare: number) => {
+    // Yuvarlama farkı oluşmaması için eski çarpım ve toplam sırasını koru.
+    const exposure = pressingMultiplier * lineupShare;
+    const cardRisk = exposure * experience * cardFatigue;
+    const injury = effects.base.injury * exposure * injuryFatigue;
+    const red = injury + effects.base.directRed * cardRisk;
+    const yellow = effects.base.yellow * cardRisk;
+    return { injury, red, yellow: red + yellow, bookedYellow: red + yellow * effects.bookedMultiplier };
+  };
 }

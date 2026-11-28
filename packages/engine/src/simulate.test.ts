@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TEAM_INSTRUCTIONS, type Position } from "../../shared/src/index";
+import { DEFAULT_TEAM_INSTRUCTIONS, type Position } from "@futballion/shared";
 import { simulateMatch, simulateMatchWithTactics } from "./simulate";
 import type { SimulationPlayer, SimulationTeam } from "./tactics";
 
