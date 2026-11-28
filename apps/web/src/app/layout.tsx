@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Exo_2, Geist, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/features/notifications/ToastProvider";
 import "./globals.css";
@@ -24,6 +24,13 @@ const exo2 = Exo_2({
 export const metadata: Metadata = {
   title: "FUTBALLION",
   description: "Eşit başla. Efsane bitir. Arkadaşlarınla online futbol menajerliği.",
+  // iPhone'da "Ana Ekrana Ekle" ile açılınca adres çubuğu olmadan, uygulama gibi açılır.
+  appleWebApp: { capable: true, title: "FUTBALLION", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0e0f14",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
