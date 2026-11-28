@@ -16,6 +16,7 @@
     "@futballion/engine": "workspace:*",
     "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
+    "@futballion/match-script": "workspace:*",
     "@futballion/matchday": "workspace:*",
     "@futballion/news": "workspace:*",
     "@futballion/schedule": "workspace:*",
@@ -24,11 +25,14 @@
     "@futballion/training": "workspace:*",
     "@futballion/transfer": "workspace:*",
     "@futballion/worldgen": "workspace:*",
+    "@react-three/drei": "^10.7.0",
+    "@react-three/fiber": "^9.5.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "three": "^0.183.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
@@ -36,6 +40,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.183.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
