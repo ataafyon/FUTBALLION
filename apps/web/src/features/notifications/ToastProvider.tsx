@@ -5,7 +5,7 @@
 //   toast.success("Taktik kaydedildi");   toast.error("Teklifin geçildi!");   toast.info("İnşaat tamamlandı");
 // Provider app/layout.tsx içinde tüm sayfaları sarar.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { addToast, removeToast, TOAST_DURATION_MS, type Toast, type ToastKind } from "./lib/queue";
 
 export interface ToastApi {
@@ -15,6 +15,9 @@ export interface ToastApi {
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
+
+/** Bildirim kimlikleri için artan sayaç (sadece tarayıcıda kullanılır). */
+let nextToastId = 1;
 
 export function useToast(): ToastApi {
   const api = useContext(ToastContext);
@@ -65,13 +68,12 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: (id: number) => 
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const nextId = useRef(1);
 
   const close = useCallback((id: number) => setToasts((q) => removeToast(q, id)), []);
 
   const api = useMemo<ToastApi>(() => {
     const push = (kind: ToastKind) => (message: string) => {
-      const id = nextId.current++;
+      const id = nextToastId++;
       setToasts((q) => addToast(q, { id, kind, message }));
     };
     return { success: push("success"), error: push("error"), info: push("info") };
