@@ -193,6 +193,9 @@ importers:
       '@futballion/league':
         specifier: workspace:*
         version: link:../../packages/league
+      '@futballion/matchday':
+        specifier: workspace:*
+        version: link:../../packages/matchday
       '@futballion/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -303,6 +306,28 @@ importers:
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
+  packages/matchday:
+    dependencies:
+      '@futballion/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@futballion/league':
+        specifier: workspace:*
+        version: link:../league
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@futballion/worldgen':
+        specifier: workspace:*
+        version: link:../worldgen
     devDependencies:
       typescript:
         specifier: ^5.9.0
