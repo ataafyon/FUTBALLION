@@ -10,10 +10,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@futballion/achievements": "workspace:*",
     "@futballion/engine": "workspace:*",
     "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
     "@futballion/matchday": "workspace:*",
+    "@futballion/news": "workspace:*",
     "@futballion/shared": "workspace:*",
     "@futballion/training": "workspace:*",
     "@futballion/worldgen": "workspace:*",
