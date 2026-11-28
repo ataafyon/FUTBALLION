@@ -11,9 +11,15 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@futballion/achievements": "workspace:*",
     "@futballion/engine": "workspace:*",
+    "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
+    "@futballion/matchday": "workspace:*",
+    "@futballion/news": "workspace:*",
     "@futballion/shared": "workspace:*",
+    "@futballion/stats": "workspace:*",
+    "@futballion/training": "workspace:*",
     "@futballion/worldgen": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
