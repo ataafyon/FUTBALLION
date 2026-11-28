@@ -1,7 +1,9 @@
 "use client"; // Hata sınırları istemci bileşeni olmalı
 
 import { useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import "@/features/layout/stadium-theme.css";
 
 /** Hakem düdüğü (sadece marka renkleri). */
 function WhistleIcon() {
@@ -22,17 +24,18 @@ export default function RootError({ error, retry }: { error: unknown; retry: () 
   }, [error]);
 
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
+    <main className="oyun-sahne flex flex-1 items-center justify-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <section
         role="alert"
         className="w-full max-w-md rounded-2xl border border-brand-green bg-brand-deep px-6 py-10 text-center"
       >
+        <Image src="/brand/arma.webp" alt="FUTBALLION" width={268} height={283} className="mx-auto mb-4 h-12 w-auto" />
         <WhistleIcon />
         <h1 className="mt-4 font-display text-3xl font-extrabold italic uppercase tracking-wide text-brand-silver">
           Faul! Bir şeyler ters gitti
         </h1>
         <p className="mt-3 text-brand-silver">
-          Beklenmeyen bir hata oldu. Tekrar dene; sorun sürerse biraz sonra yeniden gel.
+          Beklenmeyen bir hata oldu. Tekrar dene. Sorun sürerse biraz sonra yeniden gel.
         </p>
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
           <button
