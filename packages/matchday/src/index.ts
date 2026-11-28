@@ -6,6 +6,7 @@ import { buildMatchTeam } from "./lineup";
 import { updateMatchSquad } from "./player-state";
 
 export { buildMatchTeam } from "./lineup";
+export { startNextLocalSeason } from "./season-transition";
 
 export interface SeasonClub {
   id: string;
