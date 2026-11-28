@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { withSuffix, type GrammaticalCase } from "./suffix";
+
+// [isim, ilgi (-in), belirtme (-i), yönelme (-e), bulunma (-de), ayrılma (-den)]
+const CASES: [string, string, string, string, string, string][] = [
+  // Kalın ünlü, ünsüzle biten
+  ["Şafakspor", "Şafakspor'un", "Şafakspor'u", "Şafakspor'a", "Şafakspor'da", "Şafakspor'dan"],
+  // İyelik ekli tamlama: "n" kaynaştırması
+  ["Poyraz Gücü", "Poyraz Gücü'nün", "Poyraz Gücü'nü", "Poyraz Gücü'ne", "Poyraz Gücü'nde", "Poyraz Gücü'nden"],
+  ["Mavi Dalga İdman Yurdu", "Mavi Dalga İdman Yurdu'nun", "Mavi Dalga İdman Yurdu'nu", "Mavi Dalga İdman Yurdu'na", "Mavi Dalga İdman Yurdu'nda", "Mavi Dalga İdman Yurdu'ndan"],
+  // Kısaltma: harf adına göre ("ka")
+  ["Lodos SK", "Lodos SK'nın", "Lodos SK'yı", "Lodos SK'ya", "Lodos SK'da", "Lodos SK'dan"],
+  ["Kartal FK", "Kartal FK'nın", "Kartal FK'yı", "Kartal FK'ya", "Kartal FK'da", "Kartal FK'dan"],
+  // İnce ünlü + sert ünsüz (k → te/ten)
+  ["Yıldız Gençlik", "Yıldız Gençlik'in", "Yıldız Gençlik'i", "Yıldız Gençlik'e", "Yıldız Gençlik'te", "Yıldız Gençlik'ten"],
+  // Ünlüyle biten tek kelime: "y" kaynaştırması
+  ["Marmara", "Marmara'nın", "Marmara'yı", "Marmara'ya", "Marmara'da", "Marmara'dan"],
+  // İnce yuvarlak ünlü
+  ["Gölcük", "Gölcük'ün", "Gölcük'ü", "Gölcük'e", "Gölcük'te", "Gölcük'ten"],
+  // Çok kelimeli ama ünsüzle biten: tamlama sayılmaz; p sert ünsüz
+  ["Poyraz Ordusu Kulüp", "Poyraz Ordusu Kulüp'ün", "Poyraz Ordusu Kulüp'ü", "Poyraz Ordusu Kulüp'e", "Poyraz Ordusu Kulüp'te", "Poyraz Ordusu Kulüp'ten"],
+  ["Lodosspor", "Lodosspor'un", "Lodosspor'u", "Lodosspor'a", "Lodosspor'da", "Lodosspor'dan"],
+];
+
+const ORDER: GrammaticalCase[] = ["genitive", "accusative", "dative", "locative", "ablative"];
+
+describe("withSuffix", () => {
+  for (const [name, ...expected] of CASES) {
+    it(`${name} için ekler doğru`, () => {
+      expect(ORDER.map((c) => withSuffix(name, c))).toEqual(expected);
+    });
+  }
+
+  it("baştaki ve sondaki boşlukları atar", () => {
+    expect(withSuffix("  Şafakspor ", "dative")).toBe("Şafakspor'a");
+  });
+
+  it("büyük harfle yazılmış kelimede de uyum doğru (kısaltma değil)", () => {
+    expect(withSuffix("POYRAZ", "accusative")).toBe("POYRAZ'ı");
+  });
+});
