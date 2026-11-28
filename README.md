@@ -6,6 +6,7 @@ Arkadaşlarla oynanan, online, web tabanlı futbol menajerlik oyunu.
 - Nasıl çalışıyoruz → [docs/WORKFLOW.md](docs/WORKFLOW.md)
 - Yol haritası → [docs/ROADMAP.md](docs/ROADMAP.md)
 - Oyun tasarımı → [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)
+- Mimari haritası → [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - AI kuralları → [AGENTS.md](AGENTS.md)
 - Veritabanı → [docs/SUPABASE.md](docs/SUPABASE.md)
 
