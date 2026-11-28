@@ -1,4 +1,4 @@
-import { DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, STARTING_ATTRIBUTES, type Team, type Position, type TeamInstructions } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, STARTING_ATTRIBUTES, type Team, type Position, type TeamInstructions } from "../../shared/src/index";
 import { expect, it } from "vitest";
 import { ratingFromAttributes, simulateMatch, simulateMatchWithTactics, type MatchSide } from "./index";
 
@@ -46,6 +46,7 @@ function measure(choices: Choices = {}, atHome = true) {
     wins += Number(ownGoals > opponentGoals);
     losses += Number(ownGoals < opponentGoals);
     for (const event of result.events) {
+      if (event.type !== "goal" && event.type !== "chance") continue;
       if (event.teamId !== (atHome ? home.id : away.id)) {
         opponentAttacks++;
         continue;
