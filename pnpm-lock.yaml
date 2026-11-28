@@ -199,6 +199,9 @@ importers:
       '@futballion/matchday':
         specifier: workspace:*
         version: link:../../packages/matchday
+      '@futballion/news':
+        specifier: workspace:*
+        version: link:../../packages/news
       '@futballion/shared':
         specifier: workspace:*
         version: link:../../packages/shared
