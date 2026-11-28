@@ -1,23 +1,37 @@
 import "server-only";
 
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { prepareMatchScript } from "./script";
+import { displaySeed, prepareMatchScript } from "./script";
 
 export async function loadLiveMatch(id: string, includeReport: boolean) {
   if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) return null;
   const supabase = await getSupabaseServerClient();
   if (!supabase) return null;
 
-  const { data: fixture, error } = await supabase.from("fixtures")
-    .select("id, kickoff_at, home_club_id, away_club_id, seed, result")
+  // Adil oyun: üye görünümü seed'i hiç vermez, sonucu yayın bitince verir. Üyelik de burada doğrulanır.
+  const { data: fixture, error } = await supabase.from("member_fixtures")
+    .select("id, kickoff_at, home_club_id, away_club_id, result")
     .eq("id", id).maybeSingle();
   if (error) throw error;
   if (!fixture) return null;
 
+  // Maç başladıysa (sonuç sunucuda zaten hesaplandı) canlı yayın için sonucu sunucuda oku.
+  let result = fixture.result;
+  if (!result && Date.now() >= Date.parse(fixture.kickoff_at)) {
+    try {
+      const admin = getSupabaseAdminClient();
+      const saved = await admin.from("fixtures").select("result").eq("id", fixture.id).maybeSingle();
+      result = saved.data?.result ?? null;
+    } catch {
+      result = null;
+    }
+  }
+
   const clubIds = [fixture.home_club_id, fixture.away_club_id];
   const [clubs, players] = await Promise.all([
     supabase.from("clubs").select("id, name, short_name, kits, crest").in("id", clubIds),
-    fixture.result
+    result
       ? supabase.from("players").select("id, club_id, last_name, shirt_number, position")
         .in("club_id", clubIds).order("id")
       : { data: [], error: null },
@@ -28,7 +42,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   const away = clubs.data.find((club) => club.id === fixture.away_club_id);
   if (!home || !away) return null;
 
-  const prepared = prepareMatchScript(fixture.id, fixture.seed, fixture.result, {
+  const prepared = prepareMatchScript(fixture.id, displaySeed(fixture.id), result, {
     home: {
       name: home.name, shortName: home.short_name,
       primaryColor: home.kits.home.primary, secondaryColor: home.kits.home.secondary,
@@ -41,9 +55,9 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
 
   const kickoffMs = Date.parse(fixture.kickoff_at);
   const serverNowMs = Date.now();
-  const report = includeReport && fixture.result && serverNowMs >= kickoffMs + prepared.script.durationMs
-    ? { result: fixture.result, homeClub: home, awayClub: away }
+  const report = includeReport && result && serverNowMs >= kickoffMs + prepared.script.durationMs
+    ? { result, homeClub: home, awayClub: away }
     : null;
 
-  return { ...prepared, kickoffMs, serverNowMs, report, hasResult: fixture.result !== null };
+  return { ...prepared, kickoffMs, serverNowMs, report, hasResult: result !== null };
 }

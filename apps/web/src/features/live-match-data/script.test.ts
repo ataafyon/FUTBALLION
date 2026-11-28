@@ -1,7 +1,7 @@
 import { DEMO_SCRIPT, validateScript } from "@futballion/match-script";
 import type { MatchResult } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
-import { prepareMatchScript } from "./script";
+import { displaySeed, prepareMatchScript } from "./script";
 
 const teams = { home: { ...DEMO_SCRIPT.home, name: "Ayazspor" }, away: DEMO_SCRIPT.away };
 const result: MatchResult = {
@@ -24,5 +24,13 @@ describe("prepareMatchScript", () => {
     expect(prepared.script.actions.find((action) => action.kind === "goal")).toMatchObject({
       actor: "eski-oyuncu", minute: 42, score: { home: 1, away: 0 },
     });
+  });
+});
+
+describe("görsel tohum", () => {
+  it("maç kimliğinden kararlı ve 32 bit üretilir", () => {
+    expect(displaySeed("abc")).toBe(displaySeed("abc"));
+    expect(displaySeed("abc")).not.toBe(displaySeed("abd"));
+    expect(displaySeed("abc")).toBeLessThan(2 ** 32);
   });
 });

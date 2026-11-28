@@ -35,6 +35,16 @@ function scriptPlayers(result: MatchResult, rows: readonly PlayerRow[], side: Si
   });
 }
 
+/**
+ * Canlı yayındaki ara hareketler (pas, top sürme) için görsel tohum. Maç motorunun gizli seed'i DEĞİLDİR;
+ * maç kimliğinden türetilir, sonucu etkilemez (adil oyun: gerçek seed istemciye hiç gelmez).
+ */
+export function displaySeed(id: string): number {
+  let hash = 2166136261;
+  for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  return hash;
+}
+
 export function prepareMatchScript(
   id: string,
   seed: number,
