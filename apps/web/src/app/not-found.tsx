@@ -1,4 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
+import "@/features/layout/stadium-theme.css";
 
 export const metadata = {
   title: "Sayfa bulunamadı · FUTBALLION",
@@ -46,16 +48,17 @@ function OutOfBoundsIllustration() {
 
 export default function NotFound() {
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-16">
+    <main className="oyun-sahne flex flex-1 items-center justify-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <section className="w-full max-w-md rounded-2xl border border-brand-green bg-brand-deep px-6 py-10 text-center">
+        <Image src="/brand/arma.webp" alt="FUTBALLION" width={268} height={283} className="mx-auto mb-4 h-12 w-auto" />
         <div className="flex justify-center">
           <OutOfBoundsIllustration />
         </div>
         <p className="mt-6 font-display text-sm font-bold uppercase tracking-[0.3em] text-brand-silver">404</p>
         <h1 className="mt-2 font-display text-3xl font-extrabold italic uppercase tracking-wide text-brand-silver">
-          Top auta çıktı!
+          Bu sayfa sahada yok
         </h1>
-        <p className="mt-3 text-brand-silver">Aradığın sayfa yok.</p>
+        <p className="mt-3 text-brand-silver">Top auta çıktı. Ana sayfadan oyuna dön.</p>
         <Link
           href="/"
           className="mt-8 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-lime px-6 font-display font-bold uppercase tracking-wide text-brand-charcoal transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-lime"
