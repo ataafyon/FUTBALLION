@@ -1,56 +1,127 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { signOut } from "@/features/auth/lib/actions";
+import { updateDisplayName } from "./lib/actions";
+import type { ProfileAccount } from "./lib/remote-profile";
 import {
   clearDemoData,
   loadManagerName,
-  MANAGER_NAME_MAX,
   saveManagerName,
   validateManagerName,
 } from "./lib/profile";
 
-const card = "rounded-2xl border border-brand-green/50 bg-brand-deep/40 p-5";
-const heading = "font-display text-lg font-bold italic text-white";
+const card = "rounded-2xl border border-brand-green/50 bg-brand-deep p-5";
+const heading = "font-display text-lg font-bold italic text-brand-silver";
+const secondaryButton = "inline-flex min-h-11 items-center rounded-lg border border-brand-green px-5 font-display font-bold text-brand-silver hover:bg-brand-green/40 disabled:opacity-50";
 
-export function ProfileScreen() {
-  const router = useRouter();
-  const [name, setName] = useState("");
-  const [loaded, setLoaded] = useState(false);
+function NameForm({ initialName, label, primary }: { initialName?: string; label: string; primary: boolean }) {
+  const id = useId();
+  const remote = initialName !== undefined;
+  const [name, setName] = useState(initialName ?? "");
   const [nameMessage, setNameMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [signOutMessage, setSignOutMessage] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
-    setName(loadManagerName(window.localStorage));
-    setLoaded(true);
-  }, []);
+    if (!remote) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- demo adı tarayıcı deposundan yüklenir
+      setName(loadManagerName(window.localStorage));
+    }
+  }, [remote]);
 
-  if (!loaded) return null;
-
-  const saveName = (e: FormEvent) => {
+  const saveName = async (e: FormEvent) => {
     e.preventDefault();
     const check = validateManagerName(name);
     if (!check.ok) {
       setNameMessage({ ok: false, text: check.error });
       return;
     }
+    setSaving(true);
+    setNameMessage(null);
     try {
-      saveManagerName(window.localStorage, check.name);
-      setName(check.name);
+      if (remote) {
+        const result = await updateDisplayName(check.name);
+        if (!result.ok) {
+          setNameMessage({ ok: false, text: result.error });
+          return;
+        }
+        setName(result.name);
+      } else {
+        saveManagerName(window.localStorage, check.name);
+        setName(check.name);
+      }
       setNameMessage({ ok: true, text: "Kaydedildi." });
     } catch {
-      setNameMessage({ ok: false, text: "Tarayıcı depolaması kapalı; ad kaydedilemedi." });
+      setNameMessage({ ok: false, text: remote
+        ? "Ad kaydedilemedi. Tekrar dene."
+        : "Tarayıcı depolaması kapalı, ad kaydedilemedi." });
+    } finally {
+      setSaving(false);
     }
   };
 
+  return (
+    <section className={card} aria-labelledby={`${id}-title`}>
+      <h2 id={`${id}-title`} className={heading}>{label}</h2>
+      <form onSubmit={saveName} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <label className="sr-only" htmlFor={id}>{label}</label>
+        <input
+          id={id}
+          value={name}
+          disabled={saving}
+          onChange={(e) => {
+            setName(e.target.value);
+            setNameMessage(null);
+          }}
+          placeholder="ör. Işık Yılmaz"
+          aria-describedby={`${id}-help`}
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-brand-green/60 bg-brand-charcoal px-3 text-brand-silver outline-none focus:border-brand-lime"
+        />
+        <button
+          type="submit"
+          disabled={saving}
+          className={primary
+            ? "min-h-11 rounded-lg bg-brand-lime px-5 font-display font-bold text-brand-charcoal hover:brightness-110 disabled:opacity-50"
+            : secondaryButton}
+        >
+          {saving ? "Kaydediliyor…" : "Kaydet"}
+        </button>
+      </form>
+      <p id={`${id}-help`} className="mt-2 text-xs text-brand-silver/80">
+        {remote ? "3–20 karakter." : "3–20 karakter. Bu tarayıcıda saklanır."}
+      </p>
+      {nameMessage && (
+        <p role="status" className={`mt-2 text-sm ${nameMessage.ok ? "text-brand-lime" : "text-brand-silver"}`}>
+          {nameMessage.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function ProfileScreen({ account }: { account: ProfileAccount | null }) {
+  const router = useRouter();
+  const [signOutMessage, setSignOutMessage] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const showDemo = !account?.hasClub;
+
   const handleSignOut = async () => {
     setSigningOut(true);
-    const result = await signOut();
-    setSigningOut(false);
-    setSignOutMessage(result.error ?? "Çıkış yapıldı.");
+    setSignOutMessage(null);
+    try {
+      const result = await signOut();
+      if (result.error) {
+        setSignOutMessage(result.error);
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setSignOutMessage("Çıkış yapılamadı. Tekrar dene.");
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const resetDemo = () => {
@@ -64,63 +135,45 @@ export function ProfileScreen() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <h1 className="font-display text-3xl font-extrabold italic text-white">Profil</h1>
+      <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Profil</h1>
 
-      <section className={card} aria-labelledby="profil-ad">
-        <h2 id="profil-ad" className={heading}>Menajer adı</h2>
-        <form onSubmit={saveName} className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <label className="sr-only" htmlFor="manager-name">Menajer adı</label>
-          <input
-            id="manager-name"
-            value={name}
-            maxLength={MANAGER_NAME_MAX + 10}
-            onChange={(e) => {
-              setName(e.target.value);
-              setNameMessage(null);
-            }}
-            placeholder="ör. Ali Yıldız"
-            aria-describedby="manager-name-help"
-            className="min-h-11 flex-1 rounded-lg border border-brand-green/60 bg-brand-charcoal px-3 text-white outline-none focus:border-brand-lime"
-          />
-          <button
-            type="submit"
-            className="min-h-11 rounded-lg bg-brand-lime px-5 font-display font-bold uppercase tracking-wide text-brand-charcoal hover:brightness-110"
-          >
-            Kaydet
-          </button>
-        </form>
-        <p id="manager-name-help" className="mt-2 text-xs text-brand-silver/70">
-          3–20 karakter. Şimdilik sadece bu tarayıcıda saklanır.
-        </p>
-        {nameMessage && (
-          <p role="status" className={`mt-2 text-sm ${nameMessage.ok ? "text-brand-lime" : "text-brand-silver"}`}>
-            {nameMessage.text}
-          </p>
-        )}
-      </section>
+      {account?.profile && <NameForm initialName={account.profile.displayName} label="Menajer adı" primary />}
+      {account && !account.profile && (
+        <p role="status" className={`${card} text-brand-silver`}>Hesap adı yüklenemedi. Sayfayı yenileyip tekrar dene.</p>
+      )}
+      {showDemo && (
+        <NameForm label={account?.profile ? "Demo menajer adı" : "Menajer adı"} primary={!account?.profile} />
+      )}
 
       <section className={card} aria-labelledby="profil-hesap">
         <h2 id="profil-hesap" className={heading}>Hesap</h2>
-        <dl className="mt-3 text-sm">
-          <dt className="text-brand-silver/70">E-posta</dt>
-          <dd className="mt-0.5 text-white">Henüz giriş yapılmadı</dd>
-        </dl>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          disabled={signingOut}
-          className="mt-4 min-h-11 rounded-lg border border-brand-green px-5 font-display font-bold uppercase tracking-wide text-brand-silver hover:bg-brand-green/40 disabled:opacity-50"
-        >
-          {signingOut ? "Çıkış yapılıyor…" : "Çıkış yap"}
-        </button>
-        {signOutMessage && (
-          <p role="status" className="mt-2 text-sm text-brand-silver">
-            {signOutMessage}
-          </p>
+        {account ? <>
+            <dl className="mt-3 text-sm">
+              <dt className="text-brand-silver/70">E-posta</dt>
+              <dd className="mt-0.5 break-all text-brand-silver">{account.email ?? "E-posta adresi yok"}</dd>
+            </dl>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className={`mt-4 ${secondaryButton}`}
+            >
+              {signingOut ? "Çıkış yapılıyor…" : "Çıkış yap"}
+            </button>
+            {signOutMessage && (
+              <p role="status" className="mt-2 text-sm text-brand-silver">
+                {signOutMessage}
+              </p>
+            )}
+        </> : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href="/giris" className={secondaryButton}>Giriş yap</Link>
+            <Link href="/kayit" className={secondaryButton}>Kayıt ol</Link>
+          </div>
         )}
       </section>
 
-      <section className={`${card} border-brand-silver/40`} aria-labelledby="profil-demo">
+      {showDemo && <section className={`${card} border-brand-silver/40`} aria-labelledby="profil-demo">
         <h2 id="profil-demo" className={heading}>Demo verileri</h2>
         <p className="mt-2 text-sm text-brand-silver">
           Kulübün, kadron ve demo sezonun bu tarayıcıda saklanıyor. Sıfırlarsan her şeye baştan başlarsın.
@@ -132,7 +185,7 @@ export function ProfileScreen() {
         >
           Demo verilerini sıfırla
         </button>
-      </section>
+      </section>}
     </div>
   );
 }

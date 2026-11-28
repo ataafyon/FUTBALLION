@@ -43,6 +43,13 @@ Menajer `place_bid(p_auction, p_amount)` ile kendi kulübü adına teklif verir 
 
 Süre dolunca `service_role` ile `settle_auctions()` çağrılır. En yüksek teklif geçerliyse oyuncu ve para tek işlemde el değiştirir. Teklifsiz veya artık tamamlanamayan ilan `unsold` olarak kapanır. Alıcıda forma numarası doluysa ilk boş numara atanır.
 
+
+## Tesis geliştirme
+
+- `start_facility_upgrade(p_club, p_type)` çağrısını kulübün menajeri yapar. Sunucu seviye sınırını, kulüpte açık inşaat olup olmadığını ve bütçeyi kontrol eder. Bütçeyi düşüp süreyi aynı işlemde kaydeder ve güncel tesisleri döndürür.
+- `clubs.facilities` her tesis için `{ "level": 1, "upgradeCompletesAt": null }` biçimini kullanır. İnşaat sırasında mevcut seviye ve UTC bitiş zamanı saklanır. Maliyet `upgradeBase × adım²`, süre `adım × 24 saat` olarak hesaplanır. Adım, hedef seviyeden 1 çıkarılarak bulunur.
+- Cron, `service_role` ile `complete_facility_upgrades()` çağırır. Fonksiyon süresi dolan inşaatların seviyesini artırır, bitiş zamanını temizler ve güncellenen kulüp sayısını döndürür. Yeni bir inşaat başlatılırken süresi dolmuş işler de hesaba katılır.
+
 ## Veritabanını değiştirmek (sadece o haftanın DB sorumlusu)
 1. Yeni dosya ekleyin: `supabase/migrations/YYYYMMDDHHMMSS_aciklama.sql`. **Var olan bir migration dosyası asla düzenlenmez.**
 2. PR açın. Ekip onaylayıp main'e eklendikten sonra DB sorumlusu `supabase db push` ile değişikliği gerçek veritabanına yükler.
