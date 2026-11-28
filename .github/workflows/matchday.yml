@@ -1,0 +1,37 @@
+name: Maç günü zamanlayıcısı
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  matchday:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Maç günü uç noktasını çağır
+        shell: bash
+        env:
+          MATCHDAY_URL: ${{ secrets.MATCHDAY_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [[ -z "$MATCHDAY_URL" || -z "$CRON_SECRET" ]]; then
+            echo "Maç günü çağrısı atlandı. MATCHDAY_URL veya CRON_SECRET eksik."
+            exit 0
+          fi
+
+          if ! status=$(curl --disable --silent --globoff --proto '=https' \
+            --max-time 300 --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $CRON_SECRET" --url "$MATCHDAY_URL"); then
+            echo "::error::Maç günü uç noktasına istek gönderilemedi."
+            exit 1
+          fi
+
+          if [[ "$status" != 2[0-9][0-9] ]]; then
+            echo "::error::Maç günü isteği başarısız oldu (HTTP $status)."
+            exit 1
+          fi
+
+          echo "Maç günü isteği tamamlandı (HTTP $status)."
