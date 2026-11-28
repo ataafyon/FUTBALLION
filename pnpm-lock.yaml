@@ -214,6 +214,9 @@ importers:
       '@futballion/training':
         specifier: workspace:*
         version: link:../../packages/training
+      '@futballion/transfer':
+        specifier: workspace:*
+        version: link:../../packages/transfer
       '@futballion/worldgen':
         specifier: workspace:*
         version: link:../../packages/worldgen
