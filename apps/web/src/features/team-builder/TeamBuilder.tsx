@@ -7,12 +7,9 @@ import { ClubStep } from "./components/ClubStep";
 import { SquadStep } from "./components/SquadStep";
 import { SummaryStep } from "./components/SummaryStep";
 import { quickFillSquad } from "./lib/quick-fill";
-import { validateClubInfo, validateSquad } from "./lib/rules";
+import { validateClubDraft, validateClubInfo, validateSquad } from "./lib/rules";
+import { loadClub, loadDraft as loadStoredDraft, saveClubFromDraft, saveDraft } from "./lib/storage";
 import type { ClubDraft } from "./lib/types";
-
-// Taslak şimdilik sadece bu tarayıcıda saklanır (kolaylık için).
-// Kalıcı kayıt ve sunucu doğrulaması #3 (Supabase) ile gelecek.
-const STORAGE_KEY = "futballion.clubDraft.v2";
 
 const EMPTY_DRAFT: ClubDraft = {
   name: "",
@@ -26,20 +23,8 @@ const EMPTY_DRAFT: ClubDraft = {
 const STEPS = ["Kulüp", "Kadro", "Özet"] as const;
 
 function loadDraft(): ClubDraft | null {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? ({ ...EMPTY_DRAFT, ...JSON.parse(raw) } as ClubDraft) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveDraft(draft: ClubDraft) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-  } catch {
-    // Depolama kapalıysa sessizce geç; sihirbaz yine çalışır.
-  }
+  const saved = loadStoredDraft();
+  return saved ? { ...EMPTY_DRAFT, ...saved } : null;
 }
 
 export function TeamBuilder() {
@@ -52,8 +37,16 @@ export function TeamBuilder() {
     const saved = loadDraft();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
     if (saved) setDraft(saved);
+    // Kulüp zaten kurulduysa sihirbaz kilitli: mevki ve yaş değiştirilemez (GAME_DESIGN §2).
+    if (loadClub()) setDone(true);
     setLoaded(true);
   }, []);
+
+  function finish() {
+    if (validateClubDraft(draft).length > 0) return;
+    saveClubFromDraft(draft);
+    setDone(true);
+  }
 
   useEffect(() => {
     if (loaded) saveDraft(draft);
@@ -76,8 +69,8 @@ export function TeamBuilder() {
         <p className="text-sm text-brand-silver/70">
           Şimdilik sadece bu tarayıcıda kayıtlı. Kulübün sunucuya kaydedilmesi ve bir dünyaya katılma yakında gelecek.
         </p>
-        <Link href="/kulup" className="inline-block rounded-lg bg-brand-lime px-6 py-3 font-display font-extrabold italic text-brand-charcoal">
-          Oyuna gir
+        <Link href="/kadro" className="inline-block rounded-lg bg-brand-lime px-6 py-3 font-display font-extrabold italic text-brand-charcoal">
+          Kadroma git
         </Link>
       </div>
     );
@@ -127,7 +120,7 @@ export function TeamBuilder() {
         <button
           type="button"
           disabled={!canContinue}
-          onClick={() => (step < STEPS.length - 1 ? setStep((s) => s + 1) : setDone(true))}
+          onClick={() => (step < STEPS.length - 1 ? setStep((s) => s + 1) : finish())}
           className="-skew-x-6 rounded-lg bg-brand-lime px-8 py-3 font-display font-extrabold uppercase italic tracking-wider text-brand-charcoal shadow-[0_0_24px_-6px_var(--color-brand-lime)] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
         >
           {step < STEPS.length - 1 ? "Devam" : "Kulübü kur"}
