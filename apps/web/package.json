@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint && next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@futballion/achievements": "workspace:*",
+    "@futballion/bot-manager": "workspace:*",
     "@futballion/engine": "workspace:*",
     "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
@@ -29,6 +31,7 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
