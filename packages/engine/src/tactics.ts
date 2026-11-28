@@ -1,7 +1,17 @@
-import { DEFAULT_TEAM_INSTRUCTIONS, type Formation, type Team, type TeamInstructions } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, type Formation, type MatchPlayer, type Team, type TeamInstructions } from "@futballion/shared";
+
+export interface SimulationPlayer extends MatchPlayer {
+  age?: number;
+  /** 0–100 arası kondisyon. Verilmezse 100 kabul edilir. */
+  condition?: number;
+}
+
+export interface SimulationTeam extends Team {
+  lineup: SimulationPlayer[];
+}
 
 export interface MatchSide {
-  team: Team;
+  team: SimulationTeam;
   formation?: Formation;
   instructions?: TeamInstructions;
 }
@@ -62,6 +72,7 @@ export function resolveTactics({ formation = "4-4-2", instructions = DEFAULT_TEA
     defenseStrength: 1 + df * defense.DF + mf * defense.MF + fw * defense.FW,
     style: TACTIC_EFFECTS.style[instructions.style],
     pressing: TACTIC_EFFECTS.pressing[instructions.pressing],
+    pressingLevel: instructions.pressing,
     tempo: TACTIC_EFFECTS.tempo[instructions.tempo],
     defensiveLine: TACTIC_EFFECTS.defensiveLine[instructions.defensiveLine],
     passing: TACTIC_EFFECTS.passing[instructions.passing],
