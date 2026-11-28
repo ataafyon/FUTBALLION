@@ -14,6 +14,10 @@ const EVENT_LABELS: Record<MatchEventType, string> = {
   yellow: "Sarı kart",
   red: "Kırmızı kart",
   injury: "Sakatlık",
+  corner: "Korner",
+  free_kick: "Serbest vuruş",
+  penalty: "Penaltı",
+  penalty_missed: "Kaçan penaltı",
 };
 
 export function MatchReport({ result, homeClub, awayClub, minute }: {
