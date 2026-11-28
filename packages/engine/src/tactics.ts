@@ -1,6 +1,7 @@
-import { DEFAULT_TEAM_INSTRUCTIONS, type Formation, type MatchPlayer, type Team, type TeamInstructions } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, type Formation, type MatchPlayer, type PlayerAttributes, type Team, type TeamInstructions } from "@futballion/shared";
 
 export interface SimulationPlayer extends MatchPlayer {
+  attributes?: Readonly<Partial<PlayerAttributes>>;
   age?: number;
   /** 0–100 arası kondisyon. Verilmezse 100 kabul edilir. */
   condition?: number;

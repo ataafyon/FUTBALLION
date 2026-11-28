@@ -1,6 +1,7 @@
-import type { MatchEvent, MatchPlayer, MatchResult, Team } from "@futballion/shared";
+import type { MatchPlayer, Team } from "@futballion/shared";
 import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
 import { createRng } from "./rng";
+import { classifySetPiece, resolveSetPiece, type SimulationEvent, type SimulationResult } from "./set-pieces";
 import { resolveTactics, TACTIC_EFFECTS, type MatchSide, type SimulationTeam } from "./tactics";
 
 /** Ev sahibi avantajı (güce eklenen puan). */
@@ -45,20 +46,21 @@ function pickScorer(lineup: { id: string; weight: number }[], totalWeight: numbe
 /**
  * Bir maçı simüle eder. Saf fonksiyon: aynı girdi + aynı seed = aynı sonuç.
  */
-export function simulateMatch(home: SimulationTeam, away: SimulationTeam, seed: number): MatchResult {
+export function simulateMatch(home: SimulationTeam, away: SimulationTeam, seed: number): SimulationResult {
   return simulateMatchWithTactics({ team: home }, { team: away }, seed);
 }
 
-export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed: number): MatchResult {
+export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed: number): SimulationResult {
   const rng = createRng(seed);
   // Olay çekilişleri atakların rastgele sayı dizisini değiştirmez.
   const incidentRng = createRng(seed ^ 0x9e3779b9);
+  const setPieceRng = createRng(seed ^ 0x85ebca6b);
   const h = teamStrength(home.team);
   const a = teamStrength(away.team);
   const homeTactics = resolveTactics(home);
   const awayTactics = resolveTactics(away);
   const tempo = homeTactics.tempo * awayTactics.tempo;
-  const events: MatchEvent[] = [];
+  const events: SimulationEvent[] = [];
 
   function prepareAttack(
     team: SimulationTeam,
@@ -74,7 +76,7 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
       const weight = SCORER_WEIGHTS[player.position];
       totalWeight += weight;
       const riskAtShare = prepareIncidentRisk(player, own.pressingLevel);
-      return { id: player.id, weight, riskAtShare, risk: riskAtShare(1) };
+      return { ...player, weight, riskAtShare, risk: riskAtShare(1) };
     });
     return {
       id: team.id,
@@ -145,8 +147,25 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     const attackRoll = rng();
     const goalRoll = rng();
     const scorerRoll = rng();
+    const setPiece = classifySetPiece(setPieceRng(), setPieceRng());
     const attacksPerMinute = early ? side.earlyAttacks : side.lateAttacks;
     if (attackRoll >= attacksPerMinute * side.lineupShare) return;
+
+    if (setPiece) {
+      const result = resolveSetPiece(setPiece, side.lineup, opponent.lineup, setPieceRng(), setPieceRng());
+      if (!result) return;
+      const { takerId, scorerId } = result;
+      events.push({ minute, type: setPiece, teamId: side.id, playerId: takerId });
+      if (scorerId !== undefined) {
+        events.push({ minute, type: "goal", teamId: side.id, playerId: scorerId, setPiece });
+        side.goals++;
+      } else if (setPiece === "penalty") {
+        events.push({ minute, type: "penalty_missed", teamId: side.id, playerId: takerId });
+      } else {
+        events.push({ minute, type: "chance", teamId: side.id, setPiece });
+      }
+      return;
+    }
 
     const strengthDifference = side.attack * side.lineupShare - side.opponentDefense * opponent.lineupShare;
     const baseQuality = Math.min(0.25, Math.max(0.05, 0.11 + strengthDifference * 0.006));
