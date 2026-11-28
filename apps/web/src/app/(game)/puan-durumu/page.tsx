@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/features/layout/ComingSoon";
+import { StandingsScreen } from "@/features/standings/StandingsScreen";
 
 export default function StandingsPage() {
-  return <ComingSoon title="Puan Durumu" />;
+  return <StandingsScreen />;
 }
