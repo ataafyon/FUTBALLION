@@ -34,9 +34,14 @@ function normalizeProfanity(word: string): string {
 
 const profanity = new Set<string>(PROFANITY_WORDS.map(normalizeProfanity));
 
+// Harf sadeleştirince küfre benzeyen masum kelimeler (ör. "şık" → "sik").
+const INNOCENT_WORDS = new Set(["şık", "şıkça", "şıklık"]);
+
 export function filterProfanity(text: string): string {
   return text.replace(/[\p{L}\p{M}\p{N}_]+/gu, (word) =>
-    profanity.has(normalizeProfanity(word)) ? "***" : word,
+    !INNOCENT_WORDS.has(word.normalize("NFC").toLocaleLowerCase("tr")) && profanity.has(normalizeProfanity(word))
+      ? "***"
+      : word,
   );
 }
 

@@ -82,3 +82,9 @@ describe("mentions", () => {
     expect(mentions("@Ece", [])).toEqual([]);
   });
 });
+
+describe("masum kelimeler", () => {
+  it("şık kelimesini küfür saymaz", () => {
+    expect(filterProfanity("Çok şık bir gol")).toBe("Çok şık bir gol");
+  });
+});
