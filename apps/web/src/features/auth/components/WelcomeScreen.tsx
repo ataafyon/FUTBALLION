@@ -37,29 +37,11 @@ export function WelcomeScreen() {
             key={h.href}
             href={h.href}
             aria-label={h.label}
-            className="absolute rounded-[1.6vw] transition-shadow hover:shadow-[0_0_40px_4px_var(--color-brand-lime)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-brand-lime"
+            // before: görünmez, biraz daha büyük dokunma alanı (telefonda görseldeki butonlar küçük kalıyor).
+            className="absolute rounded-[1.6vw] transition-shadow before:absolute before:-inset-3 before:content-[''] hover:shadow-[0_0_40px_4px_var(--color-brand-lime)] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-brand-lime"
             style={{ left: `${h.left}%`, top: `${h.top}%`, width: `${h.width}%`, height: `${h.height}%` }}
           />
         ))}
-      </div>
-
-      {/* Telefonda görsel küçük kaldığı için büyük Türkçe butonlar. */}
-      <div className="relative mt-4 grid w-full max-w-sm gap-3 px-5 sm:hidden">
-        <Link
-          href="/giris"
-          className="flex min-h-14 items-center justify-center rounded-xl border border-brand-silver/70 bg-brand-charcoal font-display text-lg font-extrabold italic"
-        >
-          GİRİŞ YAP
-        </Link>
-        <Link
-          href="/kayit"
-          className="flex min-h-14 items-center justify-center rounded-xl bg-brand-lime font-display text-lg font-extrabold italic text-brand-charcoal shadow-[0_0_24px_-7px_var(--color-brand-lime)]"
-        >
-          KAYIT OL
-        </Link>
-        <Link href="/nasil-oynanir" className="mx-auto mt-3 block w-fit text-sm text-brand-silver underline underline-offset-4 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-lime">
-          Nasıl oynanır?
-        </Link>
       </div>
 
       <nav className="relative mt-3 mb-4 flex gap-5 text-sm text-brand-silver/70 sm:absolute sm:bottom-3 sm:mt-0 sm:mb-0">
