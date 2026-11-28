@@ -67,6 +67,9 @@ export function WelcomeScreen() {
         <Link href="/kulup" className="mt-6 inline-block text-sm text-brand-silver/70 underline underline-offset-4 hover:text-brand-lime">
           Şimdilik giriş yapmadan dene →
         </Link>
+        <Link href="/nasil-oynanir" className="mx-auto mt-3 block w-fit text-sm text-brand-silver underline underline-offset-4 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-lime">
+          Nasıl oynanır?
+        </Link>
       </div>
     </StadiumScreen>
   );
