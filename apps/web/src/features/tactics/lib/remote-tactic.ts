@@ -1,0 +1,43 @@
+import { POSITIONS, type Player, type Tactic } from "@futballion/shared";
+import type { Database } from "../../../lib/supabase/database.types";
+import { validateTactic } from "./lineup";
+
+type Tables = Database["public"]["Tables"];
+type TacticRow = Omit<Tables["tactics"]["Row"], "updated_at">;
+
+export function toTactic(row: TacticRow, clubId: string, players: readonly Player[]): Tactic | null {
+  const tactic = {
+    clubId: row.club_id,
+    formation: row.formation,
+    startingEleven: row.starting_eleven,
+    substitutes: row.substitutes,
+    instructions: row.instructions,
+  };
+  return validateTactic(tactic, clubId, players) ? tactic : null;
+}
+
+export function validateRemoteTactic(value: unknown, clubId: string, players: readonly Player[]) {
+  if (!validateTactic(value, clubId, players)) {
+    return { error: "Dizilişi ve kulübünün oyuncu seçimlerini kontrol et." } as const;
+  }
+  if (value.startingEleven.filter(Boolean).length !== 11) {
+    return { error: "İlk 11'de tam 11 oyuncu olmalı." } as const;
+  }
+  if (!players.some((player) => player.position === "GK" && value.startingEleven.includes(player.id))) {
+    return { error: "İlk 11'de en az bir kaleci olmalı." } as const;
+  }
+  return { tactic: value } as const;
+}
+
+export function toTacticPlayer(row: Tables["players"]["Row"]): Player {
+  const position = POSITIONS.find((position) => position === row.position);
+  if (!position) throw new Error("Oyuncu mevkisi geçersiz.");
+
+  return {
+    id: row.id, clubId: row.club_id, firstName: row.first_name, lastName: row.last_name,
+    position, age: row.age, shirtNumber: row.shirt_number,
+    appearance: row.appearance, attributes: row.attributes, condition: row.condition,
+    morale: row.morale, injury: row.injury, suspensionMatches: row.suspension_matches,
+    yellowCards: row.yellow_cards, salary: row.salary, contractYears: row.contract_years,
+  };
+}
