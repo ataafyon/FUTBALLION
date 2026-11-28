@@ -77,6 +77,7 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - İnsanların yönetmediği yerleri **bot kulüpler** doldurur.
   - Bot kulüpler de 25 oyuncu, tüm özellikleri 50 ve kurgusal isimlerle otomatik oluşturulur.
 - Menajer ayrılırsa veya uzun süre girmezse kulübü bota geçer. Öneri: 14 gün.
+- **Dünyaya sadece sezon başında katılınır.** Sezon başladıktan (ilk maç düdüğünden) sonra gelen menajer **bekleme listesine** girer ve bir sonraki sezon başında kulübüyle 3. Lig'e katılır. Böylece kimse yarıda kalmış bir sezonun puanlarını, sırasını veya bot kulübün birikimini devralmaz (adil oyun, §0).
 
 ## 5. Takvim — Kesin
 - Maçlar **2 günde bir, saat 21:00'de** (Europe/Istanbul) oynanır.
