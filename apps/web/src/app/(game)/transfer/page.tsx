@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/features/layout/ComingSoon";
+import { TransferScreen } from "@/features/transfers/TransferScreen";
 
 export default function TransferPage() {
-  return <ComingSoon title="Transfer" />;
+  return <TransferScreen />;
 }

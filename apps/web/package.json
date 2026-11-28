@@ -13,6 +13,7 @@
     "@futballion/engine": "workspace:*",
     "@futballion/league": "workspace:*",
     "@futballion/shared": "workspace:*",
+    "@futballion/transfer": "workspace:*",
     "@futballion/worldgen": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
