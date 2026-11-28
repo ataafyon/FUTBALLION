@@ -13,13 +13,14 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PlayerAvatar } from "@/features/avatar/PlayerAvatar";
-import { loadAvatarStore, resolveExtras, type AvatarExtras } from "@/features/avatar/lib/extras";
+import { DEFAULT_EXTRAS, loadAvatarStore, resolveExtras, type AvatarExtras } from "@/features/avatar/lib/extras";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { loadClub, loadDraft, type SavedClub } from "@/features/team-builder/lib/storage";
+import type { SquadClub } from "./lib/load-remote-squad";
 import { averageAge, filterByPosition, fullName, groupAverages, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
 
 const POSITION_BADGE: Record<Position, string> = {
-  GK: "bg-brand-gold/20 text-brand-gold border-brand-gold/40",
+  GK: "bg-brand-charcoal text-brand-silver border-brand-green/60",
   DF: "bg-brand-green/20 text-brand-silver border-brand-green/60",
   MF: "bg-brand-deep text-brand-lime border-brand-lime/40",
   FW: "bg-brand-lime/15 text-brand-lime border-brand-lime/60",
@@ -32,7 +33,7 @@ function Bar({ value, label }: { value: number; label: string }) {
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={1} aria-valuemax={100}>
         <div className="h-full rounded-full bg-brand-lime" style={{ width: `${value}%` }} />
       </div>
-      <span className="w-7 text-right font-mono text-white">{value}</span>
+      <span className="w-7 text-right font-mono text-brand-silver">{value}</span>
     </div>
   );
 }
@@ -43,7 +44,7 @@ function PlayerDetail({ player }: { player: Player }) {
     <div className="grid gap-4 border-t border-brand-green/30 p-4 sm:grid-cols-2 lg:grid-cols-3">
       {(Object.keys(ATTRIBUTE_GROUPS) as AttributeGroup[]).map((group) => (
         <div key={group} className="space-y-1.5">
-          <p className="flex justify-between font-display text-sm font-bold italic text-white">
+          <p className="flex justify-between font-display text-sm font-bold italic text-brand-silver">
             {ATTRIBUTE_GROUPS[group].label}
             <span className="text-brand-lime">{averages[group]}</span>
           </p>
@@ -62,12 +63,14 @@ function PlayerRow({
   onToggle,
   kit,
   extras,
+  showStatus,
 }: {
   player: Player;
   open: boolean;
   onToggle: () => void;
   kit: KitColors;
   extras: AvatarExtras;
+  showStatus: boolean;
 }) {
   return (
     <li className={`overflow-hidden rounded-xl border ${open ? "border-brand-lime/50" : "border-brand-green/40"} bg-brand-deep/30`}>
@@ -80,11 +83,11 @@ function PlayerRow({
         <span className="overflow-hidden rounded-md bg-brand-charcoal">
           <PlayerAvatar appearance={player.appearance} kit={kit} photo={extras.photo} variant="head" size={36} label={`${fullName(player)} avatarı`} />
         </span>
-        <span className="text-center font-mono text-lg font-bold text-white">{player.shirtNumber}</span>
+        <span className="text-center font-mono text-lg font-bold text-brand-silver">{player.shirtNumber}</span>
         <span className={`rounded-md border px-1.5 py-0.5 text-center text-xs font-bold ${POSITION_BADGE[player.position]}`}>
           {player.position}
         </span>
-        <span className="truncate text-white">{fullName(player)}</span>
+        <span className="truncate text-brand-silver">{fullName(player)}</span>
         <span className="text-sm text-brand-silver sm:text-center">{player.age} yaş</span>
         <span className="hidden items-center gap-2 sm:flex" title="Kondisyon">
           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal">
@@ -96,6 +99,26 @@ function PlayerRow({
           ▾
         </span>
       </button>
+      {showStatus && (
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2 text-xs text-brand-silver">
+          <div className="flex gap-1 sm:hidden">
+            <dt>Kondisyon</dt>
+            <dd>%{player.condition}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt>Moral</dt>
+            <dd>%{player.morale}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt>Sakatlık</dt>
+            <dd>{player.injury ? `${player.injury.matchesRemaining} maç` : "Yok"}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt>Ceza</dt>
+            <dd>{player.suspensionMatches > 0 ? `${player.suspensionMatches} maç` : "Yok"}</dd>
+          </div>
+        </dl>
+      )}
       {open && (
         <div className="flex flex-col items-center gap-2 border-t border-brand-green/30 sm:flex-row sm:items-start">
           <div className="pt-4 sm:pl-4">
@@ -118,8 +141,8 @@ function PlayerRow({
   );
 }
 
-export function SquadScreen() {
-  const [club, setClub] = useState<SavedClub | null>(null);
+export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | null }) {
+  const [localClub, setLocalClub] = useState<SavedClub | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [position, setPosition] = useState<Position | "ALL">("ALL");
   const [sortKey, setSortKey] = useState<SortKey>("position");
@@ -129,19 +152,21 @@ export function SquadScreen() {
   const [draftKeys, setDraftKeys] = useState<string[]>([]);
 
   useEffect(() => {
+    if (remoteClub) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
-    setClub(loadClub());
+    setLocalClub(loadClub());
     setAvatarStore(loadAvatarStore());
     setDraftKeys(loadDraft()?.players?.map((p) => p.key) ?? []);
     setLoaded(true);
-  }, []);
+  }, [remoteClub]);
 
-  if (!loaded) return null;
+  if (!remoteClub && !loaded) return null;
 
+  const club = remoteClub ?? localClub;
   if (!club) {
     return (
       <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
-        <h1 className="font-display text-3xl font-extrabold italic text-white">Kadro</h1>
+        <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Kadro</h1>
         <p className="mt-3 text-brand-silver">Kadron henüz yok. Önce kulübünü kur ve 25 oyuncunu oluştur.</p>
         <Link
           href="/kulup-kur"
@@ -161,7 +186,7 @@ export function SquadScreen() {
       <header className="flex flex-wrap items-center gap-4">
         <ClubCrest crest={club.crest} name={club.name} size={72} />
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-3xl font-extrabold italic text-white">{club.name}</h1>
+          <h1 className="truncate font-display text-3xl font-extrabold italic text-brand-silver">{club.name}</h1>
           <p className="text-sm text-brand-silver">
             {club.players.length} oyuncu · ortalama yaş {averageAge(club.players)}
           </p>
@@ -187,7 +212,7 @@ export function SquadScreen() {
           <select
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
-            className="rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-white outline-none focus:border-brand-lime"
+            className="rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-brand-silver outline-none focus:border-brand-lime"
           >
             {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
               <option key={k} value={k}>
@@ -206,10 +231,14 @@ export function SquadScreen() {
             open={openId === p.id}
             onToggle={() => setOpenId(openId === p.id ? null : p.id)}
             kit={club.kits.home}
-            extras={resolveExtras(avatarStore, p.id, draftKeys)}
+            extras={remoteClub ? DEFAULT_EXTRAS : resolveExtras(avatarStore, p.id, draftKeys)}
+            showStatus={remoteClub !== null}
           />
         ))}
       </ul>
+      {remoteClub && club.players.length === 0 && (
+        <p className="text-center text-brand-silver">Kadronuzda henüz oyuncu yok.</p>
+      )}
 
       <p className="text-center text-xs text-brand-silver/60">
         Herkes eşit başlar: tüm özellikler 50. Antrenman, maçlar ve tesisler oyuncularını zamanla geliştirecek.
