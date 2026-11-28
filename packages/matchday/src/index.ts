@@ -6,6 +6,7 @@ import { buildMatchTeam } from "./lineup";
 import { updateMatchSquad } from "./player-state";
 
 export { buildMatchTeam } from "./lineup";
+export { applyWeeklyCycle, type WeeklyCycleOptions } from "./weekly-cycle";
 
 export interface SeasonClub {
   id: string;
