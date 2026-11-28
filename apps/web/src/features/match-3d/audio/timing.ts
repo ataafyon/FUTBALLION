@@ -1,0 +1,30 @@
+import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
+
+export function audioActionAt(script: MatchScript, elapsedMs: number) {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs > script.durationMs) return;
+  return actionAt(script, elapsedMs);
+}
+
+export function soundEffects(kind: ScriptAction["kind"]) {
+  switch (kind) {
+    case "kickoff":
+      return ["whistle", "kick"] as const;
+    case "foul":
+    case "offside":
+    case "half_time":
+    case "full_time":
+      return ["whistle"] as const;
+    case "goal":
+      return ["cheer"] as const;
+    case "pass":
+    case "long_ball":
+    case "shot":
+    case "header":
+    case "corner":
+    case "free_kick":
+    case "penalty":
+      return ["kick"] as const;
+    default:
+      return [];
+  }
+}

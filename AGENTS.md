@@ -41,6 +41,7 @@ PR açmadan önce `pnpm lint && pnpm test && pnpm build` hepsi geçmeli.
 - Oyun mantığı (hesaplamalar) UI bileşenlerinin içine değil, `packages/engine` veya `features/<x>/lib` içine.
 - Yeni mantık = yeni test (`*.test.ts`, vitest).
 - Online oyunda karar sunucuda verilir: maç sonucu, para, transfer gibi şeyler istemciye (tarayıcıya) güvenilerek hesaplanmaz.
+- **Adil oyun (en önemli kural, `docs/GAME_DESIGN.md` §0):** herkes eşit başlar, sadece kararlar fark yaratır. Kodun bir hileye/açığa izin vermediğini kontrol et: menajer kendi bütçesini, oyuncu özelliklerini, tesis seviyesini doğrudan değiştirebiliyor mu? Başka kulübün verisine yazabiliyor mu? Maç seed'i veya sonucu önceden görülebiliyor mu? Aynı işlem iki kez gönderilince iki kez sayılıyor mu? Bunlardan biri "evet" ise PR açma, düzelt.
 
 ## İş bitince
 1. `pnpm lint && pnpm test && pnpm build`
