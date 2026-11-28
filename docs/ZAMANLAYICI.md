@@ -1,0 +1,19 @@
+# Maç günü zamanlayıcısı
+
+GitHub Actions her gün Türkiye saatiyle 21.00'de (18.00 UTC) maç günü uç noktasını çağırır. Maçlar iki günde bir planlanır. Uygulama fikstüre bakar ve zamanı gelen, henüz oynanmamış maçları oynatır.
+
+## Kurulum
+
+1. Uygulamanın yayınlandığı ortamda sunucu ortam değişkeni olarak `CRON_SECRET` tanımlayın. Güçlü ve rastgele bir değer kullanın. Ortam değişikliğinin etkin olması için gerekiyorsa uygulamayı yeniden yayınlayın.
+2. GitHub'da FUTBALLION deposunu açın. **Settings → Secrets and variables → Actions → Secrets** yolunu izleyin.
+3. **New repository secret** düğmesine tıklayın. Adı `MATCHDAY_URL`, değeri ise maç günü uç noktasının tam HTTPS adresi olsun. Örnek adres `https://ornek.example/api/cron/matchday`. **Add secret** ile kaydedin.
+4. Aynı şekilde `CRON_SECRET` adlı bir depo sırrı ekleyin. Uygulamanın yayın ortamındaki `CRON_SECRET` değerini aynen girin. Bu değeri koda veya PR'a yazmayın.
+5. İş akışı dosyası varsayılan dala alındığında günlük tetikleme devreye girer.
+
+## Elle çalıştırma
+
+1. GitHub deposunda **Actions → Maç günü zamanlayıcısı** sayfasını açın.
+2. **Run workflow** düğmesine tıklayın. Varsayılan dalı seçip **Run workflow** ile başlatın. Elle tetikleme, zamanı gelmiş maçları oynatabilir.
+3. Çalıştırmayı açıp **Maç günü uç noktasını çağır** adımının günlüğüne bakın. Başarılı bir istek, oynanacak maç bulunmadığında da yeşil görünür. Sırlardan biri eksikse çalışma yeşil biter ve günlükte çağrının atlandığı yazar. Bağlantı veya HTTP hatasında adım kırmızı görünür.
+
+[GitHub Actions sırları](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) · [GitHub Actions tetikleyicileri](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
