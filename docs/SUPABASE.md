@@ -22,6 +22,8 @@ Bölge: **Central EU (Frankfurt)**.
 | `players` | Oyuncular: özellikler, kondisyon, sakatlık… |
 | `fixtures` | Fikstür ve maç sonuçları |
 | `tactics` | Kulübün taktiği (rakipler göremez) |
+| `auctions` | Dünyanın açık artırma ilanları ve durumları |
+| `bids` | Açık artırmalardaki teklif geçmişi |
 
 ## Güvenlik kuralları (RLS)
 - Giriş yapmamış kişi hiçbir oyun verisini göremez.
@@ -32,6 +34,14 @@ Bölge: **Central EU (Frankfurt)**.
   - kendi oyuncularının adı, forma numarası ve görünümü
   - kendi taktiği
 - Kulüp kurma, dünyaya katılma, maç sonuçları, para, özellikler ve transferler sadece sunucu fonksiyonlarıyla yazılır. Bu fonksiyonlar ilgili kartlarda eklenecek.
+
+## Transfer açık artırmaları
+
+Dünya üyeleri ilanları ve teklif geçmişini okuyabilir. İlanları sunucu `service_role` ile ekler. Varsayılan süre 24 saattir ve bir oyuncunun aynı anda tek açık ilanı olabilir.
+
+Menajer `place_bid(p_auction, p_amount)` ile kendi kulübü adına teklif verir ve teklif kimliğini alır. İlk teklif başlangıç fiyatına ulaşmalı, sonraki teklifler en az %5 artmalı ve artış yukarı yuvarlanır. Son 5 dakikada kabul edilen teklif mevcut bitişe 5 dakika ekler. Sonuçlandırılmamış ilanlarda sadece önde olan teklif tutarı ve bir kadro yeri ayrılır. Harcanabilir bütçeyi hesaplayan diğer sunucu işlemleri de bu ayrılan tutarı düşmelidir.
+
+Süre dolunca `service_role` ile `settle_auctions()` çağrılır. En yüksek teklif geçerliyse oyuncu ve para tek işlemde el değiştirir. Teklifsiz veya artık tamamlanamayan ilan `unsold` olarak kapanır. Alıcıda forma numarası doluysa ilk boş numara atanır.
 
 ## Veritabanını değiştirmek (sadece o haftanın DB sorumlusu)
 1. Yeni dosya ekleyin: `supabase/migrations/YYYYMMDDHHMMSS_aciklama.sql`. **Var olan bir migration dosyası asla düzenlenmez.**
