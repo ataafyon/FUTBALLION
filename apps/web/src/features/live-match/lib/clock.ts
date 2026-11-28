@@ -1,0 +1,59 @@
+import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
+
+export type PlaybackRate = 1 | 2 | 4;
+
+export interface Playback {
+  position: number;
+  anchoredAt: number;
+  rate: PlaybackRate;
+  playing: boolean;
+  followingLive: boolean;
+}
+
+export function livePosition(duration: number, startAt: number, now: number) {
+  return Math.min(duration, Math.max(0, now - startAt));
+}
+
+export function playbackPosition(playback: Playback, duration: number, now: number, startAt?: number) {
+  const limit = startAt === undefined ? duration : livePosition(duration, startAt, now);
+  if (startAt !== undefined && playback.followingLive) return limit;
+  const elapsed = playback.playing ? Math.max(0, now - playback.anchoredAt) * playback.rate : 0;
+  return Math.min(limit, Math.max(0, playback.position + elapsed));
+}
+
+export function matchFrame(script: MatchScript, position: number) {
+  const action = actionAt(script, position);
+  const index = action ? script.actions.indexOf(action) : -1;
+  const subtitles = script.actions.slice(Math.max(0, index - 2), index + 1);
+  let score = { home: 0, away: 0 };
+  for (let i = index; i >= 0; i--) {
+    const previous = script.actions[i]!;
+    if (position < previous.t + previous.duration) continue;
+    score = previous.score;
+    break;
+  }
+  return {
+    action,
+    subtitles,
+    score,
+    minute: action?.minute ?? 0,
+    goal: action?.kind === "goal" && position < action.t + action.duration,
+  };
+}
+
+export function actionProgress(action: ScriptAction, position: number) {
+  return Math.min(1, Math.max(0, (position - action.t) / action.duration));
+}
+
+export function ballAt(script: MatchScript, action: ScriptAction | undefined, position: number) {
+  if (action?.ball) {
+    const { from, to } = action.ball;
+    const progress = actionProgress(action, position);
+    return { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
+  }
+  for (let i = action ? script.actions.indexOf(action) - 1 : -1; i >= 0; i--) {
+    const ball = script.actions[i]?.ball;
+    if (ball) return ball.to;
+  }
+  return { x: 52.5, y: 34 };
+}
