@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@futballion/achievements": "workspace:*",
     "@futballion/engine": "workspace:*",
     "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
