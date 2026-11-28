@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { signOut } from "@/features/auth/lib/actions";
 import {
@@ -14,6 +15,7 @@ const card = "rounded-2xl border border-brand-green/50 bg-brand-deep/40 p-5";
 const heading = "font-display text-lg font-bold italic text-white";
 
 export function ProfileScreen() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [nameMessage, setNameMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -57,7 +59,7 @@ export function ProfileScreen() {
     );
     if (!sure) return;
     clearDemoData(window.localStorage);
-    window.location.assign("/");
+    router.push("/");
   };
 
   return (
