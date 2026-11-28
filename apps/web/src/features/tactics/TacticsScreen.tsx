@@ -1,0 +1,163 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { FORMATIONS, POSITION_LABELS, type Player, type Tactic } from "@futballion/shared";
+import { loadClub, type SavedClub } from "../team-builder/lib/storage";
+import { fullName } from "../squad/lib/squad";
+import { INSTRUCTIONS, instructionKeys, isInstructionValue } from "./lib/instructions";
+import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES, toggleSubstitute } from "./lib/lineup";
+import { loadTactic, saveTactic } from "./lib/storage";
+
+const control = "min-h-11 rounded-lg border border-brand-green bg-brand-charcoal px-3 text-brand-silver";
+const panel = "min-w-0 space-y-3 rounded-xl border border-brand-green bg-brand-deep p-4";
+const positionShort = { GK: "KL", DF: "DF", MF: "OS", FW: "FV" };
+
+function Pitch({ tactic, players, selected, onSelect }: {
+  tactic: Tactic; players: Player[]; selected: number; onSelect: (index: number) => void;
+}) {
+  return (
+    <div className="relative mx-auto aspect-[4/5] w-full max-w-md rounded-xl bg-brand-deep">
+      <svg viewBox="0 0 320 400" aria-hidden="true" className="absolute inset-0 h-full w-full text-brand-silver/55"
+        fill="none" stroke="currentColor" strokeWidth="1.5">
+        <rect x="9" y="9" width="302" height="382" rx="4" />
+        <path d="M9 200h302 M66 9v61h188V9 M66 391v-61h188v61 M119 9v22h82V9 M119 391v-22h82v22" />
+        <circle cx="160" cy="200" r="38" />
+        <circle cx="160" cy="200" r="2" fill="currentColor" />
+      </svg>
+      {getSlots(tactic.formation).map(({ position, x, y }, index) => {
+        const player = players.find((p) => p.id === tactic.startingEleven[index]);
+        const mismatch = player && player.position !== position;
+        return (
+          <button key={index} type="button" onClick={() => onSelect(index)} aria-pressed={index === selected}
+            aria-label={`${index + 1}. yuva, ${POSITION_LABELS[position]}: ${player ? fullName(player) : "Boş"}${mismatch ? ", mevki dışı" : ""}`}
+            className={`absolute min-h-11 w-[19%] max-w-20 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-1 text-xs font-semibold ${index === selected ? "border-brand-lime bg-brand-lime text-brand-charcoal" : "border-brand-green bg-brand-charcoal text-brand-silver"}`}
+            style={{ left: `${x}%`, top: `${y}%` }}>
+            <span className="block">{player ? `#${player.shirtNumber}` : positionShort[position]}{mismatch && " !"}</span>
+            <span className="block truncate">{player ? player.lastName : "Boş"}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TacticEditor({ club, initial }: { club: SavedClub; initial: Tactic }) {
+  const [tactic, setTactic] = useState(initial);
+  const [selected, setSelected] = useState(0);
+  const [status, setStatus] = useState("");
+  const { players } = club;
+  const slot = getSlots(tactic.formation)[selected];
+  const starter = players.find((p) => p.id === tactic.startingEleven[selected]);
+  const benchOptions = players.filter((p) => !tactic.startingEleven.includes(p.id) && !tactic.substitutes.includes(p.id));
+  function update(next: Tactic) {
+    setTactic(next);
+    setStatus("");
+  }
+
+  return (
+    <section className="mx-auto max-w-5xl space-y-4 text-brand-silver">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-3xl font-extrabold italic">Taktik</h1>
+        <button type="button" className="min-h-11 rounded-lg bg-brand-lime px-4 font-bold text-brand-charcoal"
+          onClick={() => setStatus(saveTactic(club, tactic) ? "Taktik bu tarayıcıya kaydedildi." : "Taktik kaydedilemedi.")}>
+          Taktiği kaydet
+        </button>
+      </div>
+      <p role="status">{status}</p>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className={panel}>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1">
+              Diziliş
+              <select className={control} value={tactic.formation} onChange={(event) => {
+                const formation = FORMATIONS.find((value) => value === event.target.value);
+                if (formation) {
+                  update(changeFormation(tactic, formation, players));
+                  setSelected(0);
+                }
+              }}>
+                {FORMATIONS.map((formation) => <option key={formation}>{formation}</option>)}
+              </select>
+            </label>
+            <button type="button" className={control} onClick={() => update(autoLineup(tactic, players))}>Otomatik diz</button>
+          </div>
+          <h2 className="font-display text-xl font-bold">İlk 11</h2>
+          <Pitch tactic={tactic} players={players} selected={selected} onSelect={setSelected} />
+          <label className="grid gap-1">
+            {selected + 1}. yuva · {POSITION_LABELS[slot.position]}
+            <select className={`${control} w-full`} value={tactic.startingEleven[selected]}
+              onChange={(event) => update(assignStarter(tactic, selected, event.target.value))}>
+              <option value="">Boş bırak</option>
+              {players.map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {POSITION_LABELS[p.position]}</option>)}
+            </select>
+          </label>
+          {starter && starter.position !== slot.position && (
+            <p role="status" className="text-sm font-semibold">Mevki dışı · {fullName(starter)} ({POSITION_LABELS[starter.position]})</p>
+          )}
+        </div>
+        <div className="space-y-4">
+          <section className={panel}>
+            <h2 className="font-display text-xl font-bold">Yedekler · {tactic.substitutes.length}/{MAX_SUBSTITUTES}</h2>
+            <ul className="space-y-2">
+              {tactic.substitutes.map((id) => {
+                const player = players.find((p) => p.id === id);
+                return player && (
+                  <li key={id} className="flex items-center justify-between gap-2">
+                    <span>#{player.shirtNumber} {fullName(player)}</span>
+                    <button type="button" className={control} aria-label={`${fullName(player)} yedeklerden çıkar`}
+                      onClick={() => update(toggleSubstitute(tactic, id))}>Çıkar</button>
+                  </li>
+                );
+              })}
+            </ul>
+            <label className="grid gap-1">
+              Yedek ekle
+              <select className={`${control} w-full disabled:opacity-60`} value="" disabled={tactic.substitutes.length >= MAX_SUBSTITUTES || !benchOptions.length}
+                onChange={(event) => update(toggleSubstitute(tactic, event.target.value))}>
+                <option value="">Oyuncu seç</option>
+                {benchOptions.map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {POSITION_LABELS[p.position]}</option>)}
+              </select>
+            </label>
+          </section>
+          <section className={panel}>
+            <h2 className="font-display text-xl font-bold">Takım talimatları</h2>
+            {instructionKeys.map((key) => (
+              <fieldset key={key} className="space-y-1">
+                <legend className="font-semibold">{INSTRUCTIONS[key].label}</legend>
+                {Object.entries(INSTRUCTIONS[key].options).map(([value, [label, description]]) => (
+                  <label key={value} className="flex min-h-11 items-start gap-2 rounded-lg px-2 py-1 text-sm">
+                    <input type="radio" name={key} className="mt-1 accent-brand-lime" checked={tactic.instructions[key] === value}
+                      onChange={() => {
+                        if (isInstructionValue(key, value)) update({ ...tactic, instructions: { ...tactic.instructions, [key]: value } });
+                      }} />
+                    <span><strong>{label}</strong> · {description}</span>
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </section>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function TacticsScreen() {
+  const [session, setSession] = useState<{ club: SavedClub; tactic: Tactic } | null>();
+  useEffect(() => {
+    const club = loadClub();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan ilk yükleme
+    setSession(club ? { club, tactic: loadTactic(club) ?? createTactic(club.id) } : null);
+  }, []);
+
+  if (session === undefined) return <p role="status">Taktik yükleniyor…</p>;
+  if (!session) return (
+    <section className={panel}>
+      <h1 className="font-display text-3xl font-extrabold italic">Taktik</h1>
+      <p>Taktik hazırlamak için önce kulübünü kur.</p>
+      <Link className="inline-block rounded-lg bg-brand-lime px-4 py-3 font-bold text-brand-charcoal" href="/kulup-kur">Kulübünü kur</Link>
+    </section>
+  );
+  return <TacticEditor club={session.club} initial={session.tactic} />;
+}

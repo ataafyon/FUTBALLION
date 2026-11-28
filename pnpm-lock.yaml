@@ -187,15 +187,36 @@ importers:
 
   apps/web:
     dependencies:
+      '@futballion/achievements':
+        specifier: workspace:*
+        version: link:../../packages/achievements
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@futballion/facilities':
+        specifier: workspace:*
+        version: link:../../packages/facilities
       '@futballion/league':
         specifier: workspace:*
         version: link:../../packages/league
+      '@futballion/matchday':
+        specifier: workspace:*
+        version: link:../../packages/matchday
+      '@futballion/news':
+        specifier: workspace:*
+        version: link:../../packages/news
       '@futballion/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@futballion/stats':
+        specifier: workspace:*
+        version: link:../../packages/stats
+      '@futballion/training':
+        specifier: workspace:*
+        version: link:../../packages/training
+      '@futballion/transfer':
+        specifier: workspace:*
+        version: link:../../packages/transfer
       '@futballion/worldgen':
         specifier: workspace:*
         version: link:../../packages/worldgen
@@ -243,11 +264,77 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
 
+  packages/achievements:
+    dependencies:
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
+  packages/balance-lab:
+    dependencies:
+      '@futballion/bot-manager':
+        specifier: workspace:*
+        version: link:../bot-manager
+      '@futballion/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@futballion/league':
+        specifier: workspace:*
+        version: link:../league
+      '@futballion/matchday':
+        specifier: workspace:*
+        version: link:../matchday
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@futballion/training':
+        specifier: workspace:*
+        version: link:../training
+      '@futballion/worldgen':
+        specifier: workspace:*
+        version: link:../worldgen
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vite-node:
+        specifier: ^3.2.4
+        version: 3.2.4(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
   packages/bot-manager:
     dependencies:
       '@futballion/engine':
         specifier: workspace:*
         version: link:../engine
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@futballion/transfer':
+        specifier: workspace:*
+        version: link:../transfer
+      '@futballion/valuation':
+        specifier: workspace:*
+        version: link:../valuation
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
+  packages/commentary:
+    dependencies:
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
@@ -285,11 +372,42 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
 
+  packages/format:
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
   packages/league:
     dependencies:
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
+  packages/matchday:
+    dependencies:
+      '@futballion/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@futballion/league':
+        specifier: workspace:*
+        version: link:../league
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@futballion/worldgen':
+        specifier: workspace:*
+        version: link:../worldgen
     devDependencies:
       typescript:
         specifier: ^5.9.0
@@ -374,6 +492,22 @@ importers:
 
   packages/transfer:
     dependencies:
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
+  packages/valuation:
+    dependencies:
+      '@futballion/engine':
+        specifier: workspace:*
+        version: link:../engine
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
