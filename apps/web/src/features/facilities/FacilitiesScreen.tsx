@@ -12,6 +12,7 @@ import {
   type FacilitiesDemo,
 } from "./lib/demo";
 import { loadDemo, saveDemo } from "./lib/storage";
+import { CampusView } from "./campus/CampusView";
 
 const money = new Intl.NumberFormat("tr-TR");
 const facilities: Record<FacilityType, { description: string; icon: string }> = {
@@ -44,6 +45,12 @@ const facilities: Record<FacilityType, { description: string; icon: string }> = 
 export function FacilitiesScreen() {
   const demo = useRef<FacilitiesDemo | null>(null);
   const [view, setView] = useState<{ demo: FacilitiesDemo; now: Date } | null>(null);
+  const [selected, setSelected] = useState<FacilityType | null>(null);
+
+  function select(type: FacilityType) {
+    setSelected(type);
+    document.getElementById(`tesis-${type}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
 
   useEffect(() => {
     function refresh() {
@@ -85,10 +92,18 @@ export function FacilitiesScreen() {
           </div>
         )}
       </header>
+      {view && (
+        <div className="overflow-hidden rounded-2xl border border-brand-green bg-brand-deep/40 p-2 sm:p-4">
+          <CampusView facilities={view.demo.facilities} selected={selected} onSelect={select} />
+          <p className="px-2 pb-1 text-center text-xs text-brand-silver/70">
+            Bir binaya dokun, o tesisin kartına git. Tesis geliştikçe kampüsteki binası büyür.
+          </p>
+        </div>
+      )}
       {view ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {FACILITY_TYPES.map((type) => (
-            <FacilityCard key={type} type={type} demo={view.demo} now={view.now} onUpgrade={upgrade} />
+            <FacilityCard key={type} type={type} demo={view.demo} now={view.now} onUpgrade={upgrade} selected={selected === type} />
           ))}
         </div>
       ) : <p role="status">Tesisler yükleniyor…</p>}
@@ -96,8 +111,9 @@ export function FacilitiesScreen() {
   );
 }
 
-function FacilityCard({ type, demo, now, onUpgrade }: {
+function FacilityCard({ type, demo, now, onUpgrade, selected }: {
   type: FacilityType;
+  selected: boolean;
   demo: FacilitiesDemo;
   now: Date;
   onUpgrade: (type: FacilityType) => void;
@@ -112,7 +128,7 @@ function FacilityCard({ type, demo, now, onUpgrade }: {
   const construction = upgradeCompletesAt ? constructionProgress(level, upgradeCompletesAt, now) : null;
 
   return (
-    <article className="flex min-w-0 flex-col gap-4 rounded-2xl border border-brand-green bg-brand-deep p-5">
+    <article id={`tesis-${type}`} className={`flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-2xl border bg-brand-deep p-5 ${selected ? "border-brand-lime ring-2 ring-brand-lime/60" : "border-brand-green"}`}>
       <div className="flex items-center gap-3">
         <span className="shrink-0 rounded-xl border border-brand-green bg-brand-charcoal p-2.5">
           <svg aria-hidden="true" className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"
