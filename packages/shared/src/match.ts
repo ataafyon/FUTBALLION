@@ -8,7 +8,9 @@ export interface Team {
 }
 
 /** "yellow" | "red" | "injury" motor tarafından #27 (A2-03) ile üretilecek; ekranlar şimdiden gösterebilir. */
-export type MatchEventType = "goal" | "chance" | "yellow" | "red" | "injury";
+export type SetPieceType = "corner" | "free_kick" | "penalty";
+
+export type MatchEventType = "goal" | "chance" | "yellow" | "red" | "injury" | SetPieceType | "penalty_missed";
 
 export interface MatchEvent {
   minute: number;
@@ -17,6 +19,8 @@ export interface MatchEvent {
   playerId?: string;
   /** Kırmızı kart cezası veya sakatlık için: kaç maç oynayamaz. */
   matchesOut?: number;
+  /** Gol veya pozisyon bir duran toptan geldiyse hangisi. */
+  setPiece?: SetPieceType;
 }
 
 export interface MatchResult {
