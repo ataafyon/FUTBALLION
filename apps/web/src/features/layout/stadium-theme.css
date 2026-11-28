@@ -1,26 +1,45 @@
-/* Oyun içi "stadyum" görünümü (docs/brand/oyun-arayuzu-mockup.png).
+/* "Stadyum" görünümü (docs/brand/oyun-arayuzu-mockup.png, docs/brand/kulup-kur-mockup-*.png).
    Ekranlar kendi Tailwind sınıflarını kullanmaya devam eder; burada .oyun-sahne içindeki
-   ortak kalıplar (koyu yeşil kartlar, lime butonlar, başlıklar) cam + parıltı stiline çevrilir. */
+   ortak kalıplar (koyu yeşil kartlar, lime butonlar, başlıklar, form alanları) cam + parıltı stiline çevrilir. */
 
+/* Arka plan ekrana sabit bir katmanda durur (iPhone "background-attachment: fixed" desteklemiyor). */
 .oyun-sahne {
+  position: relative;
+  isolation: isolate;
   background-color: #05080a;
+}
+
+.oyun-sahne::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     linear-gradient(to bottom, rgb(5 8 10 / 0.55), rgb(5 8 10 / 0.15) 45%, rgb(5 8 10 / 0.35)),
     url("/brand/stadyum.webp");
   background-size: cover;
   background-position: center bottom;
-  background-attachment: fixed;
+}
+
+@media (orientation: portrait) {
+  .oyun-sahne::before {
+    background-image:
+      linear-gradient(to bottom, rgb(5 8 10 / 0.25), rgb(5 8 10 / 0.1) 50%, rgb(5 8 10 / 0.2)),
+      url("/brand/stadyum-dikey.webp");
+  }
 }
 
 /* Kartlar: koyu cam, gümüş kenar, üst/alt ortada lime parıltı. */
 .oyun-sahne main .bg-brand-deep,
-.oyun-sahne main [class*="bg-brand-deep/"] {
+.oyun-sahne main [class*="bg-brand-deep/"],
+.oyun-sahne .rounded-2xl:is(.bg-brand-deep, [class*="bg-brand-deep/"], [class*="bg-brand-charcoal/"]) {
   background-color: rgb(14 18 20 / 0.72);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
 
-.oyun-sahne main :is(.rounded-2xl, .rounded-xl):is(.bg-brand-deep, [class*="bg-brand-deep/"]) {
+.oyun-sahne :is(.rounded-2xl, main .rounded-xl):is(.bg-brand-deep, [class*="bg-brand-deep/"], [class*="bg-brand-charcoal/"]) {
   border-color: rgb(201 209 217 / 0.45);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.12),
@@ -29,8 +48,14 @@
     0 18px 40px -20px rgb(0 0 0 / 0.8);
 }
 
+/* İç içe kart (ör. logo önizlemesi): parıltısız, ince gümüş kenar. */
+.oyun-sahne .rounded-2xl .rounded-2xl:is([class*="bg-brand-charcoal/"], [class*="bg-brand-deep/"]) {
+  background-color: rgb(8 10 12 / 0.55);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 12px 24px -18px var(--color-brand-lime);
+}
+
 /* Büyük başlıklar: parlak gümüş. */
-.oyun-sahne main h1.font-display {
+.oyun-sahne h1.font-display {
   background: linear-gradient(180deg, #ffffff 30%, #9aa4ae);
   -webkit-background-clip: text;
   background-clip: text;
@@ -39,7 +64,7 @@
 }
 
 /* Ana butonlar (lime): parlayan yeşil, beyaz italik yazı. İlerleme çubukları (div) etkilenmez. */
-.oyun-sahne main :is(a, button).bg-brand-lime {
+.oyun-sahne :is(a, button).bg-brand-lime {
   background: linear-gradient(180deg, #4fc72a 0%, #23891f 55%, #176a17 100%);
   border: 2px solid var(--color-brand-lime);
   color: #fff;
@@ -52,8 +77,63 @@
     inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 
-.oyun-sahne main :is(a, button).bg-brand-lime:hover {
+.oyun-sahne :is(a, button).bg-brand-lime:hover {
   box-shadow:
     0 0 28px rgb(166 255 77 / 0.8),
     inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+/* Seçili sekme / adım (lime zemin): parlak lime degrade. */
+.oyun-sahne li.bg-brand-lime {
+  background: linear-gradient(180deg, #c8ff7a, #8ee83a 60%, #6cc824);
+  box-shadow: 0 0 18px rgb(166 255 77 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+
+/* Seçili ikincil buton (yeşil zemin). */
+.oyun-sahne :is(button, label).bg-brand-green {
+  background: linear-gradient(180deg, #4fc72a 0%, #23891f 55%, #176a17 100%);
+  border: 2px solid var(--color-brand-lime);
+  box-shadow: 0 0 14px rgb(166 255 77 / 0.45);
+}
+
+/* Seçili seçenekler ve renkler: lime parıltı. */
+.oyun-sahne :is(button, label).border-brand-lime {
+  box-shadow: 0 0 12px rgb(166 255 77 / 0.5);
+}
+
+/* Seçenek kutuları ve seçilmemiş butonlar: koyu cam. */
+.oyun-sahne :is(button, label, li):is([class*="border-brand-green/"]) {
+  background-color: rgb(20 24 28 / 0.75);
+  border-color: rgb(201 209 217 / 0.28);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* Metin alanları: lime kenar, koyu zemin, italik ipucu. */
+.oyun-sahne input:is([type="text"], [type="email"], [type="password"], [type="search"], [type="number"], :not([type])) {
+  border-color: rgb(166 255 77 / 0.75);
+  background-color: rgb(6 8 10 / 0.7);
+}
+
+.oyun-sahne input::placeholder {
+  font-style: italic;
+  color: rgb(201 209 217 / 0.5);
+}
+
+/* Bölüm başlığı: italik başlık + sağa uzanan lime çizgi. */
+.oyun-sahne .bolum-basligi {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  color: #fff;
+}
+
+.oyun-sahne .bolum-basligi::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, rgb(166 255 77 / 0.7), transparent);
 }
