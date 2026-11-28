@@ -1,0 +1,172 @@
+"use client";
+
+import {
+  ATTRIBUTE_GROUPS,
+  ATTRIBUTE_LABELS,
+  POSITION_LABELS,
+  POSITIONS,
+  type AttributeGroup,
+  type Player,
+  type Position,
+} from "@futballion/shared";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { ClubCrest } from "@/features/crest/components/ClubCrest";
+import { loadClub, type SavedClub } from "@/features/team-builder/lib/storage";
+import { averageAge, filterByPosition, fullName, groupAverages, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
+
+const POSITION_BADGE: Record<Position, string> = {
+  GK: "bg-brand-gold/20 text-brand-gold border-brand-gold/40",
+  DF: "bg-brand-green/20 text-brand-silver border-brand-green/60",
+  MF: "bg-brand-deep text-brand-lime border-brand-lime/40",
+  FW: "bg-brand-lime/15 text-brand-lime border-brand-lime/60",
+};
+
+function Bar({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="w-28 shrink-0 text-brand-silver/80">{label}</span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={1} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-brand-lime" style={{ width: `${value}%` }} />
+      </div>
+      <span className="w-7 text-right font-mono text-white">{value}</span>
+    </div>
+  );
+}
+
+function PlayerDetail({ player }: { player: Player }) {
+  const averages = groupAverages(player.attributes);
+  return (
+    <div className="grid gap-4 border-t border-brand-green/30 p-4 sm:grid-cols-2 lg:grid-cols-3">
+      {(Object.keys(ATTRIBUTE_GROUPS) as AttributeGroup[]).map((group) => (
+        <div key={group} className="space-y-1.5">
+          <p className="flex justify-between font-display text-sm font-bold italic text-white">
+            {ATTRIBUTE_GROUPS[group].label}
+            <span className="text-brand-lime">{averages[group]}</span>
+          </p>
+          {ATTRIBUTE_GROUPS[group].attributes.map((key) => (
+            <Bar key={key} label={ATTRIBUTE_LABELS[key]} value={player.attributes[key]} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PlayerRow({ player, open, onToggle }: { player: Player; open: boolean; onToggle: () => void }) {
+  return (
+    <li className={`overflow-hidden rounded-xl border ${open ? "border-brand-lime/50" : "border-brand-green/40"} bg-brand-deep/30`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="grid w-full grid-cols-[2.5rem_3.25rem_1fr_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-brand-deep/60 sm:grid-cols-[2.5rem_3.25rem_1fr_4rem_9rem_1.5rem]"
+      >
+        <span className="text-center font-mono text-lg font-bold text-white">{player.shirtNumber}</span>
+        <span className={`rounded-md border px-1.5 py-0.5 text-center text-xs font-bold ${POSITION_BADGE[player.position]}`}>
+          {player.position}
+        </span>
+        <span className="truncate text-white">{fullName(player)}</span>
+        <span className="text-sm text-brand-silver sm:text-center">{player.age} yaş</span>
+        <span className="hidden items-center gap-2 sm:flex" title="Kondisyon">
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal">
+            <span className="block h-full rounded-full bg-brand-green" style={{ width: `${player.condition}%` }} />
+          </span>
+          <span className="w-8 text-right font-mono text-xs text-brand-silver">%{player.condition}</span>
+        </span>
+        <span className={`hidden text-brand-silver transition-transform sm:block ${open ? "rotate-180" : ""}`} aria-hidden>
+          ▾
+        </span>
+      </button>
+      {open && <PlayerDetail player={player} />}
+    </li>
+  );
+}
+
+export function SquadScreen() {
+  const [club, setClub] = useState<SavedClub | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [position, setPosition] = useState<Position | "ALL">("ALL");
+  const [sortKey, setSortKey] = useState<SortKey>("position");
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
+    setClub(loadClub());
+    setLoaded(true);
+  }, []);
+
+  if (!loaded) return null;
+
+  if (!club) {
+    return (
+      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
+        <h1 className="font-display text-3xl font-extrabold italic text-white">Kadro</h1>
+        <p className="mt-3 text-brand-silver">Kadron henüz yok. Önce kulübünü kur ve 25 oyuncunu oluştur.</p>
+        <Link
+          href="/kulup-kur"
+          className="mt-6 inline-block -skew-x-6 rounded-lg bg-brand-lime px-8 py-3 font-display font-extrabold uppercase italic tracking-wider text-brand-charcoal"
+        >
+          Kulübünü kur
+        </Link>
+      </section>
+    );
+  }
+
+  const counts = Object.fromEntries(POSITIONS.map((p) => [p, filterByPosition(club.players, p).length])) as Record<Position, number>;
+  const visible = sortPlayers(filterByPosition(club.players, position), sortKey, sortKey === "condition");
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="flex flex-wrap items-center gap-4">
+        <ClubCrest crest={club.crest} name={club.name} size={72} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-3xl font-extrabold italic text-white">{club.name}</h1>
+          <p className="text-sm text-brand-silver">
+            {club.players.length} oyuncu · ortalama yaş {averageAge(club.players)}
+          </p>
+        </div>
+      </header>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {(["ALL", ...POSITIONS] as const).map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={position === p}
+            onClick={() => setPosition(p)}
+            className={`rounded-lg border px-3 py-1.5 text-sm ${
+              position === p ? "border-brand-lime bg-brand-lime/10 text-brand-lime" : "border-brand-green/50 text-brand-silver hover:border-brand-green"
+            }`}
+          >
+            {p === "ALL" ? `Tümü (${club.players.length})` : `${POSITION_LABELS[p]} (${counts[p]})`}
+          </button>
+        ))}
+        <label className="ml-auto flex items-center gap-2 text-sm text-brand-silver">
+          Sırala
+          <select
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value as SortKey)}
+            className="rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-white outline-none focus:border-brand-lime"
+          >
+            {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+              <option key={k} value={k}>
+                {SORT_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <ul className="space-y-2">
+        {visible.map((p) => (
+          <PlayerRow key={p.id} player={p} open={openId === p.id} onToggle={() => setOpenId(openId === p.id ? null : p.id)} />
+        ))}
+      </ul>
+
+      <p className="text-center text-xs text-brand-silver/60">
+        Herkes eşit başlar: tüm özellikler 50. Antrenman, maçlar ve tesisler oyuncularını zamanla geliştirecek.
+      </p>
+    </div>
+  );
+}

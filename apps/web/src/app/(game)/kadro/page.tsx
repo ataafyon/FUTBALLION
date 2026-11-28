@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/features/layout/ComingSoon";
+import { SquadScreen } from "@/features/squad/SquadScreen";
 
 export default function SquadPage() {
-  return <ComingSoon title="Kadro" />;
+  return <SquadScreen />;
 }
