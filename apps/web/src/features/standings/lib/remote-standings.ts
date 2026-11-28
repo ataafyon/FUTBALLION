@@ -30,7 +30,7 @@ export async function loadRemoteStandings() {
   const [clubs, fixtures] = await Promise.all([
     supabase.from("clubs").select("id, name, short_name, crest")
       .eq("league_id", club.league_id).returns<RemoteClub[]>(),
-    supabase.from("fixtures").select("*")
+    supabase.from("member_fixtures").select("*")
       .eq("league_id", club.league_id).eq("season", season).not("result", "is", null)
       .returns<RemoteFixture[]>(),
   ]);

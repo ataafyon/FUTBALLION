@@ -16,7 +16,6 @@ const fixture: RemoteFixture = {
   kickoff_at: "2026-12-01T18:00:00Z",
   home_club_id: "a",
   away_club_id: "b",
-  seed: 7,
   result: { homeTeamId: "a", awayTeamId: "b", homeGoals: 2, awayGoals: 0, events: [] },
 };
 

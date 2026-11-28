@@ -82,7 +82,8 @@ export type Database = {
           result: MatchResult | null;
           round: number;
           season: number;
-          seed: number;
+          /** Maç başlayana kadar null; üyeler bu sütunu okuyamaz (adil oyun). */
+          seed: number | null;
         };
         Insert: {
           away_club_id: string;
@@ -93,7 +94,7 @@ export type Database = {
           result?: MatchResult | null;
           round: number;
           season: number;
-          seed: number;
+          seed?: number | null;
         };
         Update: Partial<Database["public"]["Tables"]["fixtures"]["Row"]>;
         Relationships: [
@@ -267,7 +268,22 @@ export type Database = {
         ];
       };
     };
-    Views: { [_ in never]: never };
+    Views: {
+      /** Üyelerin göreceği fikstür: seed yok, sonuç maç yayını bitince (başlama + 90 dk) görünür. */
+      member_fixtures: {
+        Row: {
+          away_club_id: string;
+          home_club_id: string;
+          id: string;
+          kickoff_at: string;
+          league_id: string;
+          result: MatchResult | null;
+          round: number;
+          season: number;
+        };
+        Relationships: [];
+      };
+    };
     Functions: {
       create_world: {
         Args: { p_name: string };
