@@ -1,0 +1,80 @@
+// Kurgusal bot kulüp ve oyuncu isimleri (GAME_DESIGN §1, §4).
+// Gerçek profesyonel kulüp adları ve şehir adları kullanılmaz.
+
+export const CLUB_NAME_BLOCKLIST = [
+  "Galatasaray", "Fenerbahçe", "Beşiktaş", "Trabzonspor", "Bursaspor", "Başakşehir",
+  "Göztepe", "Altay", "Kasımpaşa", "Sivasspor", "Konyaspor", "Kayserispor",
+  "Antalyaspor", "Alanyaspor", "Rizespor", "Samsunspor", "Eyüpspor", "Hatayspor",
+  "Gaziantep", "Ankaragücü", "Kocaelispor", "Sakaryaspor", "Eskişehirspor",
+  "Denizlispor", "Bodrumspor", "İstanbulspor", "Pendikspor", "Karagümrük",
+  "Adana Demirspor", "Manisa",
+] as const;
+
+/** Kulüp adının ilk kelimesi. Bir dünyada her kelime en fazla bir kez kullanılır (60 kelime ≥ 48 kulüp). */
+export const CLUB_WORDS = [
+  "Poyraz", "Lodos", "Meltem", "Çınar", "Şimşek", "Atmaca", "Yıldırım", "Toros",
+  "Fırtına", "Ilgaz", "Kuzey", "Pusula", "Demirkaya", "Bulut", "Dalga", "Doruk",
+  "Gökkuşağı", "Ayışığı", "Kıvılcım", "Korkut", "Meşe", "Mızrak", "Ocak", "Örs",
+  "Parıltı", "Sancak", "Şafak", "Taşkale", "Tunç", "Ufuk", "Yakamoz", "Yelken",
+  "Zümrüt", "Çakmak", "Akıncı", "Alaca", "Anka", "Bozkır", "Çağlayan", "Deniz Feneri",
+  "Gümüşsu", "Kalkan", "Karayel", "Kuşluk", "Mavi Dalga", "Pınar", "Sarıçam", "Tayfun",
+  "Volkan", "Yamaç", "Yörük", "Zirve", "Akdoğan", "Boz Rüzgar", "Çelikyurt",
+  "Gündoğdu", "Kayalar", "Sisli Vadi", "Kartal Yuvası", "Yeşilvadi",
+] as const;
+
+const CLUB_SUFFIXES = ["spor", " SK", " FK", " Gücü", " İdman Yurdu", " Gençlik"] as const;
+
+function normalize(name: string): string {
+  return name.normalize("NFC").trim().toLocaleUpperCase("tr-TR");
+}
+
+const BLOCKED = CLUB_NAME_BLOCKLIST.map(normalize);
+
+function isBlocked(name: string): boolean {
+  const n = normalize(name);
+  return BLOCKED.some((blocked) => n.includes(blocked));
+}
+
+/** En uzun eşleşen kelime: "Mavi Dalga Gücü" → "Mavi Dalga", "Dalga" değil. */
+const WORDS_LONGEST_FIRST = [...CLUB_WORDS].sort((a, b) => b.length - a.length);
+
+function wordOf(name: string): string | undefined {
+  const n = normalize(name);
+  return WORDS_LONGEST_FIRST.find((w) => n.startsWith(normalize(w)));
+}
+
+/** Kullanılmamış bir kelime + rastgele ek: "Poyraz Gücü", "Lodosspor"… */
+export function pickClubName(rng: () => number, usedNames: Iterable<string>): string {
+  const usedWords = new Set<string>();
+  for (const name of usedNames) {
+    const word = wordOf(name);
+    if (word) usedWords.add(word);
+  }
+  const words = CLUB_WORDS.filter((w) => !usedWords.has(w));
+  if (words.length === 0) throw new Error("No unused bot club names remain.");
+
+  const word = words[Math.floor(rng() * words.length)]!;
+  // Çok kelimeli adlara "spor" yapıştırmak garip durur ("Mavi Dalgaspor"); onlara boşluklu ek ver.
+  const suffixes = word.includes(" ") ? CLUB_SUFFIXES.filter((s) => s !== "spor") : CLUB_SUFFIXES;
+  const name = word + suffixes[Math.floor(rng() * suffixes.length)]!;
+  if (isBlocked(name)) throw new Error(`Blocked club name generated: ${name}`);
+  return name;
+}
+
+const FIRST_NAMES = [
+  "Alper", "Aras", "Ayaz", "Barış", "Bora", "Çağrı", "Deniz", "Efe", "Emir", "Eren",
+  "Gökay", "Kaan", "Mert", "Ozan", "Yiğit", "Arda", "Batu", "Berk", "Can", "Doruk",
+  "Ege", "Emre", "Furkan", "Hakan", "İlker", "Kerem", "Koray", "Onur", "Ömer", "Sarp",
+  "Selim", "Taha", "Tolga", "Tuna", "Umut", "Utku", "Volkan", "Yağız", "Yusuf", "Alp",
+];
+
+const LAST_NAMES = [
+  "Akın", "Aksoy", "Altun", "Arslan", "Aydın", "Bulut", "Çelik", "Demir", "Doğan", "Erdem",
+  "Güneş", "Işık", "Kaya", "Keskin", "Koç", "Korkmaz", "Kurt", "Özdemir", "Öztürk", "Polat",
+  "Sarı", "Şahin", "Tekin", "Toprak", "Turan", "Uçar", "Ünal", "Yalçın", "Yıldız", "Yılmaz",
+  "Yurt", "Zengin", "Tan", "Kılıç", "Duman", "Ateş", "Bozkurt", "Çakır", "Erol", "Karaca",
+];
+
+export function createPlayerNames() {
+  return FIRST_NAMES.flatMap((firstName) => LAST_NAMES.map((lastName) => ({ firstName, lastName })));
+}
