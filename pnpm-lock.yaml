@@ -187,6 +187,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@futballion/achievements':
+        specifier: workspace:*
+        version: link:../../packages/achievements
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -199,12 +202,18 @@ importers:
       '@futballion/matchday':
         specifier: workspace:*
         version: link:../../packages/matchday
+      '@futballion/news':
+        specifier: workspace:*
+        version: link:../../packages/news
       '@futballion/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@futballion/stats':
         specifier: workspace:*
         version: link:../../packages/stats
+      '@futballion/training':
+        specifier: workspace:*
+        version: link:../../packages/training
       '@futballion/worldgen':
         specifier: workspace:*
         version: link:../../packages/worldgen
@@ -299,6 +308,15 @@ importers:
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
+  packages/format:
     devDependencies:
       typescript:
         specifier: ^5.9.0
