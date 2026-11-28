@@ -1,9 +1,5 @@
-"use client";
-
-import Link from "next/link";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
-import { useSeason } from "@/features/season/useSeason";
-import { buildTable, DEMO_TIER, formatGoalDifference, type FormResult, type Zone } from "./lib/table";
+import { formatGoalDifference, type FormResult, type StandingsView, type Zone } from "./lib/table";
 
 /**
  * Sıra numarasının ve satır kenarının rengi.
@@ -41,43 +37,22 @@ function FormBadges({ form }: { form: FormResult[] }) {
   );
 }
 
-export function StandingsScreen() {
-  const { season, loading } = useSeason();
-
-  if (loading) return null;
-
-  if (!season) {
-    return (
-      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
-        <h1 className="font-display text-3xl font-extrabold italic text-white">Puan Durumu</h1>
-        <p className="mt-3 text-brand-silver">Ligin henüz başlamadı. Önce kulübünü kur.</p>
-        <Link
-          href="/kulup-kur"
-          className="mt-6 inline-block -skew-x-6 rounded-lg bg-brand-lime px-8 py-3 font-display font-extrabold uppercase italic tracking-wider text-brand-charcoal"
-        >
-          Kulübünü kur
-        </Link>
-      </section>
-    );
-  }
-
-  const tier = DEMO_TIER;
-  const clubsById = new Map(season.clubs.map((c) => [c.id, c]));
-  const table = buildTable(season.clubs, season.fixtures, tier);
-  const playedRounds = Math.min(season.nextRound - 1, 30);
+export function StandingsScreen({ clubs, table, tier, season, roundLabel }: StandingsView) {
+  const clubsById = new Map(clubs.map((club) => [club.id, club]));
   const zones = (["champion", "promotion", "relegation"] as const).filter((z) => table.some((r) => r.zone === z));
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="font-display text-3xl font-extrabold italic text-white">Puan Durumu</h1>
+          <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Puan Durumu</h1>
           <p className="text-sm text-brand-silver">
-            {TIER_NAME[tier]} · Sezon {season.season} · {playedRounds === 0 ? "Henüz maç oynanmadı" : `${playedRounds}. hafta sonu`}
+            {TIER_NAME[tier]} · Sezon {season} · {roundLabel}
           </p>
-        </div>      </header>
+        </div>
+      </header>
 
-      <div className="overflow-hidden rounded-2xl border border-brand-green/50 bg-brand-deep/30">
+      <div className="overflow-hidden rounded-2xl border border-brand-green/50 bg-brand-deep">
         <table className="w-full table-fixed text-sm">
           <thead className="bg-brand-deep text-xs uppercase tracking-wide text-brand-silver/80">
             <tr>
@@ -117,7 +92,7 @@ export function StandingsScreen() {
                   <td className="py-2">
                     <span className="flex min-w-0 items-center gap-2">
                       {club && <ClubCrest crest={club.crest} name={club.name} size={24} />}
-                      <span className={`truncate ${isUser ? "font-bold text-brand-lime" : "text-white"}`}>
+                      <span className={`truncate ${isUser ? "font-bold text-brand-lime" : "text-brand-silver"}`}>
                         <span className="sm:hidden">{club?.shortName ?? row.clubId}</span>
                         <span className="hidden sm:inline">{club?.name ?? row.clubId}</span>
                       </span>
@@ -130,7 +105,7 @@ export function StandingsScreen() {
                   <td className="hidden text-center font-mono text-brand-silver md:table-cell">{row.goalsFor}</td>
                   <td className="hidden text-center font-mono text-brand-silver md:table-cell">{row.goalsAgainst}</td>
                   <td className="text-center font-mono text-brand-silver">{formatGoalDifference(row.goalDifference)}</td>
-                  <td className="text-center font-mono font-bold text-white">{row.points}</td>
+                  <td className="text-center font-mono font-bold text-brand-silver">{row.points}</td>
                   <td className="hidden pr-3 lg:table-cell">
                     <FormBadges form={row.form} />
                   </td>
