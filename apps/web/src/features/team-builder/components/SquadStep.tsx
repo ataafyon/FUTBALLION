@@ -7,9 +7,22 @@ import {
   POSITIONS,
   SQUAD_SIZE_AT_CREATION,
   STARTING_ATTRIBUTE,
+  type KitColors,
   type Position,
 } from "@futballion/shared";
+import { useEffect, useState } from "react";
+import { AppearanceEditor } from "@/features/avatar/AppearanceEditor";
+import { PlayerAvatar } from "@/features/avatar/PlayerAvatar";
+import {
+  DEFAULT_EXTRAS,
+  loadAvatarStore,
+  saveAvatarStore,
+  withPhoto,
+  withShoe,
+  type AvatarStore,
+} from "@/features/avatar/lib/extras";
 import { randomAppearance } from "../lib/quick-fill";
+import { loadDraft } from "../lib/storage";
 import { countByPosition, nextFreeShirtNumber, PERSON_NAME_MAX, SHIRT_MAX, SHIRT_MIN } from "../lib/rules";
 import type { PlayerDraft, ValidationIssue } from "../lib/types";
 
@@ -35,6 +48,22 @@ export function SquadStep({
   const counts = countByPosition(players);
   const full = players.length >= SQUAD_SIZE_AT_CREATION;
   const squadIssues = issues.filter((i) => i.field === "squad");
+
+  // Avatar: ayakkabı/foto kaydı ve forma renkleri (kulüp adımında seçilen) tarayıcıdan okunur.
+  const [avatarStore, setAvatarStore] = useState<AvatarStore>({});
+  const [kit, setKit] = useState<KitColors | undefined>(undefined);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  useEffect(() => {
+    const draft = loadDraft();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
+    setAvatarStore(loadAvatarStore());
+    if (draft?.primaryColor && draft.secondaryColor) setKit({ primary: draft.primaryColor, secondary: draft.secondaryColor });
+  }, []);
+  function updateAvatarStore(next: AvatarStore): boolean {
+    const saved = saveAvatarStore(next);
+    if (saved) setAvatarStore(next);
+    return saved;
+  }
 
   function update(key: string, patch: Partial<PlayerDraft>) {
     onChange(players.map((p) => (p.key === key ? { ...p, ...patch } : p)));
@@ -96,12 +125,24 @@ export function SquadStep({
       <ul className="space-y-2">
         {players.map((p) => {
           const errors = issues.filter((i) => i.field === `player:${p.key}`);
+          const extras = avatarStore[p.key] ?? DEFAULT_EXTRAS;
+          const open = openKey === p.key;
           return (
             <li
               key={p.key}
               className={`rounded-lg border p-2 ${errors.length ? "border-red-500/60" : "border-brand-green/40"} bg-brand-deep/30`}
             >
-              <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 sm:grid-cols-[3.5rem_1fr_1fr_8rem_4.5rem_2.5rem]">
+              <div className="grid grid-cols-[2.75rem_3.5rem_1fr_1fr] gap-2 sm:grid-cols-[2.75rem_3.5rem_1fr_1fr_8rem_4.5rem_2.5rem]">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={`${p.firstName || "Oyuncunun"} görünümünü düzenle`}
+                  title="Görünümü düzenle"
+                  onClick={() => setOpenKey(open ? null : p.key)}
+                  className={`flex items-center justify-center overflow-hidden rounded-md border ${open ? "border-brand-lime" : "border-brand-green/60 hover:border-brand-lime"} bg-brand-charcoal`}
+                >
+                  <PlayerAvatar appearance={p.appearance} kit={kit} photo={extras.photo} variant="head" size={36} />
+                </button>
                 <input
                   aria-label="Forma no"
                   type="number"
@@ -152,11 +193,24 @@ export function SquadStep({
                   type="button"
                   aria-label={`${p.firstName || "Oyuncuyu"} sil`}
                   onClick={() => onChange(players.filter((x) => x.key !== p.key))}
-                  className="col-span-3 rounded-md border border-red-500/40 py-1 text-sm text-red-300 hover:bg-red-500/10 sm:col-span-1"
+                  className="rounded-md border border-red-500/40 py-1 text-sm text-red-300 hover:bg-red-500/10"
                 >
                   ✕
                 </button>
               </div>
+              {open && (
+                <div className="mt-2">
+                  <AppearanceEditor
+                    appearance={p.appearance}
+                    extras={extras}
+                    kit={kit}
+                    shirtNumber={p.shirtNumber}
+                    onAppearanceChange={(appearance) => update(p.key, { appearance })}
+                    onShoeChange={(shoe) => updateAvatarStore(withShoe(avatarStore, p.key, shoe))}
+                    onPhotoChange={(photo) => updateAvatarStore(withPhoto(avatarStore, p.key, photo))}
+                  />
+                </div>
+              )}
               {errors.length > 0 && <p className="mt-1 text-xs text-red-400">{errors.map((e) => e.message).join(" ")}</p>}
             </li>
           );
