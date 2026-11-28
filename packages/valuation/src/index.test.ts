@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STARTING_ATTRIBUTES } from "../../shared/src/player";
+import { STARTING_ATTRIBUTES } from "@futballion/shared";
 import { marketValue, squadValue, suggestedStartPrice } from "./index";
 
 const player = {
