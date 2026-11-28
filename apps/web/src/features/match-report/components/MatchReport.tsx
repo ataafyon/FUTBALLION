@@ -1,0 +1,112 @@
+import type { Crest, MatchEventType, MatchResult, Player } from "@futballion/shared";
+import { ClubCrest } from "../../crest/components/ClubCrest";
+import { matchStatistics } from "../lib/statistics";
+
+type ReportClub = {
+  name: string;
+  crest: Crest;
+  players?: readonly Player[];
+};
+
+const EVENT_LABELS: Record<MatchEventType, string> = {
+  goal: "Gol",
+  chance: "Gol fırsatı",
+  yellow: "Sarı kart",
+  red: "Kırmızı kart",
+  injury: "Sakatlık",
+};
+
+export function MatchReport({ result, homeClub, awayClub, minute }: {
+  result: MatchResult;
+  homeClub: ReportClub;
+  awayClub: ReportClub;
+  minute?: number;
+}) {
+  const events = result.events
+    .filter((event) => minute === undefined || event.minute <= minute)
+    .sort((a, b) => a.minute - b.minute);
+  const { home, away } = matchStatistics(result, events);
+  const homeGoals = minute === undefined ? result.homeGoals : home.goals;
+  const awayGoals = minute === undefined ? result.awayGoals : away.goals;
+  const stats = [
+    { label: "Atak", home: home.attacks, away: away.attacks },
+    { label: "Gol fırsatı", home: home.chances, away: away.chances },
+    { label: "İsabet", home: `%${home.accuracy}`, away: `%${away.accuracy}` },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <section aria-label="Maç skoru" className="rounded-2xl border border-brand-green bg-brand-deep p-4 text-center sm:p-8">
+        <p className="mb-5 text-sm font-semibold">{minute === undefined ? "Maç sonu" : `${minute}. dakika`}</p>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8">
+          <div className="flex min-w-0 flex-col items-center gap-2">
+            <ClubCrest crest={homeClub.crest} name={homeClub.name} size={56} />
+            <p className="break-all text-sm font-semibold sm:text-base">{homeClub.name}</p>
+            <p className="text-xs">Ev sahibi</p>
+          </div>
+          <p aria-label={`Skor ${homeGoals} - ${awayGoals}`} className="whitespace-nowrap font-display text-3xl font-extrabold italic tabular-nums sm:text-5xl">
+            {homeGoals} – {awayGoals}
+          </p>
+          <div className="flex min-w-0 flex-col items-center gap-2">
+            <ClubCrest crest={awayClub.crest} name={awayClub.name} size={56} />
+            <p className="break-all text-sm font-semibold sm:text-base">{awayClub.name}</p>
+            <p className="text-xs">Deplasman</p>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <section className="rounded-2xl border border-brand-green/60 bg-brand-deep/40 p-4">
+          <h2 className="font-display text-xl font-bold italic">Maç istatistikleri</h2>
+          <table className="mt-3 w-full table-fixed text-center text-sm">
+            <thead>
+              <tr>
+                <th scope="col" className="py-2">Ev sahibi</th>
+                <th scope="col" className="sr-only">İstatistik</th>
+                <th scope="col" className="py-2">Deplasman</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map((stat) => (
+                <tr key={stat.label} className="border-t border-brand-green/60 tabular-nums">
+                  <td className="py-2 font-semibold">{stat.home}</td>
+                  <th scope="row" className="py-2 font-normal">{stat.label}</th>
+                  <td className="py-2 font-semibold">{stat.away}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-3 text-xs">İsabet, gole dönüşen fırsatların oranıdır.</p>
+        </section>
+
+        <section className="rounded-2xl border border-brand-green/60 bg-brand-deep/40 p-4">
+          <h2 className="font-display text-xl font-bold italic">Maç olayları</h2>
+          {events.length === 0 ? (
+            <p className="mt-3 text-sm">Gösterilecek maç olayı yok.</p>
+          ) : (
+            <ol className="mt-3 divide-y divide-brand-green/60">
+              {events.map((event, index) => {
+                const club = event.teamId === result.homeTeamId ? homeClub : awayClub;
+                const player = club.players?.find((player) => player.id === event.playerId);
+                return (
+                  <li key={index} className="flex items-start gap-3 py-2 text-sm">
+                    <span className="w-8 shrink-0 tabular-nums">{event.minute}′</span>
+                    <div className="min-w-0">
+                      <p className={event.type === "goal" ? "font-bold text-brand-lime" : "font-medium"}>
+                        {EVENT_LABELS[event.type]}
+                      </p>
+                      <p className="wrap-break-word">
+                        {club.name}{player && ` · ${player.firstName} ${player.lastName}`}
+                      </p>
+                      {event.matchesOut !== undefined && <p>{event.matchesOut} maç oynayamaz</p>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
