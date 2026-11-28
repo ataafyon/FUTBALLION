@@ -33,6 +33,12 @@ Bölge: **Central EU (Frankfurt)**.
   - kendi taktiği
 - Kulüp kurma, dünyaya katılma, maç sonuçları, para, özellikler ve transferler sadece sunucu fonksiyonlarıyla yazılır. Bu fonksiyonlar ilgili kartlarda eklenecek.
 
+## Maç seed'i ve sonuç erişimi
+
+- Bekleyen maçlar seed olmadan kaydedilir. Maç günü cron'u, başlama saati geldiğinde `next_due_matchday_fixture` fonksiyonunu çağırır. Veritabanı kriptografik bir seed üretip saklar. Sonraki denemelerde aynı seed kullanılır. Fonksiyonu sadece `service_role` çalıştırabilir.
+- Giriş yapan üyeler fikstür bilgilerini okuyabilir. Sonucu okumak için `member_fixtures` görünümü kullanılır. Görünüm sadece üye olunan dünyaları döndürür, seed içermez ve başlama saatinden itibaren 90 dakika boyunca sonucu `null` gösterir. Bu süre maç senaryosunun normal oynatma hızına karşılık gelir.
+- Fikstür ekranı yayına alınmadan önce `fixtures.select("*")` sorgusu `member_fixtures` görünümüne geçirilmeli ve sonuç eşlemesinin seed bağımlılığı kaldırılmalıdır. Supabase tipleri de yeni görünüme ve boş olabilen seed sütununa göre güncellenmelidir.
+
 ## Veritabanını değiştirmek (sadece o haftanın DB sorumlusu)
 1. Yeni dosya ekleyin: `supabase/migrations/YYYYMMDDHHMMSS_aciklama.sql`. **Var olan bir migration dosyası asla düzenlenmez.**
 2. PR açın. Ekip onaylayıp main'e eklendikten sonra DB sorumlusu `supabase db push` ile değişikliği gerçek veritabanına yükler.

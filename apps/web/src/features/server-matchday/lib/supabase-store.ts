@@ -4,13 +4,24 @@ import type { Fixture, Player, Tactic } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MatchdayStore } from "./run";
 
+type DueFixtureRow = {
+  id: string;
+  league_id: string;
+  season: number;
+  round: number;
+  kickoff_at: string;
+  home_club_id: string;
+  away_club_id: string;
+  seed: number;
+  result: null;
+};
+
 export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
   return {
     async nextDue(now) {
-      const { data, error } = await client.from("fixtures")
-        .select("id, league_id, season, round, kickoff_at, home_club_id, away_club_id, seed, result")
-        .is("result", null).lte("kickoff_at", now)
-        .order("kickoff_at").order("id").limit(1).maybeSingle();
+      const { data, error } = await client.rpc("next_due_matchday_fixture", { cutoff: now })
+        .maybeSingle()
+        .overrideTypes<DueFixtureRow, { merge: false }>();
       if (error) throw error;
       if (!data) return null;
       const fixture: Fixture = {
