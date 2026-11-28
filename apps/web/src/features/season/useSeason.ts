@@ -5,8 +5,10 @@
 // Kulüp kurulmadıysa season = null olur.
 
 import { useCallback, useEffect, useState } from "react";
+import { completeDemoUpgrades } from "../facilities/lib/demo";
+import { loadDemo } from "../facilities/lib/storage";
 import { loadClub } from "../team-builder/lib/storage";
-import { createDemoSeason, playNextRound as playRound } from "./lib/demo-season";
+import { createDemoSeason, playNextRound as advanceSeason } from "./lib/demo-season";
 import { loadSeason, saveSeason } from "./lib/storage";
 import type { LocalSeason } from "./lib/types";
 
@@ -36,7 +38,9 @@ export function useSeason() {
   }, []);
 
   const playNextRound = useCallback(() => {
-    setSeason((s) => (s ? playRound(s) : s));
+    const demo = loadDemo();
+    const facilities = demo ? completeDemoUpgrades(demo, new Date()).facilities : undefined;
+    setSeason((s) => (s ? advanceSeason(s, { facilities }) : s));
   }, []);
 
   useEffect(() => {

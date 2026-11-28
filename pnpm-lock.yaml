@@ -418,12 +418,21 @@ importers:
       '@futballion/engine':
         specifier: workspace:*
         version: link:../engine
+      '@futballion/facilities':
+        specifier: workspace:*
+        version: link:../facilities
       '@futballion/league':
         specifier: workspace:*
         version: link:../league
+      '@futballion/morale':
+        specifier: workspace:*
+        version: link:../morale
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
+      '@futballion/training':
+        specifier: workspace:*
+        version: link:../training
       '@futballion/worldgen':
         specifier: workspace:*
         version: link:../worldgen
