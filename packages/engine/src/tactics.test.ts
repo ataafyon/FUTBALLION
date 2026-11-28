@@ -1,4 +1,4 @@
-import { DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, STARTING_ATTRIBUTES, type Team, type Position, type TeamInstructions } from "../../shared/src/index";
+import { DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, STARTING_ATTRIBUTES, type Team, type Position, type TeamInstructions } from "@futballion/shared";
 import { expect, it } from "vitest";
 import { ratingFromAttributes, simulateMatch, simulateMatchWithTactics, type MatchSide } from "./index";
 

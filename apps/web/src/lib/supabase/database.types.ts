@@ -1,0 +1,292 @@
+import type {
+  Club,
+  KitColors,
+  MatchResult,
+  Player,
+  Tactic,
+} from "@futballion/shared";
+
+type JoinClub = Pick<Club, "name" | "crest"> & {
+  short_name: string;
+  kits: { home: KitColors; away?: KitColors };
+};
+
+type JoinPlayer = Pick<Player, "position" | "age" | "appearance" | "attributes"> & {
+  first_name: string;
+  last_name: string;
+  shirt_number: number;
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      clubs: {
+        Row: {
+          budget: number;
+          created_at: string;
+          crest: Club["crest"];
+          facilities: Club["facilities"];
+          id: string;
+          kits: Club["kits"];
+          league_id: string;
+          manager_id: string | null;
+          name: string;
+          short_name: string;
+          world_id: string;
+        };
+        Insert: {
+          budget?: number;
+          created_at?: string;
+          crest: Club["crest"];
+          facilities: Club["facilities"];
+          id?: string;
+          kits: Club["kits"];
+          league_id: string;
+          manager_id?: string | null;
+          name: string;
+          short_name: string;
+          world_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["clubs"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "clubs_league_id_fkey";
+            columns: ["league_id"];
+            isOneToOne: false;
+            referencedRelation: "leagues";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "clubs_manager_id_fkey";
+            columns: ["manager_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "clubs_world_id_fkey";
+            columns: ["world_id"];
+            isOneToOne: false;
+            referencedRelation: "worlds";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fixtures: {
+        Row: {
+          away_club_id: string;
+          home_club_id: string;
+          id: string;
+          kickoff_at: string;
+          league_id: string;
+          result: MatchResult | null;
+          round: number;
+          season: number;
+          seed: number;
+        };
+        Insert: {
+          away_club_id: string;
+          home_club_id: string;
+          id?: string;
+          kickoff_at: string;
+          league_id: string;
+          result?: MatchResult | null;
+          round: number;
+          season: number;
+          seed: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["fixtures"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "fixtures_away_club_id_fkey";
+            columns: ["away_club_id"];
+            isOneToOne: false;
+            referencedRelation: "clubs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fixtures_home_club_id_fkey";
+            columns: ["home_club_id"];
+            isOneToOne: false;
+            referencedRelation: "clubs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fixtures_league_id_fkey";
+            columns: ["league_id"];
+            isOneToOne: false;
+            referencedRelation: "leagues";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      leagues: {
+        Row: {
+          id: string;
+          name: string;
+          tier: number;
+          world_id: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          tier: number;
+          world_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["leagues"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "leagues_world_id_fkey";
+            columns: ["world_id"];
+            isOneToOne: false;
+            referencedRelation: "worlds";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      players: {
+        Row: {
+          age: number;
+          appearance: Player["appearance"];
+          attributes: Player["attributes"];
+          club_id: string;
+          condition: number;
+          contract_years: number;
+          created_at: string;
+          first_name: string;
+          id: string;
+          injury: Player["injury"];
+          last_name: string;
+          morale: number;
+          position: string;
+          salary: number;
+          shirt_number: number;
+          suspension_matches: number;
+          yellow_cards: number;
+        };
+        Insert: {
+          age: number;
+          appearance: Player["appearance"];
+          attributes: Player["attributes"];
+          club_id: string;
+          condition?: number;
+          contract_years?: number;
+          created_at?: string;
+          first_name: string;
+          id?: string;
+          injury?: Player["injury"];
+          last_name: string;
+          morale?: number;
+          position: string;
+          salary?: number;
+          shirt_number: number;
+          suspension_matches?: number;
+          yellow_cards?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["players"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "players_club_id_fkey";
+            columns: ["club_id"];
+            isOneToOne: false;
+            referencedRelation: "clubs";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      profiles: {
+        Row: {
+          created_at: string;
+          display_name: string;
+          id: string;
+          last_active_at: string;
+        };
+        Insert: {
+          created_at?: string;
+          display_name: string;
+          id: string;
+          last_active_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["profiles"]["Row"]>;
+        Relationships: [];
+      };
+      tactics: {
+        Row: {
+          club_id: string;
+          formation: string;
+          instructions: Tactic["instructions"];
+          starting_eleven: string[];
+          substitutes: string[];
+          updated_at: string;
+        };
+        Insert: {
+          club_id: string;
+          formation?: string;
+          instructions?: Tactic["instructions"];
+          starting_eleven?: string[];
+          substitutes?: string[];
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["tactics"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "tactics_club_id_fkey";
+            columns: ["club_id"];
+            isOneToOne: true;
+            referencedRelation: "clubs";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      worlds: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          invite_code: string;
+          name: string;
+          season_number: number;
+        };
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          invite_code: string;
+          name: string;
+          season_number?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["worlds"]["Row"]>;
+        Relationships: [
+          {
+            foreignKeyName: "worlds_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      create_world: {
+        Args: { p_name: string };
+        Returns: string;
+      };
+      is_club_manager: {
+        Args: { target_club: string };
+        Returns: boolean;
+      };
+      is_world_member: {
+        Args: { target_world: string };
+        Returns: boolean;
+      };
+      join_world: {
+        Args: { p_club: JoinClub; p_invite_code: string; p_players: JoinPlayer[] };
+        Returns: string;
+      };
+    };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
