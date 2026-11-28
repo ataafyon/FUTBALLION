@@ -3,16 +3,17 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import type { Database } from "./database.types";
 import { supabaseEnv } from "./env";
 
 /**
  * Sunucu tarafı (server component, server action, route handler) için Supabase.
  * Giriş yapan kullanıcının oturumu çerezlerden okunur. Ayar yoksa null döner.
  */
-export async function getSupabaseServerClient(): Promise<SupabaseClient | null> {
+export async function getSupabaseServerClient(): Promise<SupabaseClient<Database> | null> {
   if (!supabaseEnv) return null;
   const cookieStore = await cookies();
-  return createServerClient(supabaseEnv.url, supabaseEnv.publishableKey, {
+  return createServerClient<Database>(supabaseEnv.url, supabaseEnv.publishableKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();
