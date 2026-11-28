@@ -34,7 +34,7 @@ function OptionButton({
       aria-label={label}
       aria-pressed={active}
       onClick={onClick}
-      className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[0.65rem] ${
+      className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[0.7rem] italic ${
         active ? "border-brand-lime bg-brand-lime/10 text-brand-lime" : "border-brand-green/40 text-brand-silver hover:border-brand-green"
       }`}
     >
@@ -47,7 +47,7 @@ function OptionButton({
 function ColorRow({ label, value, onChange }: { label: string; value: string; onChange: (c: string) => void }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-xs text-brand-silver">{label}</legend>
+      <legend className="bolum-basligi mb-2 text-base text-white">{label}</legend>
       <div className="flex flex-wrap gap-1.5">
         {CREST_COLORS.map((c) => (
           <button
@@ -115,14 +115,14 @@ export function CrestEditor({
           type="button"
           aria-pressed={mode === "designed"}
           onClick={() => onChange({ ...design, text })}
-          className={`rounded-lg px-4 py-2 text-sm font-semibold ${
+          className={`rounded-lg px-4 py-2 font-display text-sm font-extrabold italic ${
             mode === "designed" ? "bg-brand-green text-white" : "border border-brand-green/50 text-brand-silver"
           }`}
         >
           Tasarla
         </button>
         <label
-          className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold focus-within:outline focus-within:outline-brand-lime ${
+          className={`cursor-pointer rounded-lg px-4 py-2 font-display text-sm font-extrabold italic focus-within:outline focus-within:outline-brand-lime ${
             mode === "uploaded" ? "bg-brand-green text-white" : "border border-brand-green/50 text-brand-silver"
           }`}
         >
@@ -149,13 +149,13 @@ export function CrestEditor({
           <button
             type="button"
             onClick={() => updateDesign(randomCrest(Math.random, text))}
-            className="rounded-lg border border-brand-lime/60 px-4 py-2 text-sm font-semibold text-brand-lime hover:bg-brand-lime/10"
+            className="rounded-lg border border-brand-lime/60 bg-black/50 px-4 py-2 font-display text-sm font-extrabold italic text-brand-lime shadow-[0_0_12px_-2px_var(--color-brand-lime)] hover:bg-brand-lime/10"
           >
             🎲 Rastgele
           </button>
 
           <div>
-            <p className="mb-1.5 text-xs text-brand-silver">Şekil</p>
+            <p className="bolum-basligi mb-2 text-base text-white">Şekil</p>
             <div className="grid grid-cols-5 gap-1.5">
               {CREST_SHAPES.map((shape) => (
                 <OptionButton key={shape} active={design.shape === shape} label={SHAPE_LABELS[shape]} onClick={() => updateDesign({ shape })}>
@@ -166,7 +166,7 @@ export function CrestEditor({
           </div>
 
           <div>
-            <p className="mb-1.5 text-xs text-brand-silver">Desen</p>
+            <p className="bolum-basligi mb-2 text-base text-white">Desen</p>
             <div className="grid grid-cols-6 gap-1.5">
               {CREST_PATTERNS.map((pattern) => (
                 <OptionButton
@@ -182,7 +182,7 @@ export function CrestEditor({
           </div>
 
           <div>
-            <p className="mb-1.5 text-xs text-brand-silver">Simge</p>
+            <p className="bolum-basligi mb-2 text-base text-white">Simge</p>
             <div className="grid grid-cols-5 gap-1.5">
               {CREST_SYMBOLS.map((symbol) => (
                 <OptionButton key={symbol} active={design.symbol === symbol} label={SYMBOL_LABELS[symbol]} onClick={() => updateDesign({ symbol })}>

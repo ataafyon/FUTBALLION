@@ -36,7 +36,7 @@ export function ClubStep({
     <div className="grid gap-8 md:grid-cols-[1fr_15rem]">
       <div className="space-y-6">
         <label className="block">
-          <span className="mb-1 block text-sm text-brand-silver">Kulüp adı</span>
+          <span className="mb-1.5 block font-display font-bold italic text-white">Kulüp adı</span>
           <input
             value={draft.name}
             maxLength={CLUB_NAME_MAX}
@@ -52,7 +52,7 @@ export function ClubStep({
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-sm text-brand-silver">Kısaltma (3 harf)</span>
+          <span className="mb-1.5 block font-display font-bold italic text-white">Kısaltma (3 harf)</span>
           <input
             value={draft.shortName}
             maxLength={3}
@@ -66,7 +66,7 @@ export function ClubStep({
         </label>
 
         <div>
-          <h2 className="mb-3 font-display text-xl font-bold italic text-white">Logo</h2>
+          <h2 className="bolum-basligi mb-3 text-2xl">Logo</h2>
           <CrestEditor crest={draft.crest} text={draft.shortName} name={draft.name} onChange={setCrest} />
         </div>
       </div>
