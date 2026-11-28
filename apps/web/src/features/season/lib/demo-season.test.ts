@@ -28,6 +28,9 @@ describe("demo sezon", () => {
     const after = playNextRound(season);
     expect(after.fixtures.filter((f) => f.result)).toHaveLength(8);
     expect(after.nextRound).toBe(2);
+    expect(after.players[user.id]?.map((player) => player.attributes)).not.toEqual(
+      season.players[user.id]?.map((player) => player.attributes),
+    );
     expect(season.fixtures.some((f) => f.result)).toBe(false);
   });
 

@@ -57,6 +57,9 @@ export function WelcomeScreen() {
         >
           KAYIT OL
         </Link>
+        <Link href="/nasil-oynanir" className="mx-auto mt-3 block w-fit text-sm text-brand-silver underline underline-offset-4 hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-lime">
+          Nasıl oynanır?
+        </Link>
       </div>
 
       <nav className="relative mt-3 mb-4 flex gap-5 text-sm text-brand-silver/70 sm:absolute sm:bottom-3 sm:mt-0 sm:mb-0">

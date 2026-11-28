@@ -14,8 +14,11 @@
   },
   "dependencies": {
     "@futballion/engine": "workspace:*",
+    "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
+    "@futballion/morale": "workspace:*",
     "@futballion/shared": "workspace:*",
+    "@futballion/training": "workspace:*",
     "@futballion/worldgen": "workspace:*"
   },
   "devDependencies": {
