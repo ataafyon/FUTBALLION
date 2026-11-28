@@ -128,10 +128,28 @@ Geliştirme kuralları (öneri, dengelenecek):
 - Bot kulüplerin oyuncuları da zaman zaman açık artırmaya düşer.
 - Kadro limiti: kuruluşta tam 25 oyuncu. Sezon içinde öneri: **en az 18, en fazla 30**.
 
-## 12. Finans — Öneri (dengelenecek)
-- Herkes **aynı başlangıç bütçesiyle** başlar.
-- Gelirler: bilet (stadyum), TV payı (kademeye göre), sezon sonu ödülü, taraftar mağazası, oyuncu satışı.
-- Giderler: maaşlar (her maç günü), tesis bakımı, tesis inşaatı.
+## 12. Finans — Öneri - ekip onayı bekliyor
+
+Para birimi **Aslan (AS)**. Her kulüp **500.000 AS** ile başlar. Değerleme tablosundaki 50 puanlı oyuncunun 100.000 AS temel değeri bu bütçenin beşte biridir.
+
+| Yaş | Maç günü başına maaş aralığı | Maaşı henüz belirlenmemiş oyuncu |
+|---|---:|---:|
+| 17–21 | 350–450 AS | 400 AS |
+| 22–29 | 550–750 AS | 650 AS |
+| 30 ve üzeri | 450–650 AS | 550 AS |
+
+Pozitif sözleşme maaşı aynen ödenir. Kuruluşta 0 yazılan maaş için tablodaki varsayılan tutar kullanılır. Maaşlar tüm kadroya 30 lig maçının her birinde ödenir.
+
+| Kademe | Maç başına kulüp TV payı | Stadyum doluluğu | 16. sıra ödülü | Üst sıraya çıkılan her basamak | 1. sıra ödülü |
+|---|---:|---:|---:|---:|---:|
+| 1. Lig | 20.000 AS | %80 | 120.000 AS | 12.000 AS | 300.000 AS |
+| 2. Lig | 16.000 AS | %70 | 90.000 AS | 8.000 AS | 210.000 AS |
+| 3. Lig | 12.000 AS | %60 | 60.000 AS | 6.000 AS | 150.000 AS |
+
+- Bilet fiyatı **12 AS**. İç sahada stadyum kapasitesi doluluk oranıyla çarpılır ve seyirci sayısı aşağı yuvarlanır. Deplasmanda bilet geliri yoktur.
+- TV payı ve taraftar mağazası geliri iç sahada ve deplasmanda alınır. Mağaza maç başına seviye başına 2.000 AS getirir. Tüm tesislerin bakımı her maçta ödenir ve 1. seviyede toplam 6.650 AS tutar.
+- 3. Lig'de stadyumu 2. seviyeye çıkarmak 120.000 AS tutar. 15 iç saha maçından gelen 108.000 AS ek bilet gelirinden 30 maçın 60.000 AS ek bakımı düşülünce sezon başına 48.000 AS kalır. Aynı koşullarda yatırım 2,5 sezonda geri döner.
+- Sezon sonu ödülü ligdeki son sıraya göre hesaplanır. Oyuncu satışı ve tesis inşaatı ayrı işlemlerde bütçeye yansır.
 - Bütçe eksiye düşerse transfer ve inşaat yapılamaz.
 
 ## 13. Hile ve adalet — Kesin
@@ -139,7 +157,6 @@ Geliştirme kuralları (öneri, dengelenecek):
 - Kadro kuralları (25 oyuncu, tüm özellikler 50, yaş 17–34) sunucuda da doğrulanır.
 
 ## Açık sorular
-- Başlangıç bütçesi, maaşlar ve tesis fiyatları ne olsun? (dengeleme testleri)
 - Gençlik akademisi olsun mu; olursa kadro sınırıyla nasıl uyar?
 - Oyuncu potansiyeli herkes için aynı mı, yoksa yaşa mı bağlı?
 - Bir kişi birden fazla dünyaya katılabilsin mi?

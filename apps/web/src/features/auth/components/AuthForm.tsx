@@ -24,6 +24,7 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
     : ["email", "password"];
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string>();
+  const [submitMessage, setSubmitMessage] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,6 +43,7 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
       : validateSignIn({ email, password });
 
     setSubmitError(undefined);
+    setSubmitMessage(undefined);
     setErrors(fieldErrors);
     const firstInvalidField = fieldNames.find((name) => fieldErrors[name]);
     if (firstInvalidField) {
@@ -54,6 +56,8 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
       const result = isSignUp ? await signUp(email, password, displayName) : await signIn(email, password);
       if (result.error) {
         setSubmitError(result.error);
+      } else if (result.message) {
+        setSubmitMessage(result.message);
       } else {
         router.push(isSignUp ? "/kulup-kur" : "/kulup");
       }
@@ -84,13 +88,18 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
                 aria-describedby={error ? `${name}-error` : undefined}
                 className={`w-full rounded-lg border border-brand-green bg-brand-deep/40 px-3 py-2.5 ${focusClass}`}
               />
-              {error && <p id={`${name}-error`} role="alert" className="mt-1.5 text-sm text-red-400">{error}</p>}
+              {error && <p id={`${name}-error`} role="alert" className="mt-1.5 text-sm text-brand-silver">{error}</p>}
             </div>
           );
         })}
         {submitError && (
-          <p role="alert" className="rounded-lg border border-red-400/60 bg-red-950 px-3 py-2.5 text-sm">
+          <p role="alert" className="rounded-lg border border-brand-green bg-brand-deep/40 px-3 py-2.5 text-sm">
             {submitError}
+          </p>
+        )}
+        {submitMessage && (
+          <p role="status" className="rounded-lg bg-brand-deep/40 px-3 py-2.5 text-sm text-brand-silver">
+            {submitMessage}
           </p>
         )}
         <button

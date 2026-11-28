@@ -14,7 +14,9 @@
   },
   "dependencies": {
     "@futballion/engine": "workspace:*",
-    "@futballion/shared": "workspace:*"
+    "@futballion/shared": "workspace:*",
+    "@futballion/transfer": "workspace:*",
+    "@futballion/valuation": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

@@ -1,0 +1,24 @@
+.progress {
+  display: block;
+  width: 100%;
+  height: 0.625rem;
+  appearance: none;
+  overflow: hidden;
+  border: none;
+  border-radius: 9999px;
+  background: var(--color-brand-charcoal);
+}
+
+.progress::-webkit-progress-bar {
+  background: var(--color-brand-charcoal);
+}
+
+.progress::-webkit-progress-value {
+  border-radius: 9999px;
+  background: var(--color-brand-green);
+}
+
+.progress::-moz-progress-bar {
+  border-radius: 9999px;
+  background: var(--color-brand-green);
+}
