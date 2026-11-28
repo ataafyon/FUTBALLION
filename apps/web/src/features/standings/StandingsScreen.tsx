@@ -7,7 +7,7 @@ import { buildTable, DEMO_TIER, formatGoalDifference, type FormResult, type Zone
 
 /**
  * Sıra numarasının ve satır kenarının rengi.
- * Düşme bölgesi: issue "kırmızı tonu" diyordu ama kırmızı marka paletinde yok; ekip kararıyla gümüş.
+ * Düşme bölgesi: issue "kırmızı tonu" diyordu ama kırmızı marka paletinde yok; bu yüzden gümüş.
  */
 const ZONE_STYLE: Record<Zone, { bar: string; badge: string; label: string }> = {
   champion: { bar: "bg-brand-gold", badge: "bg-brand-gold text-brand-charcoal", label: "Şampiyon" },
