@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { FullscreenButton } from "@/features/fullscreen/FullscreenButton";
 
 // İlk giriş ekranı: ekibin mokabının Türkçe sürümü (docs/brand/login-mockup-tr.jpg) birebir kullanılır.
 // Türkçe yazılar, asıl mokabın (login-mockup.jpg) üzerine Exo 2 yazı tipiyle çizildi.
@@ -43,6 +44,8 @@ export function WelcomeScreen() {
           />
         ))}
       </div>
+
+      <FullscreenButton className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] z-10" />
 
       <nav className="relative mt-3 mb-4 flex gap-5 text-sm text-brand-silver/70 sm:absolute sm:bottom-3 sm:mt-0 sm:mb-0">
         <Link href="/nasil-oynanir" className="underline underline-offset-4 hover:text-brand-lime">
