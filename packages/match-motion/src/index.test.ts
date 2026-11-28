@@ -1,0 +1,110 @@
+import { DEMO_SCRIPT, type MatchScript, type PitchPoint } from "@futballion/match-script";
+import { describe, expect, it } from "vitest";
+import { positionsAt, prepareMotion } from "./index";
+
+const distance = (a: PitchPoint, b: PitchPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+
+describe("positionsAt", () => {
+  it("returns the same frame after seeking and clamps playback time", () => {
+    const frame = positionsAt(DEMO_SCRIPT, 5700);
+    expect(Object.keys(frame.players)).toHaveLength(22);
+    positionsAt(DEMO_SCRIPT, 100);
+    expect(positionsAt(DEMO_SCRIPT, 5700)).toEqual(frame);
+    expect(positionsAt(DEMO_SCRIPT, -1)).toEqual(positionsAt(DEMO_SCRIPT, 0));
+    expect(positionsAt(DEMO_SCRIPT, Infinity)).toEqual(positionsAt(DEMO_SCRIPT, DEMO_SCRIPT.durationMs));
+  });
+
+  it("follows the authored parabola and hands possession to a receiver during a gap", () => {
+    const cross = DEMO_SCRIPT.actions.find((action) => action.kind === "long_ball")!;
+    const { from, to, height } = cross.ball!;
+    expect(positionsAt(DEMO_SCRIPT, cross.t).ball).toEqual({ ...from, z: 0 });
+    expect(positionsAt(DEMO_SCRIPT, cross.t + cross.duration / 2).ball)
+      .toEqual({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, z: height });
+    expect(positionsAt(DEMO_SCRIPT, cross.t + cross.duration).ball).toEqual({ ...to, z: 0 });
+    const first = DEMO_SCRIPT.actions[0]!;
+    const gap = positionsAt(DEMO_SCRIPT, first.t + first.duration + 375);
+    const receiver = gap.players[first.target!]!;
+    expect(gap.ball).toEqual({ x: receiver.x, y: receiver.y, z: 0 });
+  });
+
+  it("starts the actor and receiver at the action time without teleporting them", () => {
+    const action = { ...DEMO_SCRIPT.actions[0]!, t: 600 };
+    const script = { ...DEMO_SCRIPT, actions: [action], durationMs: 2200 };
+    const before = positionsAt(script, 599);
+    const start = positionsAt(script, 600);
+    const after = positionsAt(script, 700);
+    for (const [id, goal] of [[action.actor!, action.ball!.from], [action.target!, action.ball!.to]] as const) {
+      expect(distance(start.players[id]!, before.players[id]!)).toBeLessThanOrEqual(0.008);
+      expect(distance(after.players[id]!, goal)).toBeLessThan(distance(start.players[id]!, goal));
+    }
+  });
+
+  it("keeps every demo player separated and within 8 m/s across frame and action boundaries", () => {
+    let previous = positionsAt(DEMO_SCRIPT, 0);
+    let maxStep = 0;
+    let minimumSpacing = Infinity;
+    for (let time = 17; time <= DEMO_SCRIPT.durationMs; time += 17) {
+      const frame = positionsAt(DEMO_SCRIPT, time);
+      const entries = Object.entries(frame.players);
+      entries.forEach(([id, player], index) => {
+        maxStep = Math.max(maxStep, distance(player, previous.players[id]!));
+        for (let other = 0; other < index; other++)
+          minimumSpacing = Math.min(minimumSpacing, distance(player, entries[other]![1]));
+      });
+      previous = frame;
+    }
+    expect(maxStep).toBeLessThanOrEqual(8 * 0.017 + 1e-9);
+    expect(minimumSpacing).toBeGreaterThanOrEqual(0.85 - 1e-8);
+  });
+
+  it("moves teammates toward the scorer and gathers teams near the touchlines at half-time", () => {
+    const celebrate = DEMO_SCRIPT.actions.find((action) => action.kind === "celebration")!;
+    const start = positionsAt(DEMO_SCRIPT, celebrate.t).players;
+    const end = positionsAt(DEMO_SCRIPT, celebrate.t + 2000).players;
+    expect(distance(end["home-7"]!, end[celebrate.actor!]!))
+      .toBeLessThan(distance(start["home-7"]!, start[celebrate.actor!]!));
+    const half = DEMO_SCRIPT.actions.find((action) => action.kind === "half_time")!;
+    const before = positionsAt(DEMO_SCRIPT, half.t).players;
+    const after = positionsAt(DEMO_SCRIPT, half.t + 1000).players;
+    expect(after["home-3"]!.y).toBeLessThan(before["home-3"]!.y);
+    expect(after["away-3"]!.y).toBeGreaterThan(before["away-3"]!.y);
+  });
+
+  it("holds the fouled and booked players in place through their incidents", () => {
+    for (const kind of ["foul", "yellow_card"]) {
+      const action = DEMO_SCRIPT.actions.find((event) => event.kind === kind)!;
+      const id = (kind === "foul" ? action.target : action.actor)!;
+      expect(distance(
+        positionsAt(DEMO_SCRIPT, action.t).players[id]!,
+        positionsAt(DEMO_SCRIPT, action.t + action.duration / 2).players[id]!,
+      )).toBe(0);
+    }
+  });
+
+  it("walks a substitute onto the pitch and the replaced player off it", () => {
+    const [outgoing, incoming] = DEMO_SCRIPT.players.slice(0, 2);
+    const script: MatchScript = {
+      ...DEMO_SCRIPT,
+      players: [outgoing!, incoming!],
+      actions: [{
+        id: "sub", kind: "substitution", t: 1000, duration: 12000, minute: 60,
+        actor: outgoing!.id, target: incoming!.id, side: "home", score: { home: 0, away: 0 },
+        commentary: "Oyuncu değişikliği.",
+      }],
+      durationMs: 14000,
+    };
+    const start = positionsAt(script, 1000).players;
+    const after = positionsAt(script, 13000).players;
+    expect(start[incoming!.id]!.y).toBeLessThan(0);
+    expect(after[outgoing!.id]!.y).toBeLessThan(0);
+    expect(after[incoming!.id]!.y).toBeGreaterThan(0);
+  });
+
+  it("samples a prepared 22-player script in under 1 ms per call on average", () => {
+    prepareMotion(DEMO_SCRIPT);
+    const count = 5000;
+    const start = performance.now();
+    for (let i = 0; i < count; i++) positionsAt(DEMO_SCRIPT, i * 43 % DEMO_SCRIPT.durationMs);
+    expect((performance.now() - start) / count).toBeLessThan(1);
+  });
+});
