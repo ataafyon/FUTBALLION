@@ -1,0 +1,76 @@
+import { LINEUP_LOCK_MINUTES } from "@futballion/schedule";
+import {
+  ATTRIBUTE_MAX,
+  AUCTION_DURATION_HOURS,
+  AUCTION_EXTENSION_MINUTES,
+  CLUBS_PER_LEAGUE,
+  FACILITY_LABELS,
+  FACILITY_MIN_LEVEL,
+  LEAGUES_PER_WORLD,
+  MATCH_INTERVAL_DAYS,
+  MATCH_KICKOFF_TIME,
+  PLAYER_MAX_AGE,
+  PLAYER_MIN_AGE,
+  PROMOTION_RELEGATION_SPOTS,
+  ROUNDS_PER_SEASON,
+  SQUAD_SIZE_AT_CREATION,
+  STARTING_ATTRIBUTE,
+} from "@futballion/shared";
+
+export const guideSections = [
+  {
+    id: "esit-baslangic",
+    title: "Eşit başlangıç",
+    icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-4a4 4 0 0 1 0 8",
+    description: `Kulübüne bir ad ve arma seç, ardından kadron için tam ${SQUAD_SIZE_AT_CREATION} oyuncu oluştur. Her oyuncunun bütün özellikleri ${STARTING_ATTRIBUTE}/${ATTRIBUTE_MAX} ile başlar. Takımını taktik, antrenman ve transfer kararlarınla geliştirirsin.`,
+  },
+  {
+    id: "dunya-ve-ligler",
+    title: "Dünya ve ligler",
+    icon: "M3 5h18v14H3zM12 5v14M3 9h4v6H3m18-6h-4v6h4m-6-3a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+    description: `Her dünyada ${LEAGUES_PER_WORLD} lig, her ligde ${CLUBS_PER_LEAGUE} kulüp var. Sezon ${ROUNDS_PER_SEASON} hafta sürer. Üst ligi olan kademelerde ilk ${PROMOTION_RELEGATION_SPOTS} takım yükselir, alt ligi olan kademelerde son ${PROMOTION_RELEGATION_SPOTS} takım düşer. En üst ligi lider bitiren kulüp dünya şampiyonu olur.`,
+  },
+  {
+    id: "mac-saatleri",
+    title: "Maç saatleri",
+    icon: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2",
+    description: `Maçlar ${MATCH_INTERVAL_DAYS} günde bir, Türkiye saatiyle ${MATCH_KICKOFF_TIME}’de oynanır. Kadro ve taktik maçtan ${LINEUP_LOCK_MINUTES} dakika önce kilitlenir. Seçimlerini maç gününde bu saate kadar kaydet.`,
+  },
+  {
+    id: "taktikler",
+    title: "Taktikler",
+    icon: "M4 4l5 5m0-5L4 9m13 10 4-4-4-4m4 4h-6a6 6 0 0 1-6-6m0 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+    description: "Dizilişini, ilk kadronu ve yedeklerini seç. Hücuma ağırlık verirsen takımın daha sık atak yapar, ancak rakibin pozisyonları daha tehlikeli olur. Presi, tempoyu, savunma hattını ve pas tarzını rakibine göre ayarla.",
+  },
+  {
+    id: "antrenman-ve-yas",
+    title: "Antrenman ve yaş",
+    icon: "M3 10v4m3-7v10m3-12v14m6-14v14m3-12v10m3-7v4M9 12h6",
+    description: `Kadro kurarken ${PLAYER_MIN_AGE}–${PLAYER_MAX_AGE} yaş arasında oyuncular seçebilirsin. Genç oyuncular antrenman ve maç süresiyle daha hızlı gelişir, deneyimli oyuncuların gelişimi ise yavaşlar ve ileri yaşlarda özellikleri düşebilir. Yoğun antrenman gelişimi hızlandırır, ancak kondisyonu düşürür ve sakatlık riskini artırır. Oyuncular sezon sonunda bir yaş büyür.`,
+  },
+  {
+    id: "tesisler",
+    title: "Tesisler",
+    icon: "M3 21h18M5 21V10h14v11M3 10l9-6 9 6M9 21v-6h6v6",
+    description: `Her tesis ${FACILITY_MIN_LEVEL}. seviyeden başlar. ${FACILITY_LABELS.stadium} büyüdükçe bilet gelirin artar. ${FACILITY_LABELS.trainingGround} oyuncularının daha hızlı gelişmesini, fizik tedavi kliniği ise sakat oyuncuların daha çabuk iyileşmesini sağlar. Tesis geliştirmek bütçe ve inşaat süresi gerektirir.`,
+  },
+  {
+    id: "acik-artirma",
+    title: "Açık artırma",
+    icon: "M4 17 14 7m-2-4 6 6m-8-4 6 6m0-8 4 4M3 21h12m-4-7 5 5",
+    description: `Oyuncunu satışa çıkarırken başlangıç fiyatını sen belirlersin. Açık artırma ${AUCTION_DURATION_HOURS} saat sürer ve en yüksek teklifi veren kulüp kazanır. Teklifin en yüksek olduğu sürece tutar bütçende bloke edilir. Son ${AUCTION_EXTENSION_MINUTES} dakikada yeni teklif gelirse süre ${AUCTION_EXTENSION_MINUTES} dakika uzar.`,
+  },
+  {
+    id: "rozetler",
+    title: "Rozetler",
+    icon: "M18 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-10 5-2 8 6-3 6 3-2-8m-6-5 1.5 1.5L14 7",
+    description: "İlk lig galibiyetin, gol yemeden bitirdiğin bir maç veya üst lige çıkman sana rozet kazandırır. Tesislerini geliştirerek de yeni rozetler alabilirsin. Rozetler bronz, gümüş ve altın olarak gelir.",
+  },
+] as const;
+
+export const tacticExamples = [
+  ["Yüksek pres", "Maça daha fazla atakla başlarsın.", "Son bölümde daha seyrek atak yaparsın."],
+  ["Yüksek tempo", "Daha sık atak yaparsın.", "Rakibin de daha sık atak yapar."],
+  ["Önde savunma", "Rakibin daha seyrek atak yapar.", "Yakaladığı pozisyonlar daha tehlikeli olur."],
+  ["Kısa pas", "Pozisyonlarının gol olma ihtimali artar.", "Daha seyrek atak yaparsın."],
+] as const;

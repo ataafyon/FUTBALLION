@@ -1,5 +1,6 @@
-import { ratingFromAttributes, TACTIC_EFFECTS, type MatchSide } from "@futballion/engine";
-import { POSITIONS, type MatchPlayer, type Player, type Tactic } from "@futballion/shared";
+import { ratingFromAttributes, TACTIC_EFFECTS, type MatchSide, type SimulationPlayer } from "@futballion/engine";
+import { moraleRatingModifier } from "@futballion/morale";
+import { POSITIONS, type Player, type Tactic } from "@futballion/shared";
 
 export function buildMatchTeam(
   club: { id: string; name: string },
@@ -12,16 +13,17 @@ export function buildMatchTeam(
   const positions = POSITIONS.flatMap((position) => Array.from({ length: counts[position] }, () => position));
   const available = players
     .filter((p) => p.clubId === club.id && !p.injury && p.suspensionMatches === 0)
-    .map((p): MatchPlayer => ({
+    .map((p) => ({
       id: p.id,
       name: `${p.firstName} ${p.lastName}`,
       position: p.position,
-      rating: ratingFromAttributes(p.position, p.attributes),
+      rating: Math.max(1, Math.min(100, ratingFromAttributes(p.position, p.attributes) * moraleRatingModifier(p.morale))),
+      condition: p.condition,
     }))
     .sort((a, b) => b.rating - a.rating);
   const remaining = new Map(available.map((player) => [player.id, player]));
 
-  function take(player?: MatchPlayer) {
+  function take(player?: SimulationPlayer) {
     if (player) remaining.delete(player.id);
     return player;
   }

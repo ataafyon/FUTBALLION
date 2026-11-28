@@ -1,4 +1,4 @@
-import { buildMatchTeam, createLocalSeason, playRound } from "@futballion/matchday";
+import { applyWeeklyCycle, buildMatchTeam, createLocalSeason, type WeeklyCycleOptions } from "@futballion/matchday";
 import type { Player } from "@futballion/shared";
 import type { LocalSeason, SeasonClub } from "./types";
 
@@ -14,6 +14,6 @@ export function createDemoSeason({ players, ...userClub }: UserClubInput, seed: 
   return createLocalSeason({ userClub, userPlayers: players, seed, startDate });
 }
 
-export function playNextRound(season: LocalSeason): LocalSeason {
-  return playRound(season, season.nextRound);
+export function playNextRound(season: LocalSeason, options?: Omit<WeeklyCycleOptions, "seed">): LocalSeason {
+  return applyWeeklyCycle(season, { ...options, seed: (season.seed + season.nextRound) >>> 0 });
 }
