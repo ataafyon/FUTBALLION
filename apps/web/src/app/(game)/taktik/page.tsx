@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/features/layout/ComingSoon";
+import { TacticsScreen } from "@/features/tactics/TacticsScreen";
 
 export default function TacticsPage() {
-  return <ComingSoon title="Taktik" />;
+  return <TacticsScreen />;
 }

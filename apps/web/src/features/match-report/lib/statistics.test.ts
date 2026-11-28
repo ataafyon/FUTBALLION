@@ -1,0 +1,33 @@
+import type { MatchResult } from "@futballion/shared";
+import { expect, it } from "vitest";
+import { matchStatistics } from "./statistics";
+
+const result: MatchResult = {
+  homeTeamId: "home",
+  awayTeamId: "away",
+  homeGoals: 1,
+  awayGoals: 0,
+  events: [
+    { minute: 5, type: "goal", teamId: "home" },
+    { minute: 10, type: "chance", teamId: "away" },
+    { minute: 15, type: "chance", teamId: "home" },
+    { minute: 20, type: "yellow", teamId: "home" },
+    { minute: 25, type: "red", teamId: "home" },
+    { minute: 30, type: "injury", teamId: "away" },
+    { minute: 35, type: "chance", teamId: "home" },
+  ],
+};
+
+it("golleri fırsatlara dahil eder, kart ve sakatlıkları saymaz", () => {
+  expect(matchStatistics(result)).toEqual({
+    home: { goals: 1, attacks: 3, chances: 3, accuracy: 33 },
+    away: { goals: 0, attacks: 1, chances: 1, accuracy: 0 },
+  });
+});
+
+it("izlemede yalnızca o ana kadar görünen olayları sayar", () => {
+  expect(matchStatistics(result, result.events.slice(0, 1))).toEqual({
+    home: { goals: 1, attacks: 1, chances: 1, accuracy: 100 },
+    away: { goals: 0, attacks: 0, chances: 0, accuracy: 0 },
+  });
+});
