@@ -22,6 +22,8 @@ Bölge: **Central EU (Frankfurt)**.
 | `players` | Oyuncular: özellikler, kondisyon, sakatlık… |
 | `fixtures` | Fikstür ve maç sonuçları |
 | `tactics` | Kulübün taktiği (rakipler göremez) |
+| `auctions` | Dünyanın açık artırma ilanları ve durumları |
+| `bids` | Açık artırmalardaki teklif geçmişi |
 
 ## Güvenlik kuralları (RLS)
 - Giriş yapmamış kişi hiçbir oyun verisini göremez.
@@ -38,6 +40,14 @@ Bölge: **Central EU (Frankfurt)**.
 - Bekleyen maçlar seed olmadan kaydedilir. Maç günü cron'u, başlama saati geldiğinde `next_due_matchday_fixture` fonksiyonunu çağırır. Veritabanı kriptografik bir seed üretip saklar. Sonraki denemelerde aynı seed kullanılır. Fonksiyonu sadece `service_role` çalıştırabilir.
 - Giriş yapan üyeler fikstür bilgilerini okuyabilir. Sonucu okumak için `member_fixtures` görünümü kullanılır. Görünüm sadece üye olunan dünyaları döndürür, seed içermez ve başlama saatinden itibaren 90 dakika boyunca sonucu `null` gösterir. Bu süre maç senaryosunun normal oynatma hızına karşılık gelir.
 - Fikstür ekranı yayına alınmadan önce `fixtures.select("*")` sorgusu `member_fixtures` görünümüne geçirilmeli ve sonuç eşlemesinin seed bağımlılığı kaldırılmalıdır. Supabase tipleri de yeni görünüme ve boş olabilen seed sütununa göre güncellenmelidir.
+
+## Transfer açık artırmaları
+
+Dünya üyeleri ilanları ve teklif geçmişini okuyabilir. İlanları sunucu `service_role` ile ekler. Varsayılan süre 24 saattir ve bir oyuncunun aynı anda tek açık ilanı olabilir.
+
+Menajer `place_bid(p_auction, p_amount)` ile kendi kulübü adına teklif verir ve teklif kimliğini alır. İlk teklif başlangıç fiyatına ulaşmalı, sonraki teklifler en az %5 artmalı ve artış yukarı yuvarlanır. Son 5 dakikada kabul edilen teklif mevcut bitişe 5 dakika ekler. Sonuçlandırılmamış ilanlarda sadece önde olan teklif tutarı ve bir kadro yeri ayrılır. Harcanabilir bütçeyi hesaplayan diğer sunucu işlemleri de bu ayrılan tutarı düşmelidir.
+
+Süre dolunca `service_role` ile `settle_auctions()` çağrılır. En yüksek teklif geçerliyse oyuncu ve para tek işlemde el değiştirir. Teklifsiz veya artık tamamlanamayan ilan `unsold` olarak kapanır. Alıcıda forma numarası doluysa ilk boş numara atanır.
 
 
 ## Tesis geliştirme
