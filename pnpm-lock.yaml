@@ -190,6 +190,9 @@ importers:
       '@futballion/achievements':
         specifier: workspace:*
         version: link:../../packages/achievements
+      '@futballion/bot-manager':
+        specifier: workspace:*
+        version: link:../../packages/bot-manager
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
