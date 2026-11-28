@@ -16,6 +16,7 @@
     "@futballion/engine": "workspace:*",
     "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
+    "@futballion/match-script": "workspace:*",
     "@futballion/matchday": "workspace:*",
     "@futballion/news": "workspace:*",
     "@futballion/schedule": "workspace:*",
