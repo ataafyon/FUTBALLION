@@ -5,30 +5,10 @@
 // Kulüp kurulmadıysa season = null olur.
 
 import { useCallback, useEffect, useState } from "react";
-import { loadClub } from "@/features/team-builder/lib/storage";
+import { loadClub } from "../team-builder/lib/storage";
 import { createDemoSeason, playNextRound as playRound } from "./lib/demo-season";
+import { loadSeason, saveSeason } from "./lib/storage";
 import type { LocalSeason } from "./lib/types";
-
-const KEY = "futballion.season.v1";
-
-function read(): LocalSeason | null {
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    const parsed = raw ? (JSON.parse(raw) as LocalSeason) : null;
-    return parsed?.version === 1 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
-function write(season: LocalSeason | null) {
-  try {
-    if (season) window.localStorage.setItem(KEY, JSON.stringify(season));
-    else window.localStorage.removeItem(KEY);
-  } catch {
-    // Depolama kapalıysa sezon sadece bu sayfada yaşar.
-  }
-}
 
 function nextTuesday(): string {
   const d = new Date();
@@ -41,7 +21,7 @@ export function useSeason() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let s = read();
+    let s = loadSeason();
     const club = loadClub();
     if (!s && club) {
       s = createDemoSeason(
@@ -49,7 +29,6 @@ export function useSeason() {
         Math.floor(Math.random() * 1_000_000_000),
         nextTuesday(),
       );
-      write(s);
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
     setSeason(s);
@@ -57,16 +36,15 @@ export function useSeason() {
   }, []);
 
   const playNextRound = useCallback(() => {
-    setSeason((s) => {
-      if (!s) return s;
-      const next = playRound(s);
-      write(next);
-      return next;
-    });
+    setSeason((s) => (s ? playRound(s) : s));
   }, []);
 
+  useEffect(() => {
+    if (season) saveSeason(season);
+  }, [season]);
+
   const reset = useCallback(() => {
-    write(null);
+    saveSeason(null);
     setSeason(null);
     window.location.reload();
   }, []);

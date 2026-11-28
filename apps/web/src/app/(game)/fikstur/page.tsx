@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/features/layout/ComingSoon";
+import { FixturesScreen } from "@/features/fixtures/FixturesScreen";
 
 export default function FixturesPage() {
-  return <ComingSoon title="Fikstür" />;
+  return <FixturesScreen />;
 }
