@@ -1,0 +1,49 @@
+import { DEMO_SCRIPT } from "@futballion/match-script";
+import { describe, expect, it } from "vitest";
+import { ballAt, livePosition, matchFrame, playbackPosition, type Playback } from "./clock";
+
+const playback: Playback = {
+  position: 100, anchoredAt: 1_000, rate: 1, playing: true, followingLive: false,
+};
+
+describe("playbackPosition", () => {
+  it.each([1, 2, 4] as const)("oynatma hızını uygular (%sx)", (rate) => {
+    expect(playbackPosition({ ...playback, rate }, 2_000, 1_200)).toBe(100 + 200 * rate);
+  });
+
+  it("duraklatılan konumu korur ve maç sonunda durur", () => {
+    expect(playbackPosition({ ...playback, playing: false }, 2_000, 9_000)).toBe(100);
+    expect(playbackPosition(playback, 2_000, 9_000)).toBe(2_000);
+  });
+
+  it("canlı konumu mutlak başlangıçtan hesaplar ve ileri sarmayı sınırlar", () => {
+    expect(livePosition(2_000, 1_050, 1_000)).toBe(0);
+    expect(livePosition(2_000, 1_050, 9_000)).toBe(2_000);
+    expect(playbackPosition({ ...playback, followingLive: true }, 2_000, 1_200, 1_050)).toBe(150);
+    expect(playbackPosition({ ...playback, rate: 4 }, 2_000, 1_200, 1_050)).toBe(150);
+  });
+});
+
+describe("matchFrame", () => {
+  it("başlangıçtan önce altyazı veya eylem göstermez", () => {
+    expect(matchFrame(DEMO_SCRIPT, -1)).toMatchObject({ subtitles: [], action: undefined, minute: 0 });
+  });
+
+  it("tam eylem anında sahneyi ve son üç altyazıyı birlikte günceller", () => {
+    const action = DEMO_SCRIPT.actions[3]!;
+    expect(matchFrame(DEMO_SCRIPT, action.t - 1).subtitles).toEqual(DEMO_SCRIPT.actions.slice(0, 3));
+    const frame = matchFrame(DEMO_SCRIPT, action.t);
+    expect(frame.action).toBe(action);
+    expect(frame.subtitles).toEqual(DEMO_SCRIPT.actions.slice(1, 4));
+    expect(ballAt(DEMO_SCRIPT, frame.action, action.t)).toEqual(action.ball?.from);
+    expect(ballAt(DEMO_SCRIPT, frame.action, action.t + action.duration)).toEqual(action.ball?.to);
+    expect(matchFrame(DEMO_SCRIPT, 0).subtitles).toEqual(DEMO_SCRIPT.actions.slice(0, 1));
+  });
+
+  it("gol efektini gol anında, skoru ise eylem tamamlandığında gösterir", () => {
+    const goal = DEMO_SCRIPT.actions.find((action) => action.kind === "goal")!;
+    expect(matchFrame(DEMO_SCRIPT, goal.t - 1).goal).toBe(false);
+    expect(matchFrame(DEMO_SCRIPT, goal.t)).toMatchObject({ goal: true, score: { home: 0, away: 0 } });
+    expect(matchFrame(DEMO_SCRIPT, goal.t + goal.duration)).toMatchObject({ goal: false, score: { home: 1, away: 0 } });
+  });
+});

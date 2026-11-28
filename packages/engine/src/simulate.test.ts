@@ -43,17 +43,44 @@ describe("simulateMatch", () => {
     expect(strongWins).toBeGreaterThan(weakWins * 3);
   });
 
-  it("maç başına ortalama gol makul aralıkta (1.5–4.5)", () => {
-    const a = makeTeam("A", 70);
-    const b = makeTeam("B", 70);
-    let total = 0;
-    for (let seed = 0; seed < 1000; seed++) {
-      const r = simulateMatch(a, b, seed);
-      total += r.homeGoals + r.awayGoals;
+  it("başlangıç kadrolarında gol ortalaması ve duran top payı hedef aralıktadır", () => {
+    const home = makeTeam("A", 50);
+    const away = makeTeam("B", 50);
+    const sampleSize = 5000;
+    const attempts = { corner: 0, free_kick: 0, penalty: 0 };
+    const setPieceGoals = { corner: 0, free_kick: 0, penalty: 0 };
+    let goals = 0;
+    let missedPenalties = 0;
+    for (let seed = 0; seed < sampleSize; seed++) {
+      const result = simulateMatch(home, away, seed);
+      goals += result.homeGoals + result.awayGoals;
+      for (const [index, event] of result.events.entries()) {
+        if (event.type === "corner" || event.type === "free_kick" || event.type === "penalty") {
+          attempts[event.type]++;
+        }
+        if (event.type === "penalty_missed") missedPenalties++;
+        const source = event.type === "goal" ? event.setPiece : undefined;
+        if (source) {
+          setPieceGoals[source]++;
+          const restart = result.events[index - 1];
+          expect(restart).toMatchObject({ type: source, teamId: event.teamId, minute: event.minute });
+        }
+      }
     }
-    const avg = total / 1000;
-    expect(avg).toBeGreaterThan(1.5);
-    expect(avg).toBeLessThan(4.5);
+    const average = goals / sampleSize;
+    const setPieceShare = (setPieceGoals.corner + setPieceGoals.free_kick + setPieceGoals.penalty) / goals;
+    const penaltyConversion = setPieceGoals.penalty / attempts.penalty;
+    console.info("Maç başına gol / duran top payı / penaltı dönüşümü", average, setPieceShare, penaltyConversion);
+    expect(average).toBeGreaterThanOrEqual(2.4);
+    expect(average).toBeLessThanOrEqual(3);
+    expect(setPieceShare).toBeGreaterThanOrEqual(0.2);
+    expect(setPieceShare).toBeLessThanOrEqual(0.35);
+    expect(attempts.penalty).toBeLessThan(sampleSize * 0.5);
+    expect(penaltyConversion).toBeGreaterThanOrEqual(0.7);
+    expect(penaltyConversion).toBeLessThanOrEqual(0.8);
+    expect(setPieceGoals.penalty + missedPenalties).toBe(attempts.penalty);
+    expect(setPieceGoals.corner).toBeGreaterThan(0);
+    expect(setPieceGoals.free_kick).toBeGreaterThan(0);
   });
 });
 
