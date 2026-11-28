@@ -205,6 +205,9 @@ importers:
       '@futballion/news':
         specifier: workspace:*
         version: link:../../packages/news
+      '@futballion/schedule':
+        specifier: workspace:*
+        version: link:../../packages/schedule
       '@futballion/shared':
         specifier: workspace:*
         version: link:../../packages/shared
