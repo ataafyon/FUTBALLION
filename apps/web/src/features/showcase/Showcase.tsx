@@ -1,4 +1,7 @@
 import { POSITION_LABELS, POSITIONS, type DesignedCrest } from "@futballion/shared";
+import Image from "next/image";
+import Link from "next/link";
+import "@/features/layout/stadium-theme.css";
 import type { ReactNode } from "react";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import {
@@ -41,7 +44,7 @@ const progressExamples = [
 
 function Section({ id, children }: { id: keyof typeof sections; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-baslik`} className="scroll-mt-6 rounded-2xl border border-brand-green/60 bg-brand-deep/25 p-5 sm:p-7">
+    <section id={id} aria-labelledby={`${id}-baslik`} className="scroll-mt-6 rounded-2xl border border-brand-green/60 bg-brand-deep p-5 sm:p-7">
       <h2 id={`${id}-baslik`} className="mb-5 font-display text-2xl font-extrabold italic">
         {sections[id]}
       </h2>
@@ -52,9 +55,13 @@ function Section({ id, children }: { id: keyof typeof sections; children: ReactN
 
 export function Showcase() {
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-10 text-brand-silver sm:px-8 sm:py-16">
-      <header className="border-b border-brand-green/60 pb-6">
-        <h1 className="font-display text-4xl font-extrabold italic sm:text-6xl">Bileşen vitrini</h1>
+    <main className="oyun-sahne flex-1 space-y-6 px-4 py-10 *:mx-auto *:max-w-5xl text-brand-silver sm:px-8 sm:py-16">
+      <header className="rounded-2xl border border-brand-green/60 bg-brand-deep p-5 sm:p-7">
+        <Link href="/" className="inline-flex min-h-11 items-center gap-2 font-display text-lg font-extrabold italic hover:text-brand-lime focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-lime">
+          <Image src="/brand/arma.webp" alt="" width={268} height={283} className="h-12 w-auto" />
+          FUTBALLION
+        </Link>
+        <h1 className="mt-4 font-display text-4xl font-extrabold italic sm:text-6xl">Bileşen vitrini</h1>
         <nav aria-label="Vitrin bölümleri" className="mt-6">
           <ul className="flex flex-wrap gap-2">
             {Object.entries(sections).map(([id, label]) => (

@@ -8,6 +8,17 @@ Oyunda gerçek takım ve gerçek oyuncu yoktur. Her menajer **kendi kulübünü 
 
 Menajerler bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Maçlar 2 günde bir saat 21:00'de sunucuda oynanır. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
 
+## 0. Oyunun amacı: adil rekabet — Kesin (en önemli kural)
+Herkes **tamamen eşit** başlar ve **sadece verdiği kararlarla** (kadro, taktik, antrenman, tesis, transfer, bütçe) rekabet eder.
+Hiçbir hile, açık, kestirme yol veya parayla satın alınan avantaj **olamaz**. Bir özellik bu kuralı bozuyorsa o özellik yapılmaz.
+
+- **Eşit başlangıç:** 25 oyuncu, tüm özellikler 50, aynı bütçe ve aynı tesis seviyeleri. Sunucu (`join_world`) bunu zorlar.
+- **Karar sunucuda verilir:** para, oyuncu, özellik, tesis, transfer, antrenman ve maç sonucu yalnızca sunucuda (SECURITY DEFINER fonksiyonlar / service_role) değişir. Tarayıcıdan gelen hiçbir değere güvenilmez; tarayıcıdaki yerel (demo) kayıtlar online oyunu etkileyemez.
+- **Önceden bilinemez:** maçın rastgelelik tohumu (seed) ve sonucu, maç başlamadan hiçbir oyuncuya görünmez. Kimse maçı önceden kendi bilgisayarında deneyip taktik seçemez.
+- **Botlar da aynı kurallarla oynar:** botların fazladan bilgisi veya özelliği yoktur.
+- **Çoklu hesap ve anlaşmalı transfer yok:** bir kişi bir dünyada tek kulüp yönetir; kulüpler arası piyasa dışı (para aktarma amaçlı) transferler engellenir/işaretlenir.
+- **Satın alınabilir avantaj yok:** gerçek parayla oyun içi güç, para, hız (inşaat hızlandırma vb.) satılmaz.
+
 ## 1. Kulüp kurma — Kesin
 - Gerçek kulüp, gerçek oyuncu ve gerçek isim/logo **yoktur**.
 - Menajer kulübün **adını** ve **kısaltmasını** girer (ör. "Yıldızspor", "YLD").
@@ -66,6 +77,7 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - İnsanların yönetmediği yerleri **bot kulüpler** doldurur.
   - Bot kulüpler de 25 oyuncu, tüm özellikleri 50 ve kurgusal isimlerle otomatik oluşturulur.
 - Menajer ayrılırsa veya uzun süre girmezse kulübü bota geçer. Öneri: 14 gün.
+- **Dünyaya sadece sezon başında katılınır.** Sezon başladıktan (ilk maç düdüğünden) sonra gelen menajer **bekleme listesine** girer ve bir sonraki sezon başında kulübüyle 3. Lig'e katılır. Böylece kimse yarıda kalmış bir sezonun puanlarını, sırasını veya bot kulübün birikimini devralmaz (adil oyun, §0).
 
 ## 5. Takvim — Kesin
 - Maçlar **2 günde bir, saat 21:00'de** (Europe/Istanbul) oynanır.
