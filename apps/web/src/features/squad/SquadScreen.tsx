@@ -6,13 +6,16 @@ import {
   POSITION_LABELS,
   POSITIONS,
   type AttributeGroup,
+  type KitColors,
   type Player,
   type Position,
 } from "@futballion/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { PlayerAvatar } from "@/features/avatar/PlayerAvatar";
+import { loadAvatarStore, resolveExtras, type AvatarExtras } from "@/features/avatar/lib/extras";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
-import { loadClub, type SavedClub } from "@/features/team-builder/lib/storage";
+import { loadClub, loadDraft, type SavedClub } from "@/features/team-builder/lib/storage";
 import { averageAge, filterByPosition, fullName, groupAverages, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
 
 const POSITION_BADGE: Record<Position, string> = {
@@ -53,15 +56,30 @@ function PlayerDetail({ player }: { player: Player }) {
   );
 }
 
-function PlayerRow({ player, open, onToggle }: { player: Player; open: boolean; onToggle: () => void }) {
+function PlayerRow({
+  player,
+  open,
+  onToggle,
+  kit,
+  extras,
+}: {
+  player: Player;
+  open: boolean;
+  onToggle: () => void;
+  kit: KitColors;
+  extras: AvatarExtras;
+}) {
   return (
     <li className={`overflow-hidden rounded-xl border ${open ? "border-brand-lime/50" : "border-brand-green/40"} bg-brand-deep/30`}>
       <button
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="grid w-full grid-cols-[2.5rem_3.25rem_1fr_auto] items-center gap-3 px-3 py-2.5 text-left hover:bg-brand-deep/60 sm:grid-cols-[2.5rem_3.25rem_1fr_4rem_9rem_1.5rem]"
+        className="grid w-full grid-cols-[2.25rem_2rem_3.25rem_1fr_auto] items-center gap-3 px-3 py-2 text-left hover:bg-brand-deep/60 sm:grid-cols-[2.25rem_2.5rem_3.25rem_1fr_4rem_9rem_1.5rem]"
       >
+        <span className="overflow-hidden rounded-md bg-brand-charcoal">
+          <PlayerAvatar appearance={player.appearance} kit={kit} photo={extras.photo} variant="head" size={36} label={`${fullName(player)} avatarı`} />
+        </span>
         <span className="text-center font-mono text-lg font-bold text-white">{player.shirtNumber}</span>
         <span className={`rounded-md border px-1.5 py-0.5 text-center text-xs font-bold ${POSITION_BADGE[player.position]}`}>
           {player.position}
@@ -78,7 +96,24 @@ function PlayerRow({ player, open, onToggle }: { player: Player; open: boolean; 
           ▾
         </span>
       </button>
-      {open && <PlayerDetail player={player} />}
+      {open && (
+        <div className="flex flex-col items-center gap-2 border-t border-brand-green/30 sm:flex-row sm:items-start">
+          <div className="pt-4 sm:pl-4">
+            <PlayerAvatar
+              appearance={player.appearance}
+              kit={kit}
+              shoe={extras.shoe}
+              photo={extras.photo}
+              shirtNumber={player.shirtNumber}
+              size={150}
+              label={`${fullName(player)} avatarı`}
+            />
+          </div>
+          <div className="min-w-0 flex-1 [&>div]:border-t-0">
+            <PlayerDetail player={player} />
+          </div>
+        </div>
+      )}
     </li>
   );
 }
@@ -90,9 +125,14 @@ export function SquadScreen() {
   const [sortKey, setSortKey] = useState<SortKey>("position");
   const [openId, setOpenId] = useState<string | null>(null);
 
+  const [avatarStore, setAvatarStore] = useState<ReturnType<typeof loadAvatarStore>>({});
+  const [draftKeys, setDraftKeys] = useState<string[]>([]);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
     setClub(loadClub());
+    setAvatarStore(loadAvatarStore());
+    setDraftKeys(loadDraft()?.players?.map((p) => p.key) ?? []);
     setLoaded(true);
   }, []);
 
@@ -160,7 +200,14 @@ export function SquadScreen() {
 
       <ul className="space-y-2">
         {visible.map((p) => (
-          <PlayerRow key={p.id} player={p} open={openId === p.id} onToggle={() => setOpenId(openId === p.id ? null : p.id)} />
+          <PlayerRow
+            key={p.id}
+            player={p}
+            open={openId === p.id}
+            onToggle={() => setOpenId(openId === p.id ? null : p.id)}
+            kit={club.kits.home}
+            extras={resolveExtras(avatarStore, p.id, draftKeys)}
+          />
         ))}
       </ul>
 
