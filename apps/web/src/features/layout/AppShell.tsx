@@ -1,28 +1,36 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { FullscreenButton } from "@/features/fullscreen/FullscreenButton";
 import { GameNav } from "./GameNav";
+import "./stadium-theme.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col bg-brand-charcoal text-brand-silver">
-      <header className="flex items-center justify-between border-b border-brand-green bg-brand-deep px-4 py-4 md:px-6">
-        <Link href="/" className="font-display text-2xl font-extrabold italic tracking-tight text-brand-silver">
-          FUTB<span className="text-brand-lime">A</span>LLION
+    <div className="oyun-sahne flex flex-1 flex-col text-brand-silver">
+      <header className="relative flex items-center justify-between bg-gradient-to-b from-black/80 to-black/40 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-6">
+        <Link href="/" className="flex items-center gap-3" aria-label="FUTBALLION ana sayfa">
+          <Image src="/brand/arma.webp" alt="" width={268} height={283} priority className="h-11 w-auto drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]" />
+          <span aria-hidden className="h-8 w-px bg-brand-green" />
+          <span className="font-display text-2xl font-extrabold italic tracking-tight text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.7)]">
+            FUTB<span className="text-brand-lime">A</span>LLION
+          </span>
         </Link>
         <div className="flex items-center gap-2">
-        <FullscreenButton />
-        <Link
-          href="/profil"
-          aria-label="Profil"
-          className="rounded-md border border-brand-green p-1.5 text-brand-silver hover:border-brand-lime hover:text-brand-lime"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <circle cx="12" cy="8" r="4" />
-            <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
-          </svg>
-        </Link>
+          <FullscreenButton />
+          <Link
+            href="/profil"
+            aria-label="Profil"
+            className="rounded-md border border-brand-green bg-black/50 p-1.5 text-white hover:border-brand-lime hover:text-brand-lime"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
+            </svg>
+          </Link>
         </div>
+        {/* Alt kenarda ortası parlayan lime çizgi. */}
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-brand-lime to-transparent opacity-80" />
       </header>
       <div className="flex flex-1">
         <Suspense>
