@@ -1,15 +1,18 @@
+import Image from "next/image";
 import Link from "next/link";
+import "@/features/layout/stadium-theme.css";
 import { guideSections, tacticExamples } from "./sections";
 
 const focusStyle = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-lime";
 
 export function GuideScreen() {
   return (
-    <main className="flex-1 bg-brand-charcoal px-4 py-8 text-brand-silver sm:px-8 sm:py-12">
+    <main className="oyun-sahne flex-1 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-8 text-brand-silver sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
-        <header className="rounded-3xl border border-brand-green/60 bg-brand-deep px-5 py-8 sm:px-10 sm:py-12">
-          <Link href="/" className={`inline-flex min-h-11 items-center font-display text-lg font-extrabold italic hover:text-brand-lime ${focusStyle}`}>
-            ← FUTBALLION
+        <header className="rounded-2xl border border-brand-green/60 bg-brand-deep px-5 py-8 sm:px-10 sm:py-12">
+          <Link href="/" className={`inline-flex min-h-11 items-center gap-2 font-display text-lg font-extrabold italic hover:text-brand-lime ${focusStyle}`}>
+            <Image src="/brand/arma.webp" alt="" width={268} height={283} className="h-12 w-auto" />
+            FUTBALLION
           </Link>
           <h1 className="mt-4 font-display text-4xl font-extrabold italic sm:text-6xl">Nasıl oynanır?</h1>
           <p className="mt-4 max-w-xl leading-relaxed">
@@ -17,7 +20,7 @@ export function GuideScreen() {
           </p>
         </header>
 
-        <nav aria-labelledby="guide-contents" className="my-6 rounded-2xl border border-brand-green/60 p-4 sm:p-6">
+        <nav aria-labelledby="guide-contents" className="my-6 rounded-2xl border border-brand-green/60 bg-brand-deep p-4 sm:p-6">
           <h2 id="guide-contents" className="mb-2 font-display text-lg font-bold">İçindekiler</h2>
           <ul className="grid grid-cols-2 gap-x-2 gap-y-1 sm:grid-cols-4">
             {guideSections.map(({ id, title }) => (
