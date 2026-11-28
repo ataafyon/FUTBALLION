@@ -1,0 +1,11 @@
+.stadium {
+  /* Hazır olduğunda apps/web/public/brand/stadium-bg.jpg görselini burada kullanın. */
+  background-image:
+    radial-gradient(ellipse at center, transparent 38%, var(--color-brand-charcoal) 110%),
+    radial-gradient(ellipse at 13% 4%, color-mix(in srgb, var(--color-brand-silver) 32%, transparent), transparent 24%),
+    radial-gradient(ellipse at 87% 4%, color-mix(in srgb, var(--color-brand-silver) 32%, transparent), transparent 24%),
+    radial-gradient(ellipse at 20% 12%, color-mix(in srgb, var(--color-brand-silver) 12%, transparent), transparent 18%),
+    radial-gradient(ellipse at 80% 12%, color-mix(in srgb, var(--color-brand-silver) 12%, transparent), transparent 18%),
+    radial-gradient(ellipse at 50% 110%, var(--color-brand-green), transparent 24%),
+    radial-gradient(ellipse at 50% 42%, var(--color-brand-deep), transparent 68%);
+}
