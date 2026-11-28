@@ -1,7 +1,7 @@
--- Sunucuda kullanımdan önce ayrı bir Supabase migration ile uygulanır.
 create function public.save_matchday_result(fixture_id uuid, match_result jsonb, player_states jsonb)
 returns boolean
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare
