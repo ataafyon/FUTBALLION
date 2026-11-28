@@ -190,6 +190,9 @@ importers:
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@futballion/facilities':
+        specifier: workspace:*
+        version: link:../../packages/facilities
       '@futballion/league':
         specifier: workspace:*
         version: link:../../packages/league
