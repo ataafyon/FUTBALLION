@@ -193,6 +193,9 @@ importers:
       '@futballion/bot-manager':
         specifier: workspace:*
         version: link:../../packages/bot-manager
+      '@futballion/commentary':
+        specifier: workspace:*
+        version: link:../../packages/commentary
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
