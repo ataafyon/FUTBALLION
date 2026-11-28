@@ -1,5 +1,6 @@
 import type { MatchEvent, MatchPlayer, MatchResult, Team } from "@futballion/shared";
 import { createRng } from "./rng";
+import { resolveTactics, TACTIC_EFFECTS, type MatchSide } from "./tactics";
 
 /** Ev sahibi avantajı (güce eklenen puan). */
 const HOME_ADVANTAGE = 3;
@@ -29,10 +30,10 @@ export function teamStrength(team: Team): TeamStrength {
   };
 }
 
-function pickScorer(team: Team, rng: () => number): MatchPlayer | undefined {
+function pickScorer(team: Team, scorerRoll: number): MatchPlayer | undefined {
   const weights: Record<MatchPlayer["position"], number> = { FW: 6, MF: 3, DF: 1, GK: 0 };
   const total = team.lineup.reduce((s, p) => s + weights[p.position], 0);
-  let roll = rng() * total;
+  let roll = scorerRoll * total;
   for (const p of team.lineup) {
     roll -= weights[p.position];
     if (roll <= 0 && weights[p.position] > 0) return p;
@@ -44,35 +45,77 @@ function pickScorer(team: Team, rng: () => number): MatchPlayer | undefined {
  * Bir maçı simüle eder. Saf fonksiyon: aynı girdi + aynı seed = aynı sonuç.
  */
 export function simulateMatch(home: Team, away: Team, seed: number): MatchResult {
+  return simulateMatchWithTactics({ team: home }, { team: away }, seed);
+}
+
+export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed: number): MatchResult {
   const rng = createRng(seed);
-  const h = teamStrength(home);
-  const a = teamStrength(away);
+  const h = teamStrength(home.team);
+  const a = teamStrength(away.team);
+  const homeTactics = resolveTactics(home);
+  const awayTactics = resolveTactics(away);
+  const tempo = homeTactics.tempo * awayTactics.tempo;
   const events: MatchEvent[] = [];
-  let homeGoals = 0;
-  let awayGoals = 0;
 
-  const sides = [
-    { team: home, atk: h.attack + HOME_ADVANTAGE, def: a.defense, isHome: true },
-    { team: away, atk: a.attack, def: h.defense + HOME_ADVANTAGE / 2, isHome: false },
-  ];
+  function prepareAttack(
+    team: Team,
+    attack: number,
+    defense: number,
+    own: typeof homeTactics,
+    opponent: typeof homeTactics,
+  ) {
+    const baseQuality = Math.min(0.25, Math.max(0.05, 0.11 + (attack - defense) * 0.006));
+    return {
+      team,
+      goals: 0,
+      goalChance: baseQuality * own.passing.quality * opponent.style.concededQuality *
+        opponent.defensiveLine.concededQuality,
+      attacksPerMinute: (ATTACKS_PER_TEAM / 90) * tempo * own.style.attacks *
+        own.passing.attacks * opponent.defensiveLine.opponentAttacks,
+      pressing: own.pressing,
+    };
+  }
 
-  for (const side of sides) {
-    // Güç farkı gol olasılığını belirler (yaklaşık %5–%25 arası).
-    const diff = side.atk - side.def;
-    const goalChance = Math.min(0.25, Math.max(0.05, 0.11 + diff * 0.006));
-    for (let i = 0; i < ATTACKS_PER_TEAM; i++) {
-      const minute = 1 + Math.floor(rng() * 90);
-      if (rng() < goalChance) {
-        const scorer = pickScorer(side.team, rng);
+  const homeAttack = prepareAttack(
+    home.team,
+    h.attack * homeTactics.attackStrength + HOME_ADVANTAGE,
+    a.defense * awayTactics.defenseStrength,
+    homeTactics,
+    awayTactics,
+  );
+  const awayAttack = prepareAttack(
+    away.team,
+    a.attack * awayTactics.attackStrength,
+    h.defense * homeTactics.defenseStrength + HOME_ADVANTAGE / 2,
+    awayTactics,
+    homeTactics,
+  );
+  const attacks = [homeAttack, awayAttack];
+
+  for (let minute = 1; minute <= 90; minute++) {
+    for (const side of attacks) {
+      const phase = minute <= TACTIC_EFFECTS.pressingSwitchMinute ? "early" : "late";
+      // Her dakika iki takım için aynı sayıda çekiliş yapılır.
+      const attackRoll = rng();
+      const goalRoll = rng();
+      const scorerRoll = rng();
+      if (attackRoll >= side.attacksPerMinute * side.pressing[phase]) continue;
+
+      if (goalRoll < side.goalChance) {
+        const scorer = pickScorer(side.team, scorerRoll);
         events.push({ minute, type: "goal", teamId: side.team.id, playerId: scorer?.id });
-        if (side.isHome) homeGoals++;
-        else awayGoals++;
+        side.goals++;
       } else {
         events.push({ minute, type: "chance", teamId: side.team.id });
       }
     }
   }
 
-  events.sort((x, y) => x.minute - y.minute);
-  return { homeTeamId: home.id, awayTeamId: away.id, homeGoals, awayGoals, events };
+  return {
+    homeTeamId: home.team.id,
+    awayTeamId: away.team.id,
+    homeGoals: homeAttack.goals,
+    awayGoals: awayAttack.goals,
+    events,
+  };
 }
