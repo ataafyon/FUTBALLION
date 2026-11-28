@@ -1,12 +1,12 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { GameNav } from "./GameNav";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col bg-brand-charcoal text-brand-silver">
       <header className="flex items-center justify-between border-b border-brand-green bg-brand-deep px-4 py-4 md:px-6">
-        <Link href="/" className="font-display text-2xl font-extrabold italic tracking-tight text-white">
+        <Link href="/" className="font-display text-2xl font-extrabold italic tracking-tight text-brand-silver">
           FUTB<span className="text-brand-lime">A</span>LLION
         </Link>
         <Link
@@ -21,7 +21,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
       </header>
       <div className="flex flex-1">
-        <GameNav />
+        <Suspense>
+          <GameNav />
+        </Suspense>
         <main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-8">
           {children}
         </main>
