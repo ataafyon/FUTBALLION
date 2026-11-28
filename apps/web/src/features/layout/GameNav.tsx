@@ -9,7 +9,7 @@ const { shortcuts, moreGroups } = getMobileMenu(menuGroups);
 
 function MenuIcon({ path }: { path: string }) {
   return (
-    <span className="rounded-md border border-brand-green p-1">
+    <span className="rounded-md border border-brand-green bg-black/40 p-1">
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"
@@ -41,7 +41,7 @@ function MenuLink({
       href={item.href}
       aria-current={active ? "page" : undefined}
       onNavigate={onNavigate}
-      className={`flex items-center rounded-lg py-2 hover:bg-brand-deep ${compact ? "h-full flex-col gap-1 text-center text-xs leading-tight" : "gap-3 px-3 text-sm"} ${active ? "bg-brand-deep text-brand-lime" : "text-brand-silver"}`}
+      className={`flex items-center rounded-lg py-2 hover:bg-brand-deep/60 ${compact ? "h-full flex-col gap-1 rounded-b-none text-center font-display text-xs leading-tight font-bold italic" : "gap-3 px-3 text-sm"} ${active ? (compact ? "bg-gradient-to-b from-brand-green/45 to-brand-deep/30 text-brand-lime shadow-[inset_0_2px_0_var(--color-brand-lime),0_-8px_20px_-10px_var(--color-brand-lime)]" : "bg-brand-deep text-brand-lime") : compact ? "text-white" : "text-brand-silver"}`}
     >
       <MenuIcon path={item.icon} />
       {item.label}
@@ -77,7 +77,7 @@ function MobileMenu({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Oyun menüsü"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-brand-green bg-brand-charcoal pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 bg-gradient-to-b from-black/75 to-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-brand-lime before:to-transparent before:content-[''] md:hidden"
     >
       <ul className="grid grid-cols-5">
         {shortcuts.map((item) => (
@@ -90,7 +90,7 @@ function MobileMenu({ pathname }: { pathname: string }) {
             type="button"
             aria-haspopup="dialog"
             onClick={() => dialog.current?.showModal()}
-            className={`flex h-full w-full flex-col items-center gap-1 rounded-lg py-2 text-xs leading-tight hover:bg-brand-deep ${active ? "bg-brand-deep text-brand-lime" : "text-brand-silver"}`}
+            className={`flex h-full w-full flex-col items-center gap-1 rounded-lg rounded-b-none py-2 font-display text-xs leading-tight font-bold italic hover:bg-brand-deep/60 ${active ? "bg-gradient-to-b from-brand-green/45 to-brand-deep/30 text-brand-lime shadow-[inset_0_2px_0_var(--color-brand-lime)]" : "text-white"}`}
           >
             <MenuIcon path="M5 12h1m5 0h1m5 0h1" />
             Daha fazla
@@ -127,7 +127,7 @@ export function GameNav() {
       <MobileMenu key={pathname} pathname={pathname} />
       <nav
         aria-label="Oyun menüsü"
-        className="hidden w-60 shrink-0 border-r border-brand-green bg-brand-charcoal p-4 md:block"
+        className="hidden w-60 shrink-0 border-r border-brand-green/60 bg-black/60 p-4 backdrop-blur-md md:block"
       >
         <GroupedMenu groups={menuGroups} pathname={pathname} />
       </nav>
