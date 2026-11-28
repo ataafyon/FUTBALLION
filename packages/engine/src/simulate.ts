@@ -1,5 +1,5 @@
 import type { MatchEvent, MatchPlayer, MatchResult, Team } from "@futballion/shared";
-import { rollIncident } from "./incidents";
+import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
 import { createRng } from "./rng";
 import { resolveTactics, TACTIC_EFFECTS, type MatchSide, type SimulationTeam } from "./tactics";
 
@@ -31,15 +31,15 @@ export function teamStrength(team: Team): TeamStrength {
   };
 }
 
-function pickScorer(team: Team, scorerRoll: number): MatchPlayer | undefined {
-  const weights: Record<MatchPlayer["position"], number> = { FW: 6, MF: 3, DF: 1, GK: 0 };
-  const total = team.lineup.reduce((s, p) => s + weights[p.position], 0);
-  let roll = scorerRoll * total;
-  for (const p of team.lineup) {
-    roll -= weights[p.position];
-    if (roll <= 0 && weights[p.position] > 0) return p;
+const SCORER_WEIGHTS: Record<MatchPlayer["position"], number> = { FW: 6, MF: 3, DF: 1, GK: 0 };
+
+function pickScorer(lineup: { id: string; weight: number }[], totalWeight: number, scorerRoll: number): string | undefined {
+  let roll = scorerRoll * totalWeight;
+  for (const player of lineup) {
+    roll -= player.weight;
+    if (roll <= 0 && player.weight > 0) return player.id;
   }
-  return team.lineup[0];
+  return lineup[0]?.id;
 }
 
 /**
@@ -67,8 +67,19 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     own: typeof homeTactics,
     opponent: typeof homeTactics,
   ) {
+    const attacksPerMinute = (ATTACKS_PER_TEAM / 90) * tempo * own.style.attacks *
+      own.passing.attacks * opponent.defensiveLine.opponentAttacks;
+    let totalWeight = 0;
+    const lineup = team.lineup.map((player) => {
+      const weight = SCORER_WEIGHTS[player.position];
+      totalWeight += weight;
+      const riskAtShare = prepareIncidentRisk(player, own.pressingLevel);
+      return { id: player.id, weight, riskAtShare, risk: riskAtShare(1) };
+    });
     return {
-      team: { ...team, lineup: [...team.lineup] },
+      id: team.id,
+      lineup,
+      totalWeight,
       booked: new Set<string>(),
       startingSize: team.lineup.length,
       lineupShare: 1,
@@ -77,10 +88,8 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
       opponentDefense,
       qualityMultiplier: own.passing.quality * opponent.style.concededQuality *
         opponent.defensiveLine.concededQuality,
-      attacksPerMinute: (ATTACKS_PER_TEAM / 90) * tempo * own.style.attacks *
-        own.passing.attacks * opponent.defensiveLine.opponentAttacks,
-      pressing: own.pressing,
-      pressingLevel: own.pressingLevel,
+      earlyAttacks: attacksPerMinute * own.pressing.early,
+      lateAttacks: attacksPerMinute * own.pressing.late,
     };
   }
 
@@ -98,47 +107,65 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     awayTactics,
     homeTactics,
   );
-  const sides = [[homeAttack, awayAttack], [awayAttack, homeAttack]] as const;
+  function playIncident(side: typeof homeAttack, minute: number) {
+    const { lineup, id: teamId } = side;
+    const index = Math.floor(incidentRng() * lineup.length);
+    const roll = incidentRng();
+    const severityRoll = incidentRng();
+    const player = lineup[index];
+    if (!player || !(roll < player.risk.yellow)) return;
 
-  for (let minute = 1; minute <= 90; minute++) {
-    for (const [side] of sides) {
-      const { lineup, id } = side.team;
-      const index = Math.floor(incidentRng() * lineup.length);
-      const roll = incidentRng();
-      const severityRoll = incidentRng();
-      const player = lineup[index];
-      if (!player) continue;
-
-      const incidents = rollIncident(player, side.pressingLevel, side.booked.has(player.id), side.lineupShare, roll, severityRoll);
-      for (const incident of incidents) {
-        events.push({ ...incident, minute, teamId: id });
-        if (incident.type === "yellow") {
-          side.booked.add(player.id);
-        } else {
-          lineup.splice(index, 1);
-          side.lineupShare = lineup.length / side.startingSize;
+    const { id: playerId, risk } = player;
+    if (roll < risk.injury) {
+      const matchesOut = 1 + Math.floor(severityRoll * INCIDENT_EFFECTS.maxInjuryMatchesOut);
+      events.push({ type: "injury", playerId, matchesOut, minute, teamId });
+    } else {
+      if (roll >= risk.red) {
+        const booked = side.booked.has(playerId);
+        if (booked && roll >= risk.bookedYellow) return;
+        events.push({ type: "yellow", playerId, minute, teamId });
+        if (!booked) {
+          side.booked.add(playerId);
+          return;
         }
       }
+      events.push({ type: "red", playerId, matchesOut: INCIDENT_EFFECTS.redMatchesOut, minute, teamId });
     }
 
-    const phase = minute <= TACTIC_EFFECTS.pressingSwitchMinute ? "early" : "late";
-    for (const [side, opponent] of sides) {
-      // Her dakika iki takım için aynı sayıda çekiliş yapılır.
-      const attackRoll = rng();
-      const goalRoll = rng();
-      const scorerRoll = rng();
-      if (attackRoll >= side.attacksPerMinute * side.pressing[phase] * side.lineupShare) continue;
+    // Kalan oyuncuların sırası olay ve gol çekilişleri için önemlidir.
+    lineup.copyWithin(index, index + 1);
+    lineup.pop();
+    side.totalWeight -= player.weight;
+    side.lineupShare = lineup.length / side.startingSize;
+    for (const remaining of lineup) remaining.risk = remaining.riskAtShare(side.lineupShare);
+  }
 
-      const strengthDifference = side.attack * side.lineupShare - side.opponentDefense * opponent.lineupShare;
-      const baseQuality = Math.min(0.25, Math.max(0.05, 0.11 + strengthDifference * 0.006));
-      if (goalRoll < baseQuality * side.qualityMultiplier) {
-        const scorer = pickScorer(side.team, scorerRoll);
-        events.push({ minute, type: "goal", teamId: side.team.id, playerId: scorer?.id });
-        side.goals++;
-      } else {
-        events.push({ minute, type: "chance", teamId: side.team.id });
-      }
+  function playAttack(side: typeof homeAttack, opponent: typeof homeAttack, minute: number, early: boolean) {
+    // Her dakika iki takım için aynı sayıda çekiliş yapılır.
+    const attackRoll = rng();
+    const goalRoll = rng();
+    const scorerRoll = rng();
+    const attacksPerMinute = early ? side.earlyAttacks : side.lateAttacks;
+    if (attackRoll >= attacksPerMinute * side.lineupShare) return;
+
+    const strengthDifference = side.attack * side.lineupShare - side.opponentDefense * opponent.lineupShare;
+    const baseQuality = Math.min(0.25, Math.max(0.05, 0.11 + strengthDifference * 0.006));
+    if (goalRoll < baseQuality * side.qualityMultiplier) {
+      const playerId = pickScorer(side.lineup, side.totalWeight, scorerRoll);
+      events.push({ minute, type: "goal", teamId: side.id, playerId });
+      side.goals++;
+    } else {
+      events.push({ minute, type: "chance", teamId: side.id });
     }
+  }
+
+  for (let minute = 1; minute <= 90; minute++) {
+    playIncident(homeAttack, minute);
+    playIncident(awayAttack, minute);
+
+    const early = minute <= TACTIC_EFFECTS.pressingSwitchMinute;
+    playAttack(homeAttack, awayAttack, minute, early);
+    playAttack(awayAttack, homeAttack, minute, early);
   }
 
   return {
