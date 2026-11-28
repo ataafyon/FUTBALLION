@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 
-// İlk giriş ekranı: ekibin mokabı (docs/brand/login-mockup.jpg) birebir kullanılır.
-// Görseldeki LOGIN / SIGN UP butonlarının tam üstüne tıklanabilir alanlar yerleştirilir.
+// İlk giriş ekranı: ekibin mokabının Türkçe sürümü (docs/brand/login-mockup-tr.jpg) birebir kullanılır.
+// Türkçe yazılar, asıl mokabın (login-mockup.jpg) üzerine Exo 2 yazı tipiyle çizildi.
+// Görseldeki GİRİŞ YAP / KAYIT OL butonlarının tam üstüne tıklanabilir alanlar yerleştirilir.
 // Konumlar görselin piksel ölçülerinden (1672×941) yüzde olarak hesaplandı; görsel değişirse burası güncellenmeli.
-const IMAGE = { src: "/brand/giris-ekrani.webp", width: 1672, height: 941 };
+const IMAGE = { src: "/brand/giris-ekrani-tr.webp", width: 1672, height: 941 };
 
 const HOTSPOTS = [
   { href: "/giris", label: "Giriş yap", left: 23.09, top: 67.8, width: 25.54, height: 10.95 },
@@ -28,7 +29,7 @@ export function WelcomeScreen() {
           priority
           sizes="100vw"
           className="h-auto w-full select-none"
-          alt="FUTBALLION — Football Management. Eşit başla, efsane bitir. FUTBALLION'a hoş geldin."
+          alt="FUTBALLION — Futbol Menajerliği. Eşit başla, efsane bitir. FUTBALLION'a hoş geldin."
         />
         <h1 className="sr-only">FUTBALLION</h1>
         {HOTSPOTS.map((h) => (
