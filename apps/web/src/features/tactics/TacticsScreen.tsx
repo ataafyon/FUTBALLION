@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { FORMATIONS, POSITION_LABELS, type Player, type Tactic } from "@futballion/shared";
+import { useToast } from "../notifications/ToastProvider";
 import { loadClub, type SavedClub } from "../team-builder/lib/storage";
 import { fullName } from "../squad/lib/squad";
+import { saveRemoteTactic } from "./lib/actions";
 import { INSTRUCTIONS, instructionKeys, isInstructionValue } from "./lib/instructions";
 import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES, toggleSubstitute } from "./lib/lineup";
 import { loadTactic, saveTactic } from "./lib/storage";
@@ -42,29 +44,44 @@ function Pitch({ tactic, players, selected, onSelect }: {
   );
 }
 
-function TacticEditor({ club, initial }: { club: SavedClub; initial: Tactic }) {
+function TacticEditor({ players, initial, localClub }: { players: Player[]; initial: Tactic; localClub?: SavedClub }) {
   const [tactic, setTactic] = useState(initial);
   const [selected, setSelected] = useState(0);
-  const [status, setStatus] = useState("");
-  const { players } = club;
+  const [isSaving, startSaving] = useTransition();
+  const toast = useToast();
   const slot = getSlots(tactic.formation)[selected];
   const starter = players.find((p) => p.id === tactic.startingEleven[selected]);
   const benchOptions = players.filter((p) => !tactic.startingEleven.includes(p.id) && !tactic.substitutes.includes(p.id));
   function update(next: Tactic) {
     setTactic(next);
-    setStatus("");
+  }
+
+  function save() {
+    if (localClub) {
+      if (saveTactic(localClub, tactic)) toast.success("Taktik bu tarayıcıya kaydedildi.");
+      else toast.error("Taktik kaydedilemedi.");
+      return;
+    }
+    startSaving(async () => {
+      try {
+        const { error } = await saveRemoteTactic(tactic);
+        if (error) toast.error(error);
+        else toast.success("Taktik kaydedildi.");
+      } catch {
+        toast.error("Taktik kaydedilemedi. Tekrar dene.");
+      }
+    });
   }
 
   return (
     <section className="mx-auto max-w-5xl space-y-4 text-brand-silver">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-extrabold italic">Taktik</h1>
-        <button type="button" className="min-h-11 rounded-lg bg-brand-lime px-4 font-bold text-brand-charcoal"
-          onClick={() => setStatus(saveTactic(club, tactic) ? "Taktik bu tarayıcıya kaydedildi." : "Taktik kaydedilemedi.")}>
-          Taktiği kaydet
+        <button type="button" className="min-h-11 rounded-lg bg-brand-lime px-4 font-bold text-brand-charcoal disabled:opacity-60"
+          onClick={save} disabled={isSaving}>
+          {isSaving ? "Kaydediliyor…" : "Taktiği kaydet"}
         </button>
       </div>
-      <p role="status">{status}</p>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className={panel}>
           <div className="flex flex-wrap items-end gap-3">
@@ -143,7 +160,12 @@ function TacticEditor({ club, initial }: { club: SavedClub; initial: Tactic }) {
   );
 }
 
-export function TacticsScreen() {
+export function TacticsScreen({ remote }: { remote: { players: Player[]; tactic: Tactic } | null }) {
+  if (remote) return <TacticEditor key={remote.tactic.clubId} players={remote.players} initial={remote.tactic} />;
+  return <LocalTacticsScreen />;
+}
+
+function LocalTacticsScreen() {
   const [session, setSession] = useState<{ club: SavedClub; tactic: Tactic } | null>();
   useEffect(() => {
     const club = loadClub();
@@ -159,5 +181,5 @@ export function TacticsScreen() {
       <Link className="inline-block rounded-lg bg-brand-lime px-4 py-3 font-bold text-brand-charcoal" href="/kulup-kur">Kulübünü kur</Link>
     </section>
   );
-  return <TacticEditor club={session.club} initial={session.tactic} />;
+  return <TacticEditor players={session.club.players} initial={session.tactic} localClub={session.club} />;
 }

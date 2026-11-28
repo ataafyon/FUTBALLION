@@ -1,4 +1,4 @@
-// Profil sayfasının mantığı (saf, testli). Supabase bağlanınca ad `profiles` tablosuna gidecek.
+// Profil adı ve demo deposu için ortak kurallar.
 
 export const MANAGER_NAME_MIN = 3;
 export const MANAGER_NAME_MAX = 20;
