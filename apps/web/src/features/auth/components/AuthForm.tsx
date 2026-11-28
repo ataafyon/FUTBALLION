@@ -69,9 +69,9 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
   }
 
   return (
-    <section className="rounded-2xl border border-brand-green bg-brand-charcoal/90 p-6 sm:p-8">
-      <h1 className="mb-6 text-center font-display text-4xl font-extrabold italic">{title}</h1>
-      <form method="post" noValidate onSubmit={handleSubmit} className="grid gap-4">
+    <section className="rounded-2xl border bg-brand-deep p-4 sm:p-6">
+      <h1 className="mb-4 text-center font-display text-3xl font-extrabold italic sm:text-4xl">{title}</h1>
+      <form method="post" noValidate onSubmit={handleSubmit} className="grid gap-3">
         {fieldNames.map((name) => {
           const { label, type, autoComplete } = fields[name];
           const error = errors[name];
@@ -86,7 +86,7 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
                 required
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? `${name}-error` : undefined}
-                className={`w-full rounded-lg border border-brand-green bg-brand-deep/40 px-3 py-2.5 ${focusClass}`}
+                className={`w-full rounded-lg border border-brand-lime bg-brand-charcoal px-3 py-2.5 text-base ${focusClass}`}
               />
               {error && <p id={`${name}-error`} role="alert" className="mt-1.5 text-sm text-brand-silver">{error}</p>}
             </div>
@@ -110,7 +110,7 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
           {submitting ? "Gönderiliyor…" : title}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm">
+      <p className="mt-4 text-center text-sm">
         {isSignUp ? "Zaten hesabın var mı?" : "Hesabın yok mu?"}{" "}
         <Link href={isSignUp ? "/giris" : "/kayit"} className={`rounded font-semibold text-brand-lime underline underline-offset-4 ${focusClass}`}>
           {isSignUp ? "Giriş yap" : "Kayıt ol"}
