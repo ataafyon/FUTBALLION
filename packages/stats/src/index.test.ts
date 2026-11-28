@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Fixture, MatchEvent } from "../../shared/src/index";
+import type { Fixture, MatchEvent } from "@futballion/shared";
 import { cardTable, teamStats, topScorers } from "./index";
 
 function fixture(
