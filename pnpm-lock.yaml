@@ -208,6 +208,9 @@ importers:
       '@futballion/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@futballion/stats':
+        specifier: workspace:*
+        version: link:../../packages/stats
       '@futballion/training':
         specifier: workspace:*
         version: link:../../packages/training

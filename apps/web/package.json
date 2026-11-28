@@ -17,6 +17,7 @@
     "@futballion/matchday": "workspace:*",
     "@futballion/news": "workspace:*",
     "@futballion/shared": "workspace:*",
+    "@futballion/stats": "workspace:*",
     "@futballion/training": "workspace:*",
     "@futballion/worldgen": "workspace:*",
     "@supabase/ssr": "^0.12.7",
