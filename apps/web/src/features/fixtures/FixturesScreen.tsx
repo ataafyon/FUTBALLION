@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { useSeason } from "@/features/season/useSeason";
-import type { SeasonClub } from "@/features/season/lib/types";
 import { clubFixtures, defaultRound, fixturesForRound, formatKickoffTr, outcomeFor, type Outcome } from "./lib/fixtures";
+import type { FixtureClub, RemoteSchedule } from "./lib/remote-fixtures";
 
 type View = "round" | "mine";
+const DEMO_ROUNDS = Array.from({ length: ROUNDS_PER_SEASON }, (_, i) => i + 1);
 
 const OUTCOME_STYLE: Record<Outcome, { className: string; title: string }> = {
   G: { className: "bg-brand-lime text-brand-charcoal", title: "Galibiyet" },
@@ -16,12 +17,12 @@ const OUTCOME_STYLE: Record<Outcome, { className: string; title: string }> = {
   M: { className: "border border-brand-silver/40 text-brand-silver/70", title: "Mağlubiyet" },
 };
 
-function ClubSide({ club, align }: { club: SeasonClub | undefined; align: "left" | "right" }) {
-  if (!club) return <span />;
+function ClubSide({ club, align }: { club: FixtureClub | undefined; align: "left" | "right" }) {
+  if (!club) return <span className="text-xs text-brand-silver">Bilinmeyen kulüp</span>;
   return (
     <span className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
       <ClubCrest crest={club.crest} name={club.name} size={28} />
-      <span className={`truncate ${club.isUser ? "font-bold text-brand-lime" : "text-white"}`}>
+      <span className={`truncate ${club.isUser ? "font-bold text-brand-lime" : "text-brand-silver"}`}>
         <span className="sm:hidden">{club.shortName}</span>
         <span className="hidden sm:inline">{club.name}</span>
       </span>
@@ -36,7 +37,7 @@ function MatchRow({
   showRound,
 }: {
   fixture: Fixture;
-  clubs: Map<string, SeasonClub>;
+  clubs: Map<string, FixtureClub>;
   userClubId: string | undefined;
   showRound?: boolean;
 }) {
@@ -62,7 +63,7 @@ function MatchRow({
         <ClubSide club={clubs.get(fixture.homeClubId)} align="left" />
         <span
           className={`min-w-14 rounded-md px-2 py-1 text-center font-mono text-sm font-bold ${
-            fixture.result ? "bg-brand-charcoal text-white" : "text-brand-silver/70"
+            fixture.result ? "bg-brand-charcoal text-brand-silver" : "text-brand-silver/70"
           }`}
         >
           {fixture.result ? `${fixture.result.homeGoals} - ${fixture.result.awayGoals}` : "–"}
@@ -73,17 +74,19 @@ function MatchRow({
   );
 }
 
-export function FixturesScreen() {
+export function FixturesScreen({ remoteSchedule }: { remoteSchedule: RemoteSchedule | null }) {
+  return remoteSchedule ? <FixtureBoard schedule={remoteSchedule} /> : <DemoFixtures />;
+}
+
+function DemoFixtures() {
   const { season, loading, playNextRound } = useSeason();
-  const [view, setView] = useState<View>("round");
-  const [selectedRound, setSelectedRound] = useState<number | null>(null);
 
   if (loading) return null;
 
   if (!season) {
     return (
       <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
-        <h1 className="font-display text-3xl font-extrabold italic text-white">Fikstür</h1>
+        <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Fikstür</h1>
         <p className="mt-3 text-brand-silver">Ligin henüz başlamadı. Önce kulübünü kur.</p>
         <Link
           href="/kulup-kur"
@@ -95,16 +98,33 @@ export function FixturesScreen() {
     );
   }
 
-  const round = selectedRound ?? defaultRound(season.nextRound);
-  const clubs = new Map(season.clubs.map((c) => [c.id, c]));
-  const userClubId = season.clubs.find((c) => c.isUser)?.id;
-  const seasonOver = season.nextRound > ROUNDS_PER_SEASON;
-  const list = view === "mine" && userClubId ? clubFixtures(season.fixtures, userClubId) : fixturesForRound(season.fixtures, round, userClubId);
+  return (
+    <FixtureBoard
+      schedule={{
+        ...season,
+        rounds: DEMO_ROUNDS,
+        nextRound: season.nextRound <= ROUNDS_PER_SEASON ? defaultRound(season.nextRound) : null,
+      }}
+      playNextRound={playNextRound}
+    />
+  );
+}
+
+function FixtureBoard({ schedule, playNextRound }: { schedule: RemoteSchedule; playNextRound?: () => void }) {
+  const [view, setView] = useState<View>("round");
+  const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  const { season, rounds, nextRound, fixtures } = schedule;
+  const round = selectedRound ?? nextRound ?? rounds.at(-1);
+  const roundIndex = rounds.findIndex((value) => value === round);
+  const clubs = new Map(schedule.clubs.map((club) => [club.id, club]));
+  const userClubId = schedule.clubs.find((club) => club.isUser)?.id;
+  const list = view === "mine" && userClubId
+    ? clubFixtures(fixtures, userClubId)
+    : round === undefined ? [] : fixturesForRound(fixtures, round, userClubId);
 
   const playRound = () => {
-    const played = season.nextRound;
-    playNextRound();
-    setSelectedRound(played);
+    playNextRound?.();
+    setSelectedRound(nextRound);
     setView("round");
   };
 
@@ -125,46 +145,49 @@ export function FixturesScreen() {
     <div className="mx-auto max-w-3xl space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-extrabold italic text-white">Fikstür</h1>
+          <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Fikstür</h1>
           <p className="text-sm text-brand-silver">
-            Sezon {season.season} · {seasonOver ? "Sezon bitti" : `Sıradaki: ${season.nextRound}. hafta`}
+            Sezon {season}
+            {nextRound !== null ? ` · Sıradaki hafta ${nextRound}` : rounds.length > 0 && " · Sezon bitti"}
           </p>
         </div>
-        {!seasonOver && (
+        {playNextRound && nextRound !== null && (
           <button
             type="button"
             onClick={playRound}
             className="-skew-x-6 rounded-lg bg-brand-lime px-5 py-2.5 font-display font-extrabold uppercase italic tracking-wider text-brand-charcoal hover:brightness-110"
           >
-            {season.nextRound}. haftayı oynat
+            {nextRound}. haftayı oynat
           </button>
         )}
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {tab("round", "Haftalar")}
-        {tab("mine", "Benim maçlarım")}
-      </div>
+      {rounds.length > 0 && userClubId && (
+        <div className="flex flex-wrap items-center gap-2">
+          {tab("round", "Haftalar")}
+          {tab("mine", "Sadece benim maçlarım")}
+        </div>
+      )}
 
-      {view === "round" && (
+      {view === "round" && round !== undefined && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-brand-green/40 bg-brand-deep/40 p-2">
           <button
             type="button"
             aria-label="Önceki hafta"
-            disabled={round <= 1}
-            onClick={() => setSelectedRound(round - 1)}
+            disabled={roundIndex <= 0}
+            onClick={() => setSelectedRound(rounds[roundIndex - 1] ?? null)}
             className="h-10 w-10 rounded-lg text-xl text-brand-silver hover:bg-brand-deep disabled:opacity-30"
           >
             ‹
           </button>
-          <label className="flex items-center gap-2 font-display font-bold italic text-white">
+          <label className="flex items-center gap-2 font-display font-bold italic text-brand-silver">
             <select
               value={round}
               onChange={(e) => setSelectedRound(Number(e.target.value))}
               aria-label="Hafta seç"
-              className="rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-white outline-none focus:border-brand-lime"
+              className="rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-brand-silver outline-none focus:border-brand-lime"
             >
-              {Array.from({ length: ROUNDS_PER_SEASON }, (_, i) => i + 1).map((r) => (
+              {rounds.map((r) => (
                 <option key={r} value={r}>
                   {r}. hafta
                 </option>
@@ -174,8 +197,8 @@ export function FixturesScreen() {
           <button
             type="button"
             aria-label="Sonraki hafta"
-            disabled={round >= ROUNDS_PER_SEASON}
-            onClick={() => setSelectedRound(round + 1)}
+            disabled={roundIndex >= rounds.length - 1}
+            onClick={() => setSelectedRound(rounds[roundIndex + 1] ?? null)}
             className="h-10 w-10 rounded-lg text-xl text-brand-silver hover:bg-brand-deep disabled:opacity-30"
           >
             ›
@@ -183,6 +206,11 @@ export function FixturesScreen() {
         </div>
       )}
 
+      {list.length === 0 && (
+        <p className="rounded-2xl border border-brand-green bg-brand-deep p-4 text-brand-silver">
+          Gösterilecek maç yok.
+        </p>
+      )}
       <ul className="space-y-2">
         {list.map((f) => (
           <MatchRow key={f.id} fixture={f} clubs={clubs} userClubId={userClubId} showRound={view === "mine"} />

@@ -1,8 +1,12 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { facilityEffect } from "@futballion/facilities";
 import { FACILITY_LABELS, type FacilityType } from "@futballion/shared";
+import { constructionProgress, MAX_LEVEL } from "../lib/demo";
+import { CAMPUS_VIEW_BOX, campusAnchor, campusLabel } from "./campus-anchor";
 import { boxFaces, facilityTier, flat, points, project, ring } from "./iso";
+import styles from "./CampusView.module.css";
 
 // Kulüp kampüsü: her tesis kendi binası; seviye arttıkça bina büyür, yeni parçalar eklenir.
 // Kademeler: 1–3, 4–6, 7–9, 10 (bkz. facilityTier). İnşaatta olan tesiste vinç görünür.
@@ -256,7 +260,7 @@ function FanShop({ level }: { level: number }) {
       <g transform={`translate(${sign.x} ${sign.y})`}>
         <rect x={-18} y={-6} width={36} height={11} rx={2} fill="#0e0f14" stroke="#a6ff4d" strokeWidth={1} />
         <text x={0} y={2.5} textAnchor="middle" fontSize={7} fontWeight={800} fontStyle="italic" fill="#a6ff4d">
-          SHOP
+          MAĞAZA
         </text>
       </g>
     </Building>
@@ -295,96 +299,213 @@ const TREES: [number, number][] = [
   [12.6, 15.8], [18, 15.8], [23.5, 0.5], [0.4, 19.6], [7.2, 19.4], [12.4, 19.4], [16.2, 18.6], [21.5, 18.4],
 ];
 
+function FacilityDrawing({ type, level, footprint }: {
+  type: FacilityType;
+  level: number;
+  footprint: string;
+}) {
+  const [previous, setPrevious] = useState({ level, animated: false });
+  if (previous.level !== level) {
+    setPrevious({ level, animated: level > previous.level });
+  }
+
+  const Draw = DRAW[type];
+  return (
+    <g key={level}>
+      {previous.animated && (
+        <polygon points={footprint} className={styles.glow} fill="currentColor" aria-hidden="true" />
+      )}
+      <g className={previous.animated ? styles.rise : undefined}>
+        <Draw level={level} />
+      </g>
+    </g>
+  );
+}
+
+function FacilityBubble({ type, plot, level, deadline, onUpgrade }: {
+  type: FacilityType;
+  plot: [number, number, number, number];
+  level: number;
+  deadline: string | null;
+  onUpgrade?: () => void;
+}) {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    if (!deadline) return;
+    const tick = () => setNow(new Date());
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [deadline]);
+
+  const { left, top } = campusAnchor(plot, type === "stadium");
+  const effect = facilityEffect(type, level);
+  return (
+    <div className={styles.bubbleLayer} style={{ top }}>
+      <div className={styles.bubblePosition} style={{ left: `clamp(var(--half-width), ${left}, 100% - var(--half-width))` }}>
+        <div className="space-y-1 rounded-2xl border border-brand-green bg-brand-deep p-3 text-sm text-brand-silver">
+          <h2 className="font-display font-bold">{FACILITY_LABELS[type]}</h2>
+          <p>Seviye {level}</p>
+          <p>{effect.label} · {effect.value}</p>
+          {deadline && (
+            <p className="tabular-nums text-brand-lime">
+              İnşaat · Kalan <span role="timer">{now ? constructionProgress(level, deadline, now).remaining : "…"}</span>
+            </p>
+          )}
+          <button type="button" disabled={!onUpgrade || Boolean(deadline) || level >= MAX_LEVEL}
+            onClick={onUpgrade}
+            className="mt-1 w-full rounded-lg bg-brand-lime px-3 py-2 font-semibold text-brand-charcoal focus-visible:outline-brand-lime disabled:opacity-50">
+            Geliştir
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function CampusView({
   facilities,
-  selected,
   onSelect,
 }: {
   facilities: CampusFacilities;
   selected?: FacilityType | null;
   onSelect?: (type: FacilityType) => void;
 }) {
+  const [open, setOpen] = useState<FacilityType | null>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<SVGGElement | null>(null);
+  const bubble = useRef<HTMLDivElement>(null);
+  const focusBubble = useRef(false);
+  const bubbleId = useId();
+  const lightId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    if (focusBubble.current) bubble.current?.focus({ preventScroll: true });
+    function dismissOutside(event: PointerEvent) {
+      if (!(event.target instanceof Element)) return;
+      if (bubble.current?.contains(event.target)) return;
+      const building = event.target.closest("[data-campus-building]");
+      if (!building || !container.current?.contains(building)) setOpen(null);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(null);
+      if (container.current?.contains(document.activeElement)) trigger.current?.focus();
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [open]);
+
+  function select(type: FacilityType, element: SVGGElement, keyboard: boolean) {
+    trigger.current = element;
+    focusBubble.current = keyboard;
+    setOpen((current) => current === type ? null : type);
+  }
+
   const levels = Object.values(facilities).map((f) => f.level);
   const avg = levels.reduce((a, b) => a + b, 0) / levels.length;
   const treeCount = Math.min(TREES.length, 5 + Math.round(avg * 1.2));
   const cars = Math.min(12, facilities.stadium.level + 1);
 
   return (
-    <svg viewBox="-410 -70 890 560" className="mx-auto block h-auto max-h-[72dvh] w-full select-none" role="img" aria-label="Kulüp kampüsü">
-      <defs>
-        <radialGradient id="kampus-isik" cx="50%" cy="45%" r="60%">
-          <stop offset="0%" stopColor="#a6ff4d" stopOpacity={0.18} />
-          <stop offset="100%" stopColor="#a6ff4d" stopOpacity={0} />
-        </radialGradient>
-      </defs>
-      <ellipse cx={40} cy={250} rx={460} ry={250} fill="url(#kampus-isik)" />
+    <div ref={container} className={open ? "pt-44" : undefined}>
+      <div className={styles.canvas}>
+        <svg viewBox={CAMPUS_VIEW_BOX.join(" ")} className="block h-auto w-full select-none" role="group" aria-label="Kulüp kampüsü">
+          <defs>
+            <radialGradient id={lightId} cx="50%" cy="45%" r="60%">
+              <stop offset="0%" stopColor="#a6ff4d" stopOpacity={0.18} />
+              <stop offset="100%" stopColor="#a6ff4d" stopOpacity={0} />
+            </radialGradient>
+          </defs>
+          <ellipse cx={40} cy={250} rx={460} ry={250} fill={`url(#${lightId})`} />
 
-      {/* zemin */}
-      <polygon points={points([0, 0, -0.6], [24, 0, -0.6], [24, 20, -0.6], [0, 20, -0.6])} fill="#173d22" />
-      <polygon points={points([0, 20, -0.6], [24, 20, -0.6], [24, 20, 0], [0, 20, 0])} fill="#3a2a1c" />
-      <polygon points={points([24, 0, -0.6], [24, 20, -0.6], [24, 20, 0], [24, 0, 0])} fill="#2b1f15" />
-      {Array.from({ length: 12 }, (_, i) => (
-        <polygon key={i} points={flat(i * 2, 0, 2, 20)} fill={i % 2 ? C.grassA : C.grassB} />
-      ))}
+          {/* zemin */}
+          <polygon points={points([0, 0, -0.6], [24, 0, -0.6], [24, 20, -0.6], [0, 20, -0.6])} fill="#173d22" />
+          <polygon points={points([0, 20, -0.6], [24, 20, -0.6], [24, 20, 0], [0, 20, 0])} fill="#3a2a1c" />
+          <polygon points={points([24, 0, -0.6], [24, 20, -0.6], [24, 20, 0], [24, 0, 0])} fill="#2b1f15" />
+          {Array.from({ length: 12 }, (_, i) => (
+            <polygon key={i} points={flat(i * 2, 0, 2, 20)} fill={i % 2 ? C.grassA : C.grassB} />
+          ))}
 
-      {/* yollar ve otopark */}
-      <polygon points={flat(0, 9.4, 24, 1)} fill={C.path} />
-      <polygon points={flat(12.4, 0, 1, 20)} fill={C.path} />
-      <polygon points={flat(13.4, 16, 9.6, 3.4)} fill="#4b525a" />
-      {Array.from({ length: cars }, (_, i) => {
-        const cx = 13.9 + (i % 6) * 1.55;
-        const cy = 16.4 + Math.floor(i / 6) * 1.6;
-        const colors = ["#d93636", "#e8eef3", "#4fb8e8", "#d4af37", "#0e0f14", "#a6ff4d"];
-        return <Box key={i} x={cx} y={cy} w={0.7} d={1.1} h={0.35} top={colors[i % 6]} left="#2a2f35" right="#1d2126" />;
-      })}
+          {/* yollar ve otopark */}
+          <polygon points={flat(0, 9.4, 24, 1)} fill={C.path} />
+          <polygon points={flat(12.4, 0, 1, 20)} fill={C.path} />
+          <polygon points={flat(13.4, 16, 9.6, 3.4)} fill="#4b525a" />
+          {Array.from({ length: cars }, (_, i) => {
+            const cx = 13.9 + (i % 6) * 1.55;
+            const cy = 16.4 + Math.floor(i / 6) * 1.6;
+            const colors = ["#d93636", "#e8eef3", "#4fb8e8", "#d4af37", "#0e0f14", "#a6ff4d"];
+            return <Box key={i} x={cx} y={cy} w={0.7} d={1.1} h={0.35} top={colors[i % 6]} left="#2a2f35" right="#1d2126" />;
+          })}
 
-      {TREES.slice(0, treeCount).map(([tx, ty]) => (
-        <Tree key={`${tx}-${ty}`} x={tx} y={ty} s={0.9} />
-      ))}
+          {TREES.slice(0, treeCount).map(([tx, ty]) => (
+            <Tree key={`${tx}-${ty}`} x={tx} y={ty} s={0.9} />
+          ))}
 
-      {ORDER.map((type) => {
-        const Draw = DRAW[type];
-        const { level, upgradeCompletesAt } = facilities[type];
-        const [x, y, w, d] = PLOTS[type];
-        const label = project(x + w / 2, y + d / 2, type === "stadium" ? 4.6 : 3.6);
-        const active = selected === type;
-        return (
-          <g
-            key={type}
-            role="button"
-            tabIndex={0}
-            aria-label={`${FACILITY_LABELS[type]}, seviye ${level}`}
-            onClick={() => onSelect?.(type)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect?.(type);
-              }
-            }}
-            className="cursor-pointer outline-none [&:focus-visible_.etiket]:stroke-white"
-          >
-            {active && <polygon points={flat(x - 0.3, y - 0.3, w + 0.6, d + 0.6)} fill="#a6ff4d" opacity={0.25} />}
-            <Draw level={level} />
-            {upgradeCompletesAt && <Crane type={type} />}
-            <g transform={`translate(${label.x} ${label.y}) scale(1.5)`}>
-              <rect
-                className="etiket"
-                x={-17}
-                y={-11}
-                width={34}
-                height={20}
-                rx={5}
-                fill={active ? "#a6ff4d" : "rgb(14 15 20 / 0.85)"}
-                stroke="#a6ff4d"
-                strokeWidth={1.5}
-              />
-              <text x={0} y={3.5} textAnchor="middle" fontSize={11} fontWeight={800} fill={active ? "#0e0f14" : "#a6ff4d"}>
-                {upgradeCompletesAt ? "🏗" : level}
-              </text>
-            </g>
-          </g>
-        );
-      })}
-    </svg>
+          {ORDER.map((type) => {
+            const { level, upgradeCompletesAt } = facilities[type];
+            const [x, y, w, d] = PLOTS[type];
+            const label = campusLabel(PLOTS[type], type === "stadium");
+            const active = open === type;
+            const footprint = flat(x - 0.3, y - 0.3, w + 0.6, d + 0.6);
+            return (
+              <g
+                key={type}
+                role="button"
+                data-campus-building=""
+                tabIndex={0}
+                aria-label={`${FACILITY_LABELS[type]}, seviye ${level}`}
+                aria-expanded={active}
+                aria-controls={active ? bubbleId : undefined}
+                onClick={(event) => select(type, event.currentTarget, false)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    select(type, e.currentTarget, true);
+                  }
+                }}
+                className="cursor-pointer outline-none [&:focus-visible_.etiket]:stroke-brand-silver"
+              >
+                {active && <polygon points={footprint} fill="var(--color-brand-lime)" opacity={0.25} />}
+                <FacilityDrawing type={type} level={level} footprint={footprint} />
+                {upgradeCompletesAt && <Crane type={type} />}
+                <g transform={`translate(${label.x} ${label.y}) scale(1.5)`}>
+                  <rect
+                    className="etiket"
+                    x={-17}
+                    y={-11}
+                    width={34}
+                    height={20}
+                    rx={5}
+                    fill={active ? "#a6ff4d" : "rgb(14 15 20 / 0.85)"}
+                    stroke="#a6ff4d"
+                    strokeWidth={1.5}
+                  />
+                  <text x={0} y={3.5} textAnchor="middle" fontSize={11} fontWeight={800} fill={active ? "#0e0f14" : "#a6ff4d"}>
+                    {upgradeCompletesAt ? "🏗" : level}
+                  </text>
+                </g>
+              </g>
+            );
+          })}
+        </svg>
+        {open && (
+          <div id={bubbleId} ref={bubble} tabIndex={-1} role="group" aria-label={FACILITY_LABELS[open]}>
+            <FacilityBubble type={open} plot={PLOTS[open]} level={facilities[open].level}
+              deadline={facilities[open].upgradeCompletesAt}
+              onUpgrade={onSelect && (() => {
+                setOpen(null);
+                onSelect(open);
+                document.getElementById(`tesis-${open}`)?.querySelector("button")?.focus({ preventScroll: true });
+              })} />
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
