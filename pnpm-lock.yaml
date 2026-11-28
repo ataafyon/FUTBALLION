@@ -371,6 +371,9 @@ importers:
 
   packages/commentary:
     dependencies:
+      '@futballion/match-script':
+        specifier: workspace:*
+        version: link:../match-script
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
