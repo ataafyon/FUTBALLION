@@ -1,5 +1,5 @@
-import { ComingSoon } from "@/features/layout/ComingSoon";
+import { FacilitiesScreen } from "@/features/facilities/FacilitiesScreen";
 
 export default function FacilitiesPage() {
-  return <ComingSoon title="Tesisler" />;
+  return <FacilitiesScreen />;
 }
