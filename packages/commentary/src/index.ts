@@ -2,6 +2,8 @@ import type { MatchEventType, MatchResult } from "@futballion/shared";
 import { createRng } from "./rng";
 import { EVENT_TEMPLATES } from "./templates";
 
+export { commentaryFor, createCommentaryRng } from "./live";
+
 export type CommentaryKind = MatchEventType | "kickoff" | "halftime" | "fulltime";
 
 export interface CommentaryLine {
