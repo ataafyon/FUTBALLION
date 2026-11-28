@@ -1,6 +1,6 @@
 // Puan durumu tablosunun hesapları (saf, testli). Ekran sadece buradaki sonucu çizer.
 import { calculateStandings } from "@futballion/league";
-import { PROMOTION_RELEGATION_SPOTS, type Fixture, type LeagueTier } from "@futballion/shared";
+import { PROMOTION_RELEGATION_SPOTS, type Crest, type Fixture, type LeagueTier } from "@futballion/shared";
 
 export type Zone = "champion" | "promotion" | "relegation" | "none";
 export type FormResult = "G" | "B" | "M";
@@ -14,6 +14,18 @@ export interface TableClub {
   id: string;
   name: string;
   shortName: string;
+}
+
+export interface StandingsView {
+  clubs: readonly (TableClub & { crest: Crest; isUser: boolean })[];
+  table: readonly TableRow[];
+  tier: LeagueTier;
+  season: number;
+  roundLabel: string;
+}
+
+export function formatRoundLabel(round: number, suffix = " sonu"): string {
+  return round === 0 ? "Henüz maç oynanmadı" : `${round}. hafta${suffix}`;
 }
 
 export interface TableRow {
