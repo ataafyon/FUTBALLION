@@ -11,6 +11,9 @@ Kodlama bilmenize gerek yok. AI (Claude Code veya Codex) kodu yazar; sizin işin
 Çakışma, iki kişinin **aynı dosyayı aynı anda** değiştirmesiyle olur. Kurallarımız bunu engellemek için var.
 
 ## İlk kurulum (bir kere)
+> **En kolay yol:** [ONBOARDING_PROMPT.md](ONBOARDING_PROMPT.md) içindeki tek prompt'u Claude Code'a veya Codex'e yapıştırın. Aşağıdaki adımların hepsini AI sizin yerinize yapar.
+
+Elle kurmak isterseniz:
 1. Git, Node.js ve GitHub CLI kurun (PowerShell'de):
    ```powershell
    winget install Git.Git OpenJS.NodeJS.LTS GitHub.cli
