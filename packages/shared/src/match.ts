@@ -7,13 +7,16 @@ export interface Team {
   lineup: MatchPlayer[];
 }
 
-export type MatchEventType = "goal" | "chance";
+/** "yellow" | "red" | "injury" motor tarafından #27 (A2-03) ile üretilecek; ekranlar şimdiden gösterebilir. */
+export type MatchEventType = "goal" | "chance" | "yellow" | "red" | "injury";
 
 export interface MatchEvent {
   minute: number;
   type: MatchEventType;
   teamId: string;
   playerId?: string;
+  /** Kırmızı kart cezası veya sakatlık için: kaç maç oynayamaz. */
+  matchesOut?: number;
 }
 
 export interface MatchResult {

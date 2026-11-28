@@ -190,9 +190,15 @@ importers:
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@futballion/league':
+        specifier: workspace:*
+        version: link:../../packages/league
       '@futballion/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@futballion/worldgen':
+        specifier: workspace:*
+        version: link:../../packages/worldgen
       '@supabase/ssr':
         specifier: ^0.12.7
         version: 0.12.7(@supabase/supabase-js@2.119.2)
