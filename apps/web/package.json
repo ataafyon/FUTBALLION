@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@futballion/achievements": "workspace:*",
+    "@futballion/bot-manager": "workspace:*",
     "@futballion/engine": "workspace:*",
     "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
