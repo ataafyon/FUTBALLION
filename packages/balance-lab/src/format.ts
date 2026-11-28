@@ -1,0 +1,52 @@
+import type { BalanceReport } from "./index";
+
+const decimal = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const percent = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2 });
+const integer = new Intl.NumberFormat("tr-TR");
+
+export function formatReport(report: BalanceReport): string {
+  const { perMatch, homeAdvantage, points, tactics, development } = report;
+  const tacticRow = (label: string, tactic: typeof tactics.balanced) =>
+    `| ${label} | ${integer.format(tactic.played)} | ${integer.format(tactic.wins)} | ${tactic.played ? percent.format(tactic.winRate) : "—"} |`;
+  const ageRow = (label: string, group: typeof development.young) =>
+    `| ${label} | ${integer.format(group.players)} | ${group.players ? decimal.format(group.meanChange) : "—"} |`;
+
+  return [
+    "FUTBALLION Denge Laboratuvarı",
+    `${integer.format(report.seasons)} sezon · ${integer.format(report.matches)} maç · Tohum ${report.seed}`,
+    "Her sezon eşit özelliklerle başlayan 16 bot kulübüyle oynanır.",
+    "",
+    "| Maç başına | Ortalama |",
+    "| --- | ---: |",
+    `| Gol | ${decimal.format(perMatch.goals)} |`,
+    `| Sarı kart | ${decimal.format(perMatch.yellowCards)} |`,
+    `| Kırmızı kart | ${decimal.format(perMatch.redCards)} |`,
+    `| Maç sakatlığı | ${decimal.format(perMatch.injuries)} |`,
+    "",
+    "| Ev sahibi avantajı | Değer |",
+    "| --- | ---: |",
+    `| Ev sahibi galibiyeti | ${percent.format(homeAdvantage.homeWinRate)} |`,
+    `| Deplasman galibiyeti | ${percent.format(homeAdvantage.awayWinRate)} |`,
+    `| Beraberlik | ${percent.format(homeAdvantage.drawRate)} |`,
+    `| Galibiyet farkı (yüzde puan) | ${decimal.format(homeAdvantage.winRateDifference * 100)} |`,
+    `| Maç başına gol farkı | ${decimal.format(homeAdvantage.goalsPerMatchDifference)} |`,
+    "",
+    `Sezon sonu puanı · En düşük ${points.min} · Ortalama ${decimal.format(points.mean)} · En yüksek ${points.max}`,
+    "| Puan | Takım-sezon sayısı |",
+    "| ---: | ---: |",
+    ...Object.entries(points.histogram).map(([value, count]) => `| ${value} | ${integer.format(count)} |`),
+    "",
+    "| Oyun tarzı (4-4-2) | Maç | Galibiyet | Oran |",
+    "| --- | ---: | ---: | ---: |",
+    tacticRow("Hücum", tactics.attacking),
+    tacticRow("Dengeli", tactics.balanced),
+    tacticRow("Savunma", tactics.defensive),
+    "",
+    "Her tur sonrası uygun oyuncular orta yoğunlukta fizik antrenmanı yapar (tesis seviyesi 1).",
+    "| Yaş grubu | Oyuncu | Ortalama ağırlıklı özellik değişimi |",
+    "| --- | ---: | ---: |",
+    ageRow("17–21", development.young),
+    ageRow("22–29", development.adult),
+    ageRow("30–34", development.veteran),
+  ].join("\n");
+}
