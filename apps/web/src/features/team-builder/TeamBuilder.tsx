@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { DEFAULT_CREST } from "@/features/crest/lib/options";
 import { ClubStep } from "./components/ClubStep";
 import { SquadStep } from "./components/SquadStep";
 import { SummaryStep } from "./components/SummaryStep";
@@ -11,11 +12,12 @@ import type { ClubDraft } from "./lib/types";
 
 // Taslak şimdilik sadece bu tarayıcıda saklanır (kolaylık için).
 // Kalıcı kayıt ve sunucu doğrulaması #3 (Supabase) ile gelecek.
-const STORAGE_KEY = "futballion.clubDraft.v1";
+const STORAGE_KEY = "futballion.clubDraft.v2";
 
 const EMPTY_DRAFT: ClubDraft = {
   name: "",
   shortName: "",
+  crest: DEFAULT_CREST,
   primaryColor: "#0b3d2e",
   secondaryColor: "#a6ff4d",
   players: [],

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SQUAD_SIZE_AT_CREATION } from "@futballion/shared";
+import { DEFAULT_CREST } from "../../crest/lib/options";
 import { QUICK_FILL_DISTRIBUTION, quickFillSquad } from "./quick-fill";
 import {
   countByPosition,
@@ -15,6 +16,7 @@ function validDraft(): ClubDraft {
   return {
     name: "Yıldızspor",
     shortName: "YLD",
+    crest: DEFAULT_CREST,
     primaryColor: "#0b3d2e",
     secondaryColor: "#a6ff4d",
     players: quickFillSquad(1),
