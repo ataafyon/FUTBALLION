@@ -33,7 +33,7 @@ const menuPages = [
   { name: "Kulüp", path: "/kulup" },
   { name: "Kadro", path: "/kadro" },
   { name: "Taktik", path: "/taktik" },
-  { name: "Fikstür", path: "/fikstur" },
+  { name: "Fikstür", path: "/fikstur", inMoreMenu: true },
   { name: "Puan Durumu", path: "/puan-durumu", inMoreMenu: true },
   { name: "Transfer", path: "/transfer", heading: "Transfer pazarı", inMoreMenu: true },
   { name: "Tesisler", path: "/tesisler", inMoreMenu: true },
