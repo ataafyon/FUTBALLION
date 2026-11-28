@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { FullscreenButton } from "@/features/fullscreen/FullscreenButton";
 import { GameNav } from "./GameNav";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -9,6 +10,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link href="/" className="font-display text-2xl font-extrabold italic tracking-tight text-brand-silver">
           FUTB<span className="text-brand-lime">A</span>LLION
         </Link>
+        <div className="flex items-center gap-2">
+        <FullscreenButton />
         <Link
           href="/profil"
           aria-label="Profil"
@@ -19,6 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
           </svg>
         </Link>
+        </div>
       </header>
       <div className="flex flex-1">
         <Suspense>
