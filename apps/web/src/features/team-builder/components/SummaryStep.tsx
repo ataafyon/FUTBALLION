@@ -1,7 +1,7 @@
 import { POSITION_LABELS, POSITIONS, STARTING_ATTRIBUTE } from "@futballion/shared";
 import { countByPosition } from "../lib/rules";
 import type { ClubDraft } from "../lib/types";
-import { CrestPreview } from "./CrestPreview";
+import { ClubCrest } from "@/features/crest/components/ClubCrest";
 
 export function SummaryStep({ draft }: { draft: ClubDraft }) {
   const counts = countByPosition(draft.players);
@@ -9,7 +9,7 @@ export function SummaryStep({ draft }: { draft: ClubDraft }) {
 
   return (
     <div className="flex flex-col items-center gap-6 text-center">
-      <CrestPreview shortName={draft.shortName} primary={draft.primaryColor} secondary={draft.secondaryColor} size={140} />
+      <ClubCrest crest={draft.crest} name={draft.name} size={140} />
       <div>
         <h2 className="font-display text-3xl font-extrabold italic text-white">{draft.name}</h2>
         <p className="tracking-[0.3em] text-brand-silver">{draft.shortName}</p>

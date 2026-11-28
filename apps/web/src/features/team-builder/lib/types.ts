@@ -1,4 +1,4 @@
-import type { PlayerAppearance, Position } from "@futballion/shared";
+import type { Crest, PlayerAppearance, Position } from "@futballion/shared";
 
 /** Sihirbazda oluşturulan, henüz kaydedilmemiş oyuncu. Özellikler her zaman 50'dir, burada tutulmaz. */
 export interface PlayerDraft {
@@ -15,6 +15,8 @@ export interface PlayerDraft {
 export interface ClubDraft {
   name: string;
   shortName: string;
+  /** Logo: editörle tasarlanmış veya yüklenmiş. */
+  crest: Crest;
   /** Forma renkleri, "#rrggbb" */
   primaryColor: string;
   secondaryColor: string;
