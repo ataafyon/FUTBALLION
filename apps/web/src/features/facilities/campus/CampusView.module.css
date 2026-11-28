@@ -1,0 +1,48 @@
+.canvas {
+  position: relative;
+  margin-inline: auto;
+  max-width: calc(72dvh * 890 / 560);
+}
+
+.bubbleLayer {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+}
+
+.bubblePosition {
+  --half-width: min(7.5rem, 50%);
+  position: absolute;
+  bottom: 0;
+  width: min(15rem, 100%);
+  transform: translateX(-50%);
+}
+
+.rise {
+  animation: rise 650ms ease-out;
+}
+
+.glow {
+  color: var(--color-brand-lime);
+  pointer-events: none;
+  opacity: 0;
+  animation: glow 850ms ease-out;
+}
+
+@keyframes rise {
+  35% { transform: translateY(-16px); }
+}
+
+@keyframes glow {
+  35% {
+    opacity: 0.65;
+    filter: drop-shadow(0 0 9px var(--color-brand-lime));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .glow {
+    animation: none;
+  }
+}
