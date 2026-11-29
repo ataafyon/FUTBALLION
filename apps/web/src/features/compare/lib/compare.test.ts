@@ -19,6 +19,16 @@ describe("compareAttributes", () => {
     const a = { ...STARTING_ATTRIBUTES, finishing: 51 };
     expect(compareAttributes(a, STARTING_ATTRIBUTES)[0].leader).toBe("a");
   });
+
+  it("shows trained (fractional) attributes as whole numbers and diffs what is shown", () => {
+    const a = { ...STARTING_ATTRIBUTES, finishing: 50.09023409506306, passing: 52.6 };
+    const b = { ...STARTING_ATTRIBUTES, finishing: 49.8, passing: 50.3 };
+    const [attack] = compareAttributes(a, b);
+    expect(attack!.rows[0]).toMatchObject({ key: "finishing", a: 50.09023409506306, shownA: 50, shownB: 50, difference: 0 });
+    expect(attack!.rows.find((row) => row.key === "passing")).toMatchObject({ shownA: 53, shownB: 50, difference: 3 });
+    expect(formatDifference(attack!.rows[0]!.difference)).toBe("0");
+    expect(attack!.leader).toBe("a");
+  });
 });
 
 describe("radarPoints", () => {
