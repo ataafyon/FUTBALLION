@@ -44,11 +44,11 @@ export function getCameraPose(
     return { position: [end * 66, 13, 8], target: [x, 1, z] };
   }
 
-  if (action?.kind === "goal" && mode !== "broadcast") {
+  if (action?.highlight && action.kind === "goal" && mode !== "broadcast") {
     return { position: [actorX + 4, 3.5, actorZ + 6], target: [actorX, 1.2, actorZ] };
   }
 
-  const zoom = action?.kind === "shot" || action?.kind === "header" ? 0.86 : 1;
+  const zoom = action?.highlight ? 0.86 : 1;
   if (mode === "overhead") {
     return { position: [x, 75 * zoom, z + 0.1], target: [x, 0, z] };
   }
@@ -66,11 +66,11 @@ export function getCameraPose(
     };
   }
 
-  const goal = action?.kind === "goal" || action?.kind === "celebration";
-  const attack = action?.side === "home" ? 1 : action?.side === "away" ? -1 : 0;
+  const goal = action?.highlight && (action.kind === "goal" || action.kind === "celebration");
+  const attack = action?.highlight ? action.side === "home" ? 1 : action.side === "away" ? -1 : 0 : 0;
   const focusX = outsideDeadZone(goal ? actorX : x, 2);
   const focusZ = outsideDeadZone(goal ? actorZ : z, 3);
-  const scale = goal ? 0.74 : action?.kind === "penalty" ? 0.86 : zoom;
+  const scale = goal ? 0.74 : zoom;
   return {
     position: [focusX, BROADCAST_POSITION[1] * scale, BROADCAST_POSITION[2] * scale + Math.max(0, focusZ)],
     target: [focusX + attack * 3, 0, focusZ * 0.8],

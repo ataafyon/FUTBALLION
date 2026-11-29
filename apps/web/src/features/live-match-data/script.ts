@@ -1,7 +1,6 @@
 import { buildScript, DEMO_SCRIPT, type Side, type TeamInfo } from "@futballion/match-script";
 import { FORMATION_SLOTS, roleLine, type Formation, type MatchResult } from "@futballion/shared";
 import type { Database } from "../../lib/supabase/database.types";
-import { placeAttacks } from "./attack-paths";
 import { DEFAULT_FORMATION, placeDemoLineups, placeInSlot, type LineupPlayer, type ZonedScript } from "./lineups";
 
 type PlayerRow = Pick<Database["public"]["Tables"]["players"]["Row"],
@@ -77,11 +76,9 @@ export function prepareMatchScript(
 
   const home = scriptLineup(result, players, "home");
   const away = scriptLineup(result, players, "away");
-  const events = result.events.map((event) =>
-    event.type === "penalty_missed" ? { ...event, type: "chance" as const } : event);
-  const script = buildScript({ ...result, events }, teams, [...home.players, ...away.players], seed, { matchId: id });
+  const script = buildScript(result, teams, [...home.players, ...away.players], seed, { matchId: id });
   return {
-    script: { ...placeAttacks(script, result), lineups: { home: home.info, away: away.info } },
+    script: { ...script, lineups: { home: home.info, away: away.info } },
     isDemo: false,
   };
 }
