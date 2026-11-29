@@ -19,7 +19,7 @@ Bölge: **Central EU (Frankfurt)**.
 | `worlds` | Dünya, davet kodu, sezon |
 | `leagues` | Dünya başına 3 lig (kademe 1–3) |
 | `clubs` | Kulüp: ad, kısaltma, logo, forma, bütçe, tesisler; `manager_id` boşsa kulübü bot yönetir |
-| `players` | Oyuncular: özellikler, kondisyon, sakatlık… |
+| `players` | Oyuncular: rol, mevki hattı, özellikler, kondisyon, sakatlık… |
 | `fixtures` | Fikstür ve maç sonuçları |
 | `tactics` | Kulübün taktiği (rakipler göremez) |
 | `world_waitlist` | Sezon başladıktan sonra gelen menajerlerin kulüp taslakları ve kayıt sırası |
@@ -43,6 +43,13 @@ Bölge: **Central EU (Frankfurt)**.
 - Çevrimiçi sezon geçişinde, ilk maçtan önce lig geçişlerini ve yeni sezon fikstürünü yazın, ardından aynı işlemde `worlds.season_number` değerini ilerletin. Bu güncelleme, `admit_waitlist(p_world_id)` fonksiyonunu tetikler. Çevrimiçi sezonu ilerleten bir uygulama akışı henüz yok.
 - `service_role`, yeni fikstür hazırsa ilk maçtan önce `admit_waitlist` fonksiyonunu tekrar çağırabilir. Fonksiyon 3. Lig botlarını kayıt sırasıyla devreder. Yer kalmazsa sonraki kayıtlar listede kalır.
 - Dünya ekranı, sonraki sezonun ilk maç saati kaydedilince kalan gün sayısını gösterir. Bu kartın Supabase tipleri, #201 kapsamı içinde dünya özelliğinde tanımlıdır.
+
+## Oyuncu rolleri ve kaleci kuralı (#245)
+
+- `players.role` zorunludur ve tasarım kararındaki 14 rolden birini alır. Veritabanı, `position` değerinin rolün hattıyla eşleşmesini denetler. Migration mevcut oyuncuları GK → GK, DF → CB, MF → CM ve FW → ST olarak dönüştürür.
+- `join_world` oyuncunun rolünü doğrular ve kadroda en az iki GK arar. `assign_world_club`, `position` değerini rolden üretir. Yalnızca eski mevki hattını gönderen istemciler ve mevcut bekleme kayıtları da bu dönüşümle çalışır.
+- `validate_tactic_lineup` taktik eklenirken veya güncellenirken ilk sırada GK rolü ister ve ilk 11’in kalanında kaleciye izin vermez. Yedeklere kaleci eklenebilir.
+- `worldgen` her bot için tasarımdaki 25 kişilik rol dağılımını üretir. Mevcut web yazıcısı sadece `position` gönderdiği için veritabanı bu kayıtlarda hattın varsayılan rolünü kullanır. Ayrıntılı rolleri saklamak için bot yazıcısı ve Supabase tipleri güncellenmelidir.
 
 ## Maç seed'i ve sonuç erişimi
 

@@ -16,6 +16,7 @@
     "@futballion/shared": "workspace:*"
   },
   "devDependencies": {
+    "@futballion/economy": "workspace:*",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   }

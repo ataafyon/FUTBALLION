@@ -1,11 +1,11 @@
 import {
   CLUBS_PER_LEAGUE,
-  defaultRoleForPosition,
   FACILITY_MIN_LEVEL,
   FACILITY_TYPES,
   LEAGUES_PER_WORLD,
   PLAYER_MAX_AGE,
   PLAYER_MIN_AGE,
+  roleLine,
   SQUAD_SIZE_AT_CREATION,
   STARTING_ATTRIBUTES,
   type Club,
@@ -15,7 +15,7 @@ import {
   type DesignedCrest,
   type KitColors,
   type Player,
-  type Position,
+  type Role,
 } from "@futballion/shared";
 import { createPlayerNames, pickClubName } from "./names";
 import { createRng } from "./rng";
@@ -48,11 +48,13 @@ const LIGHT_COLORS = [
   "#ffffff", "#fef3c7", "#bae6fd", "#fecaca", "#bbf7d0", "#e9d5ff", "#fed7aa", "#fbcfe8",
 ];
 const COLORS = [...DARK_COLORS, ...LIGHT_COLORS];
-const POSITION_COUNTS: readonly (readonly [Position, number])[] = [
-  ["GK", 3], ["DF", 8], ["MF", 8], ["FW", 6],
+const ROLE_COUNTS: readonly (readonly [Role, number])[] = [
+  ["GK", 2], ["CB", 4], ["LB", 2], ["RB", 2],
+  ["DM", 2], ["CM", 3], ["LM", 1], ["RM", 1], ["AM", 2],
+  ["LW", 1], ["RW", 1], ["ST", 4],
 ];
-const SQUAD_POSITIONS = POSITION_COUNTS.flatMap(([position, count]) =>
-  Array.from({ length: count }, () => position),
+const SQUAD_ROLES = ROLE_COUNTS.flatMap(([role, count]) =>
+  Array.from({ length: count }, () => role),
 );
 
 function pick<T>(rng: () => number, values: readonly T[]): T {
@@ -99,12 +101,12 @@ export function generateBotClub({
 
   const names = createPlayerNames();
   const shirtNumbers = Array.from({ length: SQUAD_SIZE_AT_CREATION }, (_, index) => index + 1);
-  const players = SQUAD_POSITIONS.map((position, index): Player => ({
+  const players = SQUAD_ROLES.map((role, index): Player => ({
     ...draw(rng, names),
     id: `${id}-p${index + 1}`,
     clubId: id,
-    position,
-    role: defaultRoleForPosition(position),
+    position: roleLine(role),
+    role,
     age: PLAYER_MIN_AGE + Math.floor(rng() * (PLAYER_MAX_AGE - PLAYER_MIN_AGE + 1)),
     shirtNumber: draw(rng, shirtNumbers),
     appearance: {
