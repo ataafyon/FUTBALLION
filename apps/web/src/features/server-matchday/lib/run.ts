@@ -1,8 +1,7 @@
-import { chooseLineup, chooseTactic } from "@futballion/bot-manager";
-import { simulateMatchWithTactics, teamStrength } from "@futballion/engine";
-import { buildMatchTeam } from "@futballion/matchday";
+import { chooseTactic, selectFormation, toSimulationLineup } from "@futballion/bot-manager";
+import { simulateMatchWithTactics, teamStrength, type MatchSide } from "@futballion/engine";
 import type { Fixture, MatchResult, Player, Tactic, Team } from "@futballion/shared";
-import { isAvailable, resolveMatchTactic } from "./lineup";
+import { resolveMatchTactic } from "./lineup";
 
 export interface MatchClub {
   id: string;
@@ -20,20 +19,24 @@ export interface MatchdayStore {
   saveMatch(id: string, result: MatchResult, players: PlayerState[]): Promise<boolean>;
 }
 
-function prepareSide(club: MatchClub) {
-  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, club.players, club.tactic);
-  const side = buildMatchTeam(club, club.players, tactic);
-  const eligible = club.players.filter((player) =>
-    player.clubId === club.id && isAvailable(player) && player.condition >= 40);
-  if (!tactic && eligible.length >= 11) {
-    side.team.lineup = chooseLineup(eligible, side.formation ?? "4-4-2");
-  }
+export function prepareSide(club: MatchClub) {
+  const squad = club.players.filter((player) => player.clubId === club.id);
+  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, squad, club.tactic);
+  const byId = new Map(squad.map((player) => [player.id, player]));
+  const { formation, slots } = tactic
+    ? { formation: tactic.formation, slots: tactic.startingEleven.map((id) => byId.get(id)) }
+    : selectFormation(squad);
+  const side: MatchSide = {
+    team: { id: club.id, name: club.name, lineup: toSimulationLineup(slots, formation) },
+    formation,
+    instructions: tactic?.instructions,
+  };
   return { side, useBotTactic: !tactic };
 }
 
 // Yerel maç günündeki kondisyon, kart ve sakatlık kuralları.
 function updatePlayers(players: Player[], team: Team, result: MatchResult): PlayerState[] {
-  const starters = new Set(team.lineup.map(({ id }) => id));
+  const starters = new Set(team.lineup.flatMap(({ id }) => [id]));
   return players.map((player) => {
     const condition = Math.max(0, Math.min(100, player.condition + (starters.has(player.id) ? -8 : 4)));
     let injuryMatches = Math.max(0, (player.injury?.matchesRemaining ?? 0) - 1);
@@ -65,7 +68,7 @@ function strength(team: Team): number {
  * Rakibin kaydettiği taktik ve ilk 11'i gizlidir; bu yüzden taktik verilmeden en iyi 11 tahmin edilir.
  */
 export function publicStrength(club: MatchClub): number {
-  return strength(buildMatchTeam(club, club.players).team);
+  return strength(prepareSide({ ...club, tactic: undefined }).side.team);
 }
 
 /** Botun kendi zarı: maç seed'inden bağımsız, fikstür ve kulüpten türetilir (FNV-1a, deterministik). */

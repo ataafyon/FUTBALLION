@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { FORMATIONS, defaultRoleForPosition, STARTING_ATTRIBUTES, type Formation, type Player, type Position } from "@futballion/shared";
-import { chooseLineup, chooseTactic } from "./index";
+import { FORMATIONS, FORMATION_SLOTS, roleLine, defaultRoleForPosition, STARTING_ATTRIBUTES, type Player, type Position } from "@futballion/shared";
+import { arrangeSlots, chooseLineup, chooseTactic, selectFormation } from "./index";
 
 function player(id: string, position: Position, overrides: Partial<Player> = {}): Player {
   return {
@@ -18,54 +18,42 @@ function squad(): Player[] {
   return positions.map((position, index) => player(String(index), position));
 }
 
-const expectedCounts: Record<Formation, number[]> = {
-  "4-1-4-1": [4, 5, 1], "4-1-2-1-2": [4, 4, 2], "5-4-1": [5, 4, 1], "3-4-2-1": [3, 6, 1],
-  "4-4-2": [4, 4, 2], "4-3-3": [4, 3, 3], "4-2-3-1": [4, 5, 1],
-  "3-5-2": [3, 5, 2], "5-3-2": [5, 3, 2], "4-5-1": [4, 5, 1], "3-4-3": [3, 4, 3],
-};
-
 describe("chooseLineup", () => {
   it.each(FORMATIONS)("%s için diziliş sırasıyla 11 ayrı oyuncu seçer", (formation) => {
     const players = squad();
     const lineup = chooseLineup(players, formation);
     expect(new Set(lineup.map(({ id }) => id)).size).toBe(11);
-    expect(lineup.map(({ position }) => position)).toEqual([
-      "GK", ...(["DF", "MF", "FW"] as const).flatMap((position, index) =>
-        Array<Position>(expectedCounts[formation][index]!).fill(position)),
-    ]);
+    expect(lineup.map(({ position }) => position)).toEqual(FORMATION_SLOTS[formation].map(({ role }) => roleLine(role)));
     expect(lineup.filter(({ id }) => players.find((p) => p.id === id)?.position === "GK")).toHaveLength(1);
   });
 
-  it("sakat, cezalı ve kondisyonu 40'ın altında olan oyuncuları eler", () => {
-    const attributes = { ...STARTING_ATTRIBUTES, tackling: 100, marking: 100 };
-    const lineup = chooseLineup([
-      ...squad(),
-      player("injured", "DF", { attributes, injury: { matchesRemaining: 1 } }),
-      player("suspended", "DF", { attributes, suspensionMatches: 1 }),
-      player("tired", "DF", { attributes, condition: 39 }),
-      player("fit", "DF", { attributes, condition: 40 }),
-    ], "4-4-2");
-    const ids = lineup.map(({ id }) => id);
-    expect(ids).toContain("fit");
-    for (const id of ["injured", "suspended", "tired"]) expect(ids).not.toContain(id);
+  it("uyumu, gücü ve kondisyonu birlikte değerlendirir", () => {
+    const base = squad();
+    const candidates = [
+      ...base,
+      player("sol-bek", "DF", { role: "LB", condition: 85 }),
+      player("sol-kanat-bek", "DF", { role: "LWB" }),
+      player("sakat", "DF", { role: "LB", injury: { matchesRemaining: 1 } }),
+      player("cezalı", "DF", { role: "LB", suspensionMatches: 1 }),
+    ];
+    expect(chooseLineup(candidates, "4-4-2")[1]).toMatchObject({
+      id: "sol-kanat-bek", role: "LWB", position: "DF", condition: 100,
+    });
   });
 
-  it("doğal mevkileri doldurur ve boş yeri hedef mevki puanına göre tamamlar", () => {
-    const players = squad().filter(({ position }) => position !== "FW");
-    const lineup = chooseLineup([
-      ...players,
-      player("finisher", "DF", { attributes: { ...STARTING_ATTRIBUTES, finishing: 100 } }),
-    ], "4-4-2");
-    expect(lineup[9]).toMatchObject({ id: "finisher", position: "FW", rating: 65 });
-    expect(lineup.slice(1, 5).map(({ id }) => id)).toEqual(["2", "3", "4", "5"]);
-    expect(lineup).toHaveLength(11);
+  it("bot dizilişini kadroya göre seçer ve yerleri ortak kuralla doldurur", () => {
+    const formation = "4-1-2-1-2";
+    const players = FORMATION_SLOTS[formation].map(({ role }, index) =>
+      player(String(index), roleLine(role), { role, shirtNumber: index + 1 }));
+    const tactic = selectFormation(players);
+    expect(tactic.formation).toBe(formation);
+    expect(tactic.slots).toEqual(arrangeSlots(players, formation));
   });
 
-  it("uygun kaleci yoksa bir saha oyuncusunu kaleye geçirir", () => {
-    const lineup = chooseLineup(squad().filter(({ position }) => position !== "GK"), "4-4-2");
-    expect(lineup).toHaveLength(11);
-    expect(lineup.filter(({ position }) => position === "GK")).toHaveLength(1);
-    expect(lineup[0]?.position).toBe("GK");
+  it("uygun kaleci yoksa kale boş kalır", () => {
+    const players = squad().filter(({ position }) => position !== "GK");
+    expect(arrangeSlots(players, "4-4-2")[0]).toBeUndefined();
+    expect(() => chooseLineup(players, "4-4-2")).toThrow("uygun bir kaleci");
   });
 
   it("uygun oyuncu sayısı 11'in altındaysa hata verir", () => {
