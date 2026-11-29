@@ -43,12 +43,56 @@ describe("generateFixtures", () => {
     }
   });
 
-  it("schedules every round two days apart at 18:00 UTC", () => {
-    const fixtures = generateFixtures(options);
-    const start = Date.parse("2026-12-01T18:00:00.000Z");
+  it.each([42, 43, 97])("respects local windows, rest, capacity and balance (seed %i)", (seed) => {
+    const fixtures = generateFixtures({ ...options, seed });
+    const blocks = new Map<string, number>();
+    const start = Date.parse("2026-12-01T00:00:00+03:00");
+    const inMinutes = (kickoff: string) => (Date.parse(kickoff) - start) / 60_000;
+    const minuteOfDay = (kickoff: string) => inMinutes(kickoff) % 1440;
     for (const { round, kickoffAt } of fixtures) {
-      expect(kickoffAt).toBe(new Date(start + (round - 1) * 172_800_000).toISOString());
+      const day = Math.floor(inMinutes(kickoffAt) / 1440);
+      expect([2 * (round - 1), 2 * (round - 1) + 1]).toContain(day);
+      const minute = minuteOfDay(kickoffAt);
+      expect(minute % 15).toBe(0);
+      expect((minute >= 600 && minute < 720) || (minute >= 900 && minute < 1020)).toBe(true);
+      const count = (blocks.get(kickoffAt) ?? 0) + 1;
+      expect(count).toBeLessThanOrEqual(2);
+      blocks.set(kickoffAt, count);
     }
+
+    for (const club of clubIds) {
+      const matches = fixtures.filter(({ homeClubId, awayClubId }) => [homeClubId, awayClubId].includes(club));
+      expect(matches.filter(({ kickoffAt }) => minuteOfDay(kickoffAt) < 720)).toHaveLength(15);
+      const secondDay = matches.filter(({ kickoffAt }) => Math.floor(inMinutes(kickoffAt) / 1440) % 2 === 1).length;
+      expect(Math.abs(secondDay - 15)).toBeLessThanOrEqual(1);
+      for (let index = 1; index < matches.length; index++) {
+        expect(inMinutes(matches[index]!.kickoffAt) - inMinutes(matches[index - 1]!.kickoffAt)).toBeGreaterThanOrEqual(36 * 60);
+      }
+    }
+
+    const transition = fixtures.filter(({ round }) => round === 15);
+    expect(new Set(transition.map(({ kickoffAt }) =>
+      [Math.floor(inMinutes(kickoffAt) / 1440), minuteOfDay(kickoffAt) >= 900].join(":"),
+    )).size).toBe(4);
+  });
+
+  it.each([
+    [66, "06:00", 2],
+    [130, "06:00", 2],
+    [194, "06:00", 3],
+  ])("uses fallback slots for %i clubs", (size, earliestUtc, capacity) => {
+    const ids = Array.from({ length: size }, (_, index) => `large-${index}`);
+    const fixtures = generateFixtures({ ...options, clubIds: ids });
+    const first = fixtures.filter(({ round }) => round === 1);
+    const times = first.map(({ kickoffAt }) => kickoffAt.slice(11, 16)).sort();
+    expect(times[0]).toBe(earliestUtc);
+    if (size === 66) {
+      expect(times.every((time) => (time >= "06:00" && time < "10:00") || (time >= "11:00" && time < "15:00"))).toBe(true);
+    } else {
+      expect(times.some((time) => time >= "15:00")).toBe(true);
+    }
+    const counts = times.map((time) => times.filter((slot) => time === slot).length);
+    expect(Math.max(...counts)).toBe(capacity);
   });
 
   it("repeats fixture order and match seeds for the same seed", () => {
@@ -60,7 +104,7 @@ describe("generateFixtures", () => {
   });
 
   it("rejects an incorrect club count and duplicate IDs", () => {
-    expect(() => generateFixtures({ ...options, clubIds: clubIds.slice(1) })).toThrow("16 club IDs");
+    expect(() => generateFixtures({ ...options, clubIds: clubIds.slice(1) })).toThrow("even number of club IDs");
     expect(() => generateFixtures({ ...options, clubIds: [...clubIds.slice(1), clubIds[1]!] }))
       .toThrow("Duplicate club IDs");
   });

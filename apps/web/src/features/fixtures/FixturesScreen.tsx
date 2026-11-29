@@ -1,14 +1,15 @@
 "use client";
 
+import { formatCountdown, nextKickoff } from "@futballion/schedule";
 import { ROUNDS_PER_SEASON, type Fixture } from "@futballion/shared";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { useSeason } from "@/features/season/useSeason";
 import { clubFixtures, defaultRound, fixturesForRound, formatKickoffTr, outcomeFor, type Outcome } from "./lib/fixtures";
 import type { FixtureClub, RemoteSchedule } from "./lib/remote-fixtures";
 
-type View = "round" | "mine";
+type View = "round" | "calendar" | "mine";
 const DEMO_ROUNDS = Array.from({ length: ROUNDS_PER_SEASON }, (_, i) => i + 1);
 
 const OUTCOME_STYLE: Record<Outcome, { className: string; title: string }> = {
@@ -49,7 +50,9 @@ function MatchRow({
       className={`rounded-xl border px-3 py-2.5 ${isUser ? "border-brand-lime/50 bg-brand-green/30" : "border-brand-green/40 bg-brand-deep/30"}`}
     >
       <p className="mb-1.5 flex items-center justify-between text-xs text-brand-silver/80">
-        <span>{showRound ? `${fixture.round}. hafta · ` : ""}{formatKickoffTr(fixture.kickoffAt)}</span>
+        <time dateTime={fixture.kickoffAt}>
+          {showRound ? `${fixture.round}. hafta · ` : ""}{formatKickoffTr(fixture.kickoffAt)}
+        </time>
         {outcome && (
           <span
             title={OUTCOME_STYLE[outcome].title}
@@ -110,6 +113,31 @@ function DemoFixtures() {
   );
 }
 
+function NextMatchCountdown({ fixtures }: { fixtures: readonly Fixture[] }) {
+  const [now, setNow] = useState<Date>();
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const initial = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const upcoming = now && nextKickoff(fixtures, now);
+  if (!now || !upcoming) return null;
+  return (
+    <p className="rounded-xl border border-brand-green/40 bg-brand-deep/40 p-3 text-sm text-brand-silver">
+      <strong>Sıradaki maç</strong>
+      {" · "}
+      <time dateTime={upcoming.kickoffAt}>{formatKickoffTr(upcoming.kickoffAt)}</time>
+      {" · "}
+      {formatCountdown(Date.parse(upcoming.kickoffAt) - now.getTime())} kaldı
+    </p>
+  );
+}
+
 function FixtureBoard({ schedule, playNextRound }: { schedule: RemoteSchedule; playNextRound?: () => void }) {
   const [view, setView] = useState<View>("round");
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
@@ -118,9 +146,13 @@ function FixtureBoard({ schedule, playNextRound }: { schedule: RemoteSchedule; p
   const roundIndex = rounds.findIndex((value) => value === round);
   const clubs = new Map(schedule.clubs.map((club) => [club.id, club]));
   const userClubId = schedule.clubs.find((club) => club.isUser)?.id;
-  const list = view === "mine" && userClubId
-    ? clubFixtures(fixtures, userClubId)
-    : round === undefined ? [] : fixturesForRound(fixtures, round, userClubId);
+  const myFixtures = userClubId ? clubFixtures(fixtures, userClubId) : [];
+  const roundFixtures = round === undefined ? [] : fixturesForRound(fixtures, round, userClubId);
+  const list = {
+    mine: myFixtures,
+    round: roundFixtures,
+    calendar: view === "calendar" ? [...fixtures].sort((a, b) => Date.parse(a.kickoffAt) - Date.parse(b.kickoffAt)) : [],
+  }[view];
 
   const playRound = () => {
     playNextRound?.();
@@ -162,10 +194,13 @@ function FixtureBoard({ schedule, playNextRound }: { schedule: RemoteSchedule; p
         )}
       </header>
 
-      {rounds.length > 0 && userClubId && (
+      {userClubId && <NextMatchCountdown fixtures={myFixtures} />}
+
+      {rounds.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {tab("round", "Haftalar")}
-          {tab("mine", "Sadece benim maçlarım")}
+          {tab("calendar", "Takvim")}
+          {userClubId && tab("mine", "Sadece benim maçlarım")}
         </div>
       )}
 
@@ -213,7 +248,7 @@ function FixtureBoard({ schedule, playNextRound }: { schedule: RemoteSchedule; p
       )}
       <ul className="space-y-2">
         {list.map((f) => (
-          <MatchRow key={f.id} fixture={f} clubs={clubs} userClubId={userClubId} showRound={view === "mine"} />
+          <MatchRow key={f.id} fixture={f} clubs={clubs} userClubId={userClubId} showRound={view !== "round"} />
         ))}
       </ul>
     </div>

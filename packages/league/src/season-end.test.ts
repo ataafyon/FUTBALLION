@@ -69,7 +69,7 @@ describe("startNewSeason", () => {
     for (const tier of [1, 2, 3] as const) {
       const fixtures = next.fixtures.filter(({ leagueId }) => leagueId === world.leagueIds[tier - 1]);
       expect(fixtures).toHaveLength(240);
-      expect(fixtures[0]?.kickoffAt).toBe("2026-12-01T18:00:00.000Z");
+      expect(fixtures[0]?.kickoffAt).toBe("2026-12-01T07:00:00.000Z");
       expect(fixtures.every(({ season, result }) => season === 5 && result === null)).toBe(true);
       const scheduledClubs = new Set(fixtures.flatMap(({ homeClubId, awayClubId }) => [
         homeClubId, awayClubId,

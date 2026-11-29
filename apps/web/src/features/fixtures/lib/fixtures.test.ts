@@ -55,8 +55,9 @@ describe("outcomeFor", () => {
 });
 
 describe("formatKickoffTr", () => {
-  it("fikstürdeki 21:00 başlama saatini İstanbul saatiyle yazar", () => {
-    expect(formatKickoffTr(fixtures[0]!.kickoffAt)).toBe("1 Ara Sal, 21:00");
+  it("fikstürde her maçın kendi başlama saatini İstanbul saatiyle yazar", () => {
+    expect(formatKickoffTr(fixtures[0]!.kickoffAt)).toBe("1 Ara Sal, 10:00");
+    expect(formatKickoffTr(fixtures[1]!.kickoffAt)).toBe("1 Ara Sal, 15:00");
   });
 
   it("gün, ay ve yıl değişimini doğru yazar", () => {

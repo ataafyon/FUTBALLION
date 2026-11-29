@@ -6,7 +6,7 @@
 ## Özet
 Oyunda gerçek takım ve gerçek oyuncu yoktur. Her menajer **kendi kulübünü sıfırdan kurar**: kulüp adı, logo ve **tüm özellikleri 50/100 olan 25 oyuncu**. Böylece herkes tamamen eşit başlar. Fark; yönetim, taktik, antrenman, tesisler ve transferlerle oluşur.
 
-Menajerler bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Maçlar 2 günde bir saat 21:00'de sunucuda oynanır. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
+Menajerler bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Her takım iki günlük lig turunda bir maç oynar. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
 
 ## 0. Oyunun amacı: adil rekabet — Kesin (en önemli kural)
 Herkes **tamamen eşit** başlar ve **sadece verdiği kararlarla** (kadro, taktik, antrenman, tesis, transfer, bütçe) rekabet eder.
@@ -80,10 +80,14 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - **Dünyaya sadece sezon başında katılınır.** Sezon başladıktan (ilk maç düdüğünden) sonra gelen menajer **bekleme listesine** girer ve bir sonraki sezon başında kulübüyle 3. Lig'e katılır. Böylece kimse yarıda kalmış bir sezonun puanlarını, sırasını veya bot kulübün birikimini devralmaz (adil oyun, §0).
 
 ## 5. Takvim — Kesin
-- Maçlar **2 günde bir, saat 21:00'de** (Europe/Istanbul) oynanır.
+- Her takım iki günlük turda bir maç oynar. Bir takımın ardışık maçları arasında en az **36 saat** vardır.
+- Türkiye saatiyle maç pencereleri **10:00–12:00** ve **15:00–17:00**. Gerekirse önce **09:00–13:00** ve **14:00–18:00**, ardından **09:00–22:00** kullanılır.
+- Başlama saatleri 15 dakikalık aralıklarla belirlenir. Bir ligde aynı blokta en fazla iki maç başlar. Daha geniş saatler de yetmezse sınır üç olur.
+- Aynı takvim tohumu aynı dağılımı verir. Sezon boyunca bir takımın sabah ve öğleden sonra maçları ile ilk ve ikinci gün maçları en fazla ikişer maç farklı olabilir. Kondisyon değişimi maç başına hesaplanır.
+- Yeni saatler yeni oluşturulan sezonlarda kullanılır. Mevcut fikstür kayıtları kendi saatlerinde oynanır.
 - Çift devreli lig: 16 takım → **30 hafta** → sezon yaklaşık **60 gün** sürer.
 - Maçlar sunucuda, seed ile oynanır; sonuç tekrar hesaplansa da değişmez.
-- Öneri: kadro ve taktik maça 5 dakika kala kilitlenir.
+- Kadro ve taktik her maçın kendi başlama saatinde kilitlenir.
 - Öneri: sezon arası 4 gün.
 
 ## 6. Sezon sonu — Kesin

@@ -30,7 +30,15 @@ describe("yerel sezon geçişi", () => {
     const oldIds = new Set(finished.fixtures.map((fixture) => fixture.id));
     expect(next.fixtures.every((fixture) => fixture.result === null && fixture.season === 2 && !oldIds.has(fixture.id))).toBe(true);
     expect(finished.fixtures.every((fixture) => fixture.result !== null)).toBe(true);
-    expect(next.fixtures[0]?.kickoffAt).toBe("2027-01-30T18:00:00.000Z");
+    expect(next.fixtures[0]?.kickoffAt).toBe("2027-01-31T07:00:00.000Z");
+    const legacy = {
+      ...finished,
+      fixtures: finished.fixtures.map((fixture) => ({
+        ...fixture,
+        kickoffAt: new Date(Date.parse("2026-12-01T18:00:00Z") + (fixture.round - 1) * 172_800_000).toISOString(),
+      })),
+    };
+    expect(startNextLocalSeason(legacy, 100).fixtures[0]?.kickoffAt).toBe("2027-01-30T07:00:00.000Z");
     expect(playRound(next, 1).nextRound).toBe(2);
   });
 });
