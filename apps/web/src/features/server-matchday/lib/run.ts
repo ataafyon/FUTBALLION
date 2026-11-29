@@ -53,15 +53,38 @@ function updatePlayers(players: Player[], team: Team, result: MatchResult): Play
   });
 }
 
+function strength(team: Team): number {
+  const ratings = teamStrength(team);
+  return (ratings.attack + ratings.defense) / 2;
+}
+
+/**
+ * Rakibin herkesin görebildiği kadrosundan tahmini güç (GAME_DESIGN §0: botların fazladan bilgisi yok).
+ * Rakibin kaydettiği taktik ve ilk 11'i gizlidir; bu yüzden taktik verilmeden en iyi 11 tahmin edilir.
+ */
+export function publicStrength(club: MatchClub): number {
+  return strength(buildMatchTeam(club, club.players).team);
+}
+
+/** Botun kendi zarı: maç seed'inden bağımsız, fikstür ve kulüpten türetilir (FNV-1a, deterministik). */
+export function botTacticSeed(fixtureId: string, clubId: string): number {
+  let hash = 0x811c9dc5;
+  for (const char of `${fixtureId}|${clubId}`) {
+    hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  }
+  return hash;
+}
+
+/** Bot taktiği: kendi ilk 11'inin gücü, rakibin görünür kadrosu ve botun kendi zarı. */
+export function botInstructions(fixture: Pick<Fixture, "id">, bot: MatchClub, botTeam: Team, opponent: MatchClub) {
+  return chooseTactic(strength(botTeam), publicStrength(opponent), botTacticSeed(fixture.id, bot.id));
+}
+
 export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub) {
   const homeSide = prepareSide(home);
   const awaySide = prepareSide(away);
-  const homeRatings = teamStrength(homeSide.team);
-  const homeStrength = (homeRatings.attack + homeRatings.defense) / 2;
-  const awayRatings = teamStrength(awaySide.team);
-  const awayStrength = (awayRatings.attack + awayRatings.defense) / 2;
-  if (home.isBot) homeSide.instructions = chooseTactic(homeStrength, awayStrength, fixture.seed);
-  if (away.isBot) awaySide.instructions = chooseTactic(awayStrength, homeStrength, fixture.seed ^ 1);
+  if (home.isBot) homeSide.instructions = botInstructions(fixture, home, homeSide.team, away);
+  if (away.isBot) awaySide.instructions = botInstructions(fixture, away, awaySide.team, home);
   const result = simulateMatchWithTactics(homeSide, awaySide, fixture.seed);
   return {
     result,

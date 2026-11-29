@@ -9,14 +9,9 @@ import { completeDemoUpgrades } from "../facilities/lib/demo";
 import { loadDemo } from "../facilities/lib/storage";
 import { loadClub } from "../team-builder/lib/storage";
 import { createDemoSeason, playNextRound as advanceSeason } from "./lib/demo-season";
+import { nextTuesday } from "./lib/start-date";
 import { loadSeason, saveSeason } from "./lib/storage";
 import type { LocalSeason } from "./lib/types";
-
-function nextTuesday(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + ((9 - d.getDay()) % 7 || 7));
-  return d.toISOString().slice(0, 10);
-}
 
 export function useSeason() {
   const [season, setSeason] = useState<LocalSeason | null>(null);
@@ -29,7 +24,7 @@ export function useSeason() {
       s = createDemoSeason(
         { id: club.id, name: club.name, shortName: club.shortName, crest: club.crest, players: club.players },
         Math.floor(Math.random() * 1_000_000_000),
-        nextTuesday(),
+        nextTuesday(new Date()),
       );
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
