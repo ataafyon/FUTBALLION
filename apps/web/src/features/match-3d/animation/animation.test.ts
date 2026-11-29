@@ -1,7 +1,9 @@
+import { positionsAt } from "@futballion/match-motion";
+import { ballRelease, playerLift, playerPose, stagedBallAt, stagedBallSpin } from "../../live-match/lib/staging";
 import { DEMO_SCRIPT } from "@futballion/match-script";
 import type { ActionKind } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
-import { blendPose, impactAt, poseFor } from "./index";
+import { blendPose, impactAt, keeperPose, locomotionPose, poseFor } from "./index";
 import type { AnimationKind } from "./index";
 
 const contacts = {
@@ -84,5 +86,48 @@ describe("maç animasyonları", () => {
     expect(blendPose(a, b, -1)).toEqual(a);
     expect(blendPose(a, b, 2)).toEqual(b);
     expect(blendPose(a, b, 0.5).headTilt).toBeCloseTo((a.headTilt + b.headTilt) / 2);
+  });
+});
+
+describe("hareket ve temas", () => {
+  it("mesafe, oyuncu fazı ve hızla adımı karıştırır", () => {
+    const walk = locomotionPose(0.65, 1.5);
+    expect(locomotionPose(0.65 + 2.65, 1.5).hipL).toBeCloseTo(walk.hipL);
+    expect(locomotionPose(0.65, 1.5, 0.5).hipL).toBeCloseTo(-walk.hipL);
+    expect(locomotionPose(0.65, 3.5).hipL).toBeGreaterThan(walk.hipL);
+    expect(locomotionPose(0.65, 7.5).hipL).toBeGreaterThan(locomotionPose(0.65, 3.5).hipL);
+  });
+
+  it("vuruş öncesi bacağı geri alır, temas karesinde top ayrılır ve pas frenler", () => {
+    const action = DEMO_SCRIPT.actions.find(({ kind }) => kind === "pass")!;
+    const release = ballRelease(DEMO_SCRIPT, action)!;
+    const at = (time: number) => stagedBallAt(DEMO_SCRIPT, action, time, positionsAt(DEMO_SCRIPT, time).ball, release);
+    const preparation = release.ms - 115;
+    const player = positionsAt(DEMO_SCRIPT, preparation).players[action.actor!]!;
+    expect(playerPose(action, preparation, player).hipR).toBeGreaterThan(0);
+    expect(at(release.ms)).toEqual(release.contact);
+    expect(at(release.ms + 1)).not.toEqual(release.contact);
+    const flight = action.t + action.duration - release.ms;
+    const distance = (a: number, b: number) => {
+      const start = at(release.ms + a * flight);
+      const end = at(release.ms + b * flight);
+      return Math.hypot(end.x - start.x, end.y - start.y);
+    };
+    expect(distance(0.7, 0.9)).toBeLessThan(distance(0.1, 0.3));
+  });
+
+  it("havada topu döndürür ve kafa vuruşunu zıplama zirvesine denk getirir", () => {
+    const action = DEMO_SCRIPT.actions.find(({ kind }) => kind === "header")!;
+    const release = ballRelease(DEMO_SCRIPT, action, true)!;
+    expect(playerLift(action, release.ms)).toBeGreaterThan(0.4);
+    expect(playerLift(action, release.ms + 270)).toBe(0);
+    expect(release.contact.z).toBeGreaterThan(ballRelease(DEMO_SCRIPT, action)!.contact.z);
+    expect(stagedBallSpin(action, release.ms, release)).toEqual({ x: 0, y: 0, z: 0 });
+    expect(stagedBallSpin(action, release.ms + 100, release).y).toBeGreaterThan(0);
+  });
+
+  it("kalecinin uzanma yönünü ve topu tutma pozunu ayırır", () => {
+    expect(keeperPose(0.43, 1, false).shoulderL).toBeLessThan(keeperPose(0.43, -1, false).shoulderL);
+    expect(keeperPose(0.76, 1, true).elbowL).toBeGreaterThan(keeperPose(0.76, 1, false).elbowL);
   });
 });
