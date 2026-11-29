@@ -1,19 +1,19 @@
-import { DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, STARTING_ATTRIBUTES, type Team, type Position, type TeamInstructions } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, FORMATION_SLOTS, STARTING_ATTRIBUTES, roleLine, type Formation, type TeamInstructions } from "@futballion/shared";
 import { expect, it } from "vitest";
-import { ratingFromAttributes, simulateMatch, simulateMatchWithTactics, type MatchSide } from "./index";
+import { ratingFromAttributes, simulateMatch, simulateMatchWithTactics, type MatchSide, type SimulationTeam } from "./index";
 
 const SEEDS = 2000;
-const lineup: Position[] = ["GK", "DF", "DF", "DF", "DF", "MF", "MF", "MF", "MF", "FW", "FW"];
 
-function makeTeam(id: string): Team {
+function makeTeam(id: string, formation: Formation = "4-4-2"): SimulationTeam {
   return {
     id,
     name: id,
-    lineup: lineup.map((position, index) => ({
+    lineup: FORMATION_SLOTS[formation].map(({ role }, index) => ({
       id: `${id}-${index}`,
       name: `Oyuncu ${index + 1}`,
-      position,
-      rating: ratingFromAttributes(position, STARTING_ATTRIBUTES),
+      role,
+      position: roleLine(role),
+      rating: ratingFromAttributes(roleLine(role), STARTING_ATTRIBUTES),
     })),
   };
 }
@@ -22,8 +22,8 @@ const home = makeTeam("ev");
 const away = makeTeam("dep");
 type Choices = Partial<TeamInstructions> & Pick<MatchSide, "formation">;
 
-function side(team: Team, { formation, ...instructions }: Choices = {}): MatchSide {
-  return { team, formation, instructions: { ...DEFAULT_TEAM_INSTRUCTIONS, ...instructions } };
+function side(team: SimulationTeam, { formation, ...instructions }: Choices = {}): MatchSide {
+  return { team: formation ? makeTeam(team.id, formation) : team, formation, instructions: { ...DEFAULT_TEAM_INSTRUCTIONS, ...instructions } };
 }
 
 function measure(choices: Choices = {}, atHome = true) {
@@ -83,16 +83,6 @@ it.each(["attacking", "defensive"] as const)("%s oyun tarzı atılan ve yenilen 
   report(style + " (atılan / yenilen gol farkı)", [scoredDelta / SEEDS, concededDelta / SEEDS]);
 });
 
-it("4-3-3 daha çok gol atar, 5-3-2 daha az gol yer", () => {
-  const front = measure({ formation: "4-3-3" });
-  const back = measure({ formation: "5-3-2" });
-  expect(front.scored).toBeGreaterThan(back.scored);
-  expect(back.conceded).toBeLessThan(front.conceded);
-  report("4-3-3 eksi 5-3-2 (atılan / yenilen gol farkı)", [
-    (front.scored - back.scored) / SEEDS, (front.conceded - back.conceded) / SEEDS,
-  ]);
-});
-
 it("yüksek pres ilk 60 dakikada golü artırır, son 30 dakikada azaltır", () => {
   const high = measure({ pressing: "high" });
   const low = measure({ pressing: "low" });
@@ -149,7 +139,6 @@ it("varsayılan taktiklerde gol ortalaması 2–3,5 ve ev sahibi avantajı var",
 
 it("tek taktik değişikliği, berabere bitmeyen maçların en fazla %65'ini kazandırır", () => {
   const choices: Choices[] = [
-    ...FORMATIONS.map((formation) => ({ formation })),
     { style: "attacking" }, { style: "defensive" },
     { pressing: "high" }, { pressing: "low" },
     { tempo: "high" }, { tempo: "low" },

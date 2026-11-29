@@ -1,11 +1,15 @@
-import type { MatchEvent, MatchResult } from "@futballion/shared";
+import type { MatchEvent, MatchResult, Zone } from "@futballion/shared";
 import type { SimulationPlayer } from "./tactics";
 
 export type SetPieceType = "corner" | "free_kick" | "penalty";
 
-export type SimulationEvent =
+export type SimulationEvent = (
   | (MatchEvent & { setPiece?: SetPieceType })
-  | (Omit<MatchEvent, "type"> & { type: SetPieceType | "penalty_missed"; setPiece?: never });
+  | (Omit<MatchEvent, "type"> & { type: SetPieceType | "penalty_missed"; setPiece?: never })
+) & {
+  /** Atak yapan takımın bakış açısıyla saha bölgesi. */
+  zone?: Zone;
+};
 
 export interface SimulationResult extends Omit<MatchResult, "events"> {
   events: SimulationEvent[];
