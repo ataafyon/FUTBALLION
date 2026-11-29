@@ -1,19 +1,18 @@
 // "Herkes eşit başlar" kuralının kilidi (GAME_DESIGN §0, §2, §4, §10, §12).
 // Bu testlerden biri kırmızıysa, botlar ile insan menajerler artık eşit başlamıyor demektir.
+import { ECONOMY_BALANCE } from "@futballion/economy";
 import {
   FACILITY_MIN_LEVEL,
   FACILITY_TYPES,
   MIN_GOALKEEPERS_AT_CREATION,
   PLAYER_MAX_AGE,
   PLAYER_MIN_AGE,
+  roleLine,
   SQUAD_SIZE_AT_CREATION,
   STARTING_ATTRIBUTE,
   STARTING_ATTRIBUTES,
 } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
-// Başlangıç bütçesinin tek kaynağı. Paket bağımlılığı (ve pnpm-lock değişikliği) eklememek için
-// dosyadan doğrudan okunur; sadece testte kullanılır.
-import { ECONOMY_BALANCE } from "../../economy/src/balance";
 import { generateBotClub, generateWorldBots } from "./index";
 
 const STARTING_BUDGET = ECONOMY_BALANCE.startingBudget;
@@ -38,10 +37,11 @@ describe("bot kulüpler eşit başlar", () => {
 
       const squad = players.filter((player) => player.clubId === club.id);
       expect(squad).toHaveLength(SQUAD_SIZE_AT_CREATION);
-      expect(squad.filter((player) => player.position === "GK").length)
+      expect(squad.filter((player) => player.role === "GK").length)
         .toBeGreaterThanOrEqual(MIN_GOALKEEPERS_AT_CREATION);
 
       for (const player of squad) {
+        expect(player.position).toBe(roleLine(player.role));
         expect(player.age).toBeGreaterThanOrEqual(PLAYER_MIN_AGE);
         expect(player.age).toBeLessThanOrEqual(PLAYER_MAX_AGE);
         expect(Object.keys(player.attributes).sort()).toEqual(Object.keys(STARTING_ATTRIBUTES).sort());
