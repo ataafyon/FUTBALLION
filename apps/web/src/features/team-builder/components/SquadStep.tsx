@@ -3,12 +3,12 @@
 import {
   PLAYER_MAX_AGE,
   PLAYER_MIN_AGE,
-  POSITION_LABELS,
-  POSITIONS,
+  ROLE_LABELS,
+  ROLES,
   SQUAD_SIZE_AT_CREATION,
   STARTING_ATTRIBUTE,
   type KitColors,
-  type Position,
+  type Role,
 } from "@futballion/shared";
 import { useEffect, useState } from "react";
 import { AppearanceEditor } from "@/features/avatar/AppearanceEditor";
@@ -23,11 +23,11 @@ import {
 } from "@/features/avatar/lib/extras";
 import { randomAppearance } from "../lib/quick-fill";
 import { loadDraft } from "../lib/storage";
-import { countByPosition, nextFreeShirtNumber, PERSON_NAME_MAX, SHIRT_MAX, SHIRT_MIN } from "../lib/rules";
+import { nextFreeShirtNumber, PERSON_NAME_MAX, SHIRT_MAX, SHIRT_MIN } from "../lib/rules";
 import type { PlayerDraft, ValidationIssue } from "../lib/types";
 
 const inputClass =
-  "w-full min-w-0 rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-sm text-white outline-none focus:border-brand-lime";
+  "w-full min-w-0 rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-sm text-brand-silver outline-none focus:border-brand-lime";
 
 function toInt(value: string): number {
   const n = Number.parseInt(value, 10);
@@ -45,7 +45,7 @@ export function SquadStep({
   onChange: (players: PlayerDraft[]) => void;
   onQuickFill: () => void;
 }) {
-  const counts = countByPosition(players);
+  const goalkeepers = players.filter((player) => player.role === "GK").length;
   const full = players.length >= SQUAD_SIZE_AT_CREATION;
   const squadIssues = issues.filter((i) => i.field === "squad");
 
@@ -69,7 +69,7 @@ export function SquadStep({
     onChange(players.map((p) => (p.key === key ? { ...p, ...patch } : p)));
   }
 
-  function addPlayer(position: Position) {
+  function addPlayer(role: Role) {
     if (full) return;
     onChange([
       ...players,
@@ -77,7 +77,7 @@ export function SquadStep({
         key: crypto.randomUUID(),
         firstName: "",
         lastName: "",
-        position,
+        role,
         age: 22,
         shirtNumber: nextFreeShirtNumber(players),
         appearance: randomAppearance(Math.random),
@@ -90,17 +90,15 @@ export function SquadStep({
       <div className="flex flex-wrap items-center gap-3">
         <p
           className={`font-display text-3xl font-extrabold italic ${
-            players.length === SQUAD_SIZE_AT_CREATION ? "text-brand-lime" : "text-white"
+            players.length === SQUAD_SIZE_AT_CREATION ? "text-brand-lime" : "text-brand-silver"
           }`}
         >
           {players.length} / {SQUAD_SIZE_AT_CREATION}
         </p>
         <div className="flex flex-wrap gap-2 text-xs">
-          {POSITIONS.map((pos) => (
-            <span key={pos} className="rounded-md border border-brand-green/60 px-2 py-1 text-brand-silver">
-              {POSITION_LABELS[pos]}: <b className="text-white">{counts[pos]}</b>
-            </span>
-          ))}
+          <span className="rounded-md border border-brand-green/60 px-2 py-1 text-brand-silver">
+            Kaleci sayısı {goalkeepers}
+          </span>
         </div>
         <button
           type="button"
@@ -113,11 +111,11 @@ export function SquadStep({
 
       <p className="rounded-lg border border-brand-gold/40 bg-brand-gold/5 px-4 py-2 text-sm text-brand-silver">
         Tüm oyuncuların tüm özellikleri <b className="text-brand-gold">{STARTING_ATTRIBUTE}/100</b> ile başlar. Herkes eşit
-        başlar; fark yönetimle oluşur. Mevki ve yaş kulüp kurulduktan sonra değiştirilemez.
+        başlar; fark yönetimle oluşur. Rol ve yaş kulüp kurulduktan sonra değiştirilemez.
       </p>
 
       {squadIssues.map((i) => (
-        <p key={i.message} className="text-sm text-red-400">
+        <p key={i.message} className="text-sm text-brand-silver">
           {i.message}
         </p>
       ))}
@@ -130,7 +128,7 @@ export function SquadStep({
           return (
             <li
               key={p.key}
-              className={`rounded-lg border p-2 ${errors.length ? "border-red-500/60" : "border-brand-green/40"} bg-brand-deep/30`}
+              className={`rounded-lg border p-2 ${errors.length ? "border-brand-silver/60" : "border-brand-green/40"} bg-brand-deep/30`}
             >
               <div className="grid grid-cols-[2.75rem_3.5rem_1fr_1fr] gap-2 sm:grid-cols-[2.75rem_3.5rem_1fr_1fr_8rem_4.5rem_2.5rem]">
                 <button
@@ -169,14 +167,14 @@ export function SquadStep({
                   className={inputClass}
                 />
                 <select
-                  aria-label="Mevki"
-                  value={p.position}
-                  onChange={(e) => update(p.key, { position: e.target.value as Position })}
+                  aria-label="Oyuncu rolü"
+                  value={p.role}
+                  onChange={(e) => update(p.key, { role: e.target.value as Role })}
                   className={`${inputClass} col-span-2 sm:col-span-1`}
                 >
-                  {POSITIONS.map((pos) => (
+                  {ROLES.map((pos) => (
                     <option key={pos} value={pos}>
-                      {POSITION_LABELS[pos]}
+                      {ROLE_LABELS[pos]}
                     </option>
                   ))}
                 </select>
@@ -193,7 +191,7 @@ export function SquadStep({
                   type="button"
                   aria-label={`${p.firstName || "Oyuncuyu"} sil`}
                   onClick={() => onChange(players.filter((x) => x.key !== p.key))}
-                  className="rounded-md border border-red-500/40 py-1 text-sm text-red-300 hover:bg-red-500/10"
+                  className="rounded-md border border-brand-green/60 py-1 text-sm text-brand-silver hover:bg-brand-green/20"
                 >
                   ✕
                 </button>
@@ -211,7 +209,7 @@ export function SquadStep({
                   />
                 </div>
               )}
-              {errors.length > 0 && <p className="mt-1 text-xs text-red-400">{errors.map((e) => e.message).join(" ")}</p>}
+              {errors.length > 0 && <p className="mt-1 text-xs text-brand-silver">{errors.map((e) => e.message).join(" ")}</p>}
             </li>
           );
         })}
@@ -219,15 +217,15 @@ export function SquadStep({
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-brand-silver">Oyuncu ekle:</span>
-        {POSITIONS.map((pos) => (
+        {ROLES.map((pos) => (
           <button
             key={pos}
             type="button"
             disabled={full}
             onClick={() => addPlayer(pos)}
-            className="rounded-lg border border-brand-green px-3 py-1.5 text-sm text-white hover:border-brand-lime disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-lg border border-brand-green px-3 py-1.5 text-sm text-brand-silver hover:border-brand-lime disabled:cursor-not-allowed disabled:opacity-40"
           >
-            + {POSITION_LABELS[pos]}
+            + {ROLE_LABELS[pos]}
           </button>
         ))}
         {full && <span className="text-xs text-brand-silver/60">Kadro dolu ({SQUAD_SIZE_AT_CREATION}).</span>}

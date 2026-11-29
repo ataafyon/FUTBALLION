@@ -5,9 +5,8 @@ import {
   MIN_GOALKEEPERS_AT_CREATION,
   PLAYER_MAX_AGE,
   PLAYER_MIN_AGE,
-  POSITIONS,
+  ROLES,
   SQUAD_SIZE_AT_CREATION,
-  type Position,
 } from "@futballion/shared";
 import type { ClubDraft, PlayerDraft, ValidationIssue } from "./types";
 
@@ -21,12 +20,6 @@ export const SHIRT_MAX = 99;
 const CLUB_NAME_PATTERN = /^[\p{L}\p{N} .'-]+$/u;
 const SHORT_NAME_PATTERN = /^[A-ZÇĞİÖŞÜ]{3}$/u;
 const PERSON_NAME_PATTERN = /^[\p{L} .'-]+$/u;
-
-export function countByPosition(players: PlayerDraft[]): Record<Position, number> {
-  const counts = Object.fromEntries(POSITIONS.map((p) => [p, 0])) as Record<Position, number>;
-  for (const p of players) counts[p.position]++;
-  return counts;
-}
 
 export function validateClubInfo(draft: Pick<ClubDraft, "name" | "shortName">): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
@@ -56,6 +49,7 @@ function validatePersonName(value: string, label: string): string | null {
 
 export function validatePlayer(player: PlayerDraft): string[] {
   const errors: string[] = [];
+  if (!ROLES.includes(player.role)) errors.push("Geçerli bir oyuncu rolü seç.");
   const first = validatePersonName(player.firstName, "İsim");
   if (first) errors.push(first);
   const last = validatePersonName(player.lastName, "Soyisim");
@@ -83,7 +77,7 @@ export function validateSquad(players: PlayerDraft[]): ValidationIssue[] {
     });
   }
 
-  const gk = countByPosition(players).GK;
+  const gk = players.filter((p) => p.role === "GK").length;
   if (gk < MIN_GOALKEEPERS_AT_CREATION) {
     issues.push({
       field: "squad",

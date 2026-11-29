@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { STARTING_ATTRIBUTE, STARTING_ATTRIBUTES, SQUAD_SIZE_AT_CREATION } from "@futballion/shared";
+import { ROLES, STARTING_ATTRIBUTE, STARTING_ATTRIBUTES, SQUAD_SIZE_AT_CREATION } from "@futballion/shared";
 import { quickFillSquad } from "../../team-builder/lib/quick-fill";
 import { draftToPlayers } from "../../team-builder/lib/to-players";
-import { averageAge, filterByPosition, groupAverages, shownAttribute, sortPlayers } from "./squad";
+import { averageAge, filterByRole, groupAverages, shownAttribute, sortPlayers } from "./squad";
 
 const players = draftToPlayers(quickFillSquad(11), "club");
 
@@ -20,11 +20,9 @@ describe("taslaktan oyuncuya", () => {
 });
 
 describe("kadro yardımcıları", () => {
-  it("mevkiye göre sıralar: kaleci, defans, orta saha, forvet", () => {
-    const order = sortPlayers(players, "position").map((p) => p.position);
-    expect(order.indexOf("DF")).toBeGreaterThan(order.lastIndexOf("GK"));
-    expect(order.indexOf("MF")).toBeGreaterThan(order.lastIndexOf("DF"));
-    expect(order.indexOf("FW")).toBeGreaterThan(order.lastIndexOf("MF"));
+  it("detaylı role göre sıralar", () => {
+    const order = sortPlayers([...players].reverse(), "role").map((p) => p.role);
+    expect([...new Set(order)]).toEqual(ROLES.filter((role) => players.some((p) => p.role === role)));
   });
 
   it("yaşa göre artan ve azalan sıralar, orijinal diziyi değiştirmez", () => {
@@ -43,9 +41,10 @@ describe("kadro yardımcıları", () => {
     expect(sortPlayers([c, a, b], "name").map((p) => p.firstName)).toEqual(["Cem", "Çağrı", "Deniz"]);
   });
 
-  it("mevkiye göre filtreler", () => {
-    expect(filterByPosition(players, "GK").every((p) => p.position === "GK")).toBe(true);
-    expect(filterByPosition(players, "ALL")).toHaveLength(SQUAD_SIZE_AT_CREATION);
+  it("aynı hattaki oyuncuları detaylı role göre ayırır", () => {
+    expect(filterByRole(players, "LB").map((p) => p.role)).toEqual(["LB", "LB"]);
+    expect(filterByRole(players, "LWB")).toEqual([]);
+    expect(filterByRole(players, "ALL")).toHaveLength(SQUAD_SIZE_AT_CREATION);
   });
 
   it("grup ortalamaları başlangıçta hep 50", () => {

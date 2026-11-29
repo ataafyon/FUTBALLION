@@ -1,11 +1,14 @@
 // "Hızlı doldur": kurgusal isimlerle 25 oyuncu üretir. Menajer sonra hepsini düzenleyebilir.
 
 import { createRng } from "@futballion/engine";
-import { PLAYER_MAX_AGE, PLAYER_MIN_AGE, type PlayerAppearance, type Position } from "@futballion/shared";
+import { PLAYER_MAX_AGE, PLAYER_MIN_AGE, ROLES, type PlayerAppearance, type Role } from "@futballion/shared";
 import type { PlayerDraft } from "./types";
 
-/** 25 oyuncu: 3 kaleci, 8 defans, 8 orta saha, 6 forvet. */
-export const QUICK_FILL_DISTRIBUTION: Record<Position, number> = { GK: 3, DF: 8, MF: 8, FW: 6 };
+// Bot kadrosuyla aynı dağılım (karar 0004 §2).
+const QUICK_FILL_DISTRIBUTION: Record<Role, number> = {
+  GK: 2, CB: 4, LB: 2, RB: 2, LWB: 0, RWB: 0, DM: 2, CM: 3,
+  LM: 1, RM: 1, AM: 2, LW: 1, RW: 1, ST: 4,
+};
 
 const FIRST_NAMES = [
   "Arda", "Baran", "Berk", "Burak", "Can", "Cem", "Deniz", "Doruk", "Efe", "Ege",
@@ -48,8 +51,8 @@ export function quickFillSquad(seed: number): PlayerDraft[] {
   const usedNames = new Set<string>();
   let shirt = 1;
 
-  for (const [position, count] of Object.entries(QUICK_FILL_DISTRIBUTION) as [Position, number][]) {
-    for (let i = 0; i < count; i++) {
+  for (const role of ROLES) {
+    for (let i = 0; i < QUICK_FILL_DISTRIBUTION[role]; i++) {
       let firstName = pick(FIRST_NAMES, rng);
       let lastName = pick(LAST_NAMES, rng);
       // Aynı isim iki kez çıkmasın.
@@ -63,7 +66,7 @@ export function quickFillSquad(seed: number): PlayerDraft[] {
         key: `p${seed}-${shirt}`,
         firstName,
         lastName,
-        position,
+        role,
         age: PLAYER_MIN_AGE + 1 + Math.floor(rng() * (PLAYER_MAX_AGE - PLAYER_MIN_AGE - 1)),
         shirtNumber: shirt,
         appearance: randomAppearance(rng),

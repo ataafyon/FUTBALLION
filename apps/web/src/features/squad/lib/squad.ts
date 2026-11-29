@@ -2,27 +2,35 @@
 
 import {
   ATTRIBUTE_GROUPS,
-  POSITIONS,
+  defaultRoleForPosition,
+  ROLES,
   type AttributeGroup,
   type Player,
   type PlayerAttributes,
-  type Position,
+  type Role,
 } from "@futballion/shared";
 
-export type SortKey = "position" | "shirtNumber" | "name" | "age" | "condition";
+export type SortKey = "role" | "shirtNumber" | "name" | "age" | "condition";
 
 export const SORT_LABELS: Record<SortKey, string> = {
-  position: "Mevki",
+  role: "Rol",
   shirtNumber: "Forma no",
   name: "İsim",
   age: "Yaş",
   condition: "Kondisyon",
 };
 
-const POSITION_ORDER: Record<Position, number> = Object.fromEntries(POSITIONS.map((p, i) => [p, i])) as Record<
-  Position,
-  number
->;
+type PlayerRole = Pick<Player, "position"> & Partial<Pick<Player, "role">>;
+
+export function getPlayerRole(player: PlayerRole): Role {
+  return player.role ?? defaultRoleForPosition(player.position);
+}
+
+export function countByRole(players: readonly { role: Role }[]): Record<Role, number> {
+  const counts = Object.fromEntries(ROLES.map((role) => [role, 0])) as Record<Role, number>;
+  for (const player of players) counts[player.role]++;
+  return counts;
+}
 
 export function fullName(p: Pick<Player, "firstName" | "lastName">): string {
   return `${p.firstName} ${p.lastName}`;
@@ -33,8 +41,8 @@ export function sortPlayers(players: readonly Player[], key: SortKey, descending
   const collator = new Intl.Collator("tr");
   const compare = (a: Player, b: Player): number => {
     switch (key) {
-      case "position":
-        return POSITION_ORDER[a.position] - POSITION_ORDER[b.position];
+      case "role":
+        return ROLES.indexOf(getPlayerRole(a)) - ROLES.indexOf(getPlayerRole(b));
       case "shirtNumber":
         return a.shirtNumber - b.shirtNumber;
       case "name":
@@ -48,8 +56,8 @@ export function sortPlayers(players: readonly Player[], key: SortKey, descending
   return [...players].sort((a, b) => (descending ? -compare(a, b) : compare(a, b)) || a.shirtNumber - b.shirtNumber);
 }
 
-export function filterByPosition(players: readonly Player[], position: Position | "ALL"): Player[] {
-  return position === "ALL" ? [...players] : players.filter((p) => p.position === position);
+export function filterByRole(players: readonly Player[], role: Role | "ALL"): Player[] {
+  return role === "ALL" ? [...players] : players.filter((p) => getPlayerRole(p) === role);
 }
 
 /** Ekranda gösterilen özellik değeri. Antrenman özellikleri küsuratlı yapar; tam sayı gösterilir. */
