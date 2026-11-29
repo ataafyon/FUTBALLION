@@ -2,14 +2,15 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useState } from "react";
-import type { MatchScript } from "@futballion/match-script";
+import { useMemo, useState } from "react";
+import { placeDemoLineups, type ZonedScript } from "../live-match-data/lineups";
 import { FullscreenButton } from "../fullscreen/FullscreenButton";
 import { MatchAudio } from "../match-3d/audio/MatchAudio";
 import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useMatchQuality } from "../match-3d/quality/useMatchQuality";
 import { matchFrame } from "./lib/clock";
+import { MatchLineups } from "./MatchLineups";
 import { MatchPitch } from "./MatchPitch";
 import { useMatchClock } from "./useMatchClock";
 
@@ -21,12 +22,13 @@ const monitorFrameRate = () => {};
 const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
 
-export function LiveMatch({ script, startAt, serverNow, reportHref }: {
-  script: MatchScript;
+export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
+  script: ZonedScript;
   startAt?: number;
   serverNow?: number;
   reportHref?: string;
 }) {
+  const script = useMemo(() => source.matchId === "demo" ? placeDemoLineups(source) : source, [source]);
   const clock = useMatchClock(script, { startAt, serverNow });
   const elapsedMs = clock.waiting ? -1 : clock.position;
   const frame = matchFrame(script, elapsedMs);
@@ -103,6 +105,7 @@ export function LiveMatch({ script, startAt, serverNow, reportHref }: {
         </details>
         <FullscreenButton className="relative z-40" />
       </div>
+      <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
     </section>
   );
 }
