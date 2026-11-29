@@ -10,13 +10,14 @@ const indexOf = ({ band, lane }: Zone) => band * PITCH_LANES + lane;
 
 it("yer sırası, rol uyumu, kondisyon ve çapraz etki bölge toplamında kullanılır", () => {
   const [left, center] = slotPlayers([keeper, { ...defender, id: "sol-bek", condition: 50 }, defender], "4-4-2").slice(1);
-  expect(left).toMatchObject({ slotRole: "LB", fit: 0.7, zone: { band: 1, lane: 0 } });
+  expect(left).toMatchObject({ slotRole: "LB", zone: { band: 1, lane: 0 } });
+  expect(left?.fit).toBeCloseTo(0.87);
   expect(center).toMatchObject({ slotRole: "CB", fit: 1, zone: { band: 1, lane: 1 } });
   const pitch = pitchStrength([left!, center!].map((player) => preparePitchPlayer(player, defaults)));
 
-  expect(pitch.zones[indexOf({ band: 1, lane: 0 })]?.defense).toBeCloseTo(17.5 + 25);
-  expect(pitch.zones[indexOf({ band: 2, lane: 2 })]?.defense).toBeCloseTo(3.5 + 25);
-  expect(pitch.zones[indexOf({ band: 3, lane: 2 })]?.defense).toBeCloseTo(3.5 + 10);
+  expect(pitch.zones[indexOf({ band: 1, lane: 0 })]?.defense).toBeCloseTo(21.75 + 25);
+  expect(pitch.zones[indexOf({ band: 2, lane: 2 })]?.defense).toBeCloseTo(4.35 + 25);
+  expect(pitch.zones[indexOf({ band: 3, lane: 2 })]?.defense).toBeCloseTo(4.35 + 10);
   expect(pitch.zones[indexOf({ band: 4, lane: 2 })]?.defense).toBe(0);
 });
 
@@ -26,8 +27,8 @@ it("savunma hattı beki kaydırır, hücum tarzı ileri çıkınca arkada boşlu
     ...defaults, defensiveLine: "high", style: "attacking",
   })]);
 
-  expect(pitch.zones[indexOf({ band: 2, lane: 0 })]?.defense).toBeCloseTo(35 * 0.875);
-  expect(pitch.zones[indexOf({ band: 3, lane: 0 })]?.attack).toBe(35);
+  expect(pitch.zones[indexOf({ band: 2, lane: 0 })]?.defense).toBeCloseTo(43.5 * 0.875);
+  expect(pitch.zones[indexOf({ band: 3, lane: 0 })]?.attack).toBeCloseTo(43.5);
   expect(pitch.zones[indexOf({ band: 0, lane: 0 })]?.attack).toBe(0);
 });
 

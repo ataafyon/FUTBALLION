@@ -1,7 +1,7 @@
 import { ratingFromAttributes, type SimulationPlayer } from "@futballion/engine";
 import {
-  FORMATIONS, FORMATION_SLOTS, defaultRoleForPosition, roleFit, roleLine,
-  type Formation, type Player, type Role,
+  FORMATIONS, FORMATION_SLOTS, defaultRoleForPosition, roleFit, roleLine, ROLE_HOME_ZONE,
+  type Formation, type Player, type Role, type Zone,
 } from "@futballion/shared";
 
 export function naturalRole(player: Player): Role {
@@ -16,21 +16,25 @@ export function isAvailable(player: Player): boolean {
   return !player.injury && player.suspensionMatches === 0;
 }
 
-export function slotScore(player: Player, role: Role): number {
-  return roleFit(naturalRole(player), role) *
+type Slot = { role: Role; zone: Zone };
+
+export function slotScore(player: Player, slot: Slot): number {
+  return roleFit(naturalRole(player), slot) *
     ratingFromAttributes(player.position, player.attributes) * player.condition / 100;
 }
 
-export function bestSlotPlayer(players: readonly Player[], role: Role): Player | undefined {
-  return players.filter((player) => canPlaySlot(player, role))
-    .sort((a, b) => slotScore(b, role) - slotScore(a, role) ||
+export function bestSlotPlayer(players: readonly Player[], target: Slot | Role): Player | undefined {
+  // Sadece rol gönderen çağrılar rolün ana bölgesini kullanır.
+  const slot = typeof target === "string" ? { role: target, zone: ROLE_HOME_ZONE[target] } : target;
+  return players.filter((player) => canPlaySlot(player, slot.role))
+    .sort((a, b) => slotScore(b, slot) - slotScore(a, slot) ||
       a.shirtNumber - b.shirtNumber || a.id.localeCompare(b.id))[0];
 }
 
 export function arrangeSlots(players: readonly Player[], formation: Formation) {
   const remaining = new Map(players.filter(isAvailable).map((player) => [player.id, player]));
-  return FORMATION_SLOTS[formation].map(({ role }) => {
-    const player = bestSlotPlayer([...remaining.values()], role);
+  return FORMATION_SLOTS[formation].map((slot) => {
+    const player = bestSlotPlayer([...remaining.values()], slot);
     if (player) remaining.delete(player.id);
     return player;
   });
@@ -40,7 +44,7 @@ export function selectFormation(players: readonly Player[]) {
   const options = FORMATIONS.map((formation) => {
     const slots = arrangeSlots(players, formation);
     const score = slots.reduce((sum, player, index) =>
-      sum + (player ? slotScore(player, FORMATION_SLOTS[formation][index]!.role) : 0), 0);
+      sum + (player ? slotScore(player, FORMATION_SLOTS[formation][index]!) : 0), 0);
     return { formation, slots, score };
   });
   return options.reduce((best, option) => option.score > best.score ? option : best);

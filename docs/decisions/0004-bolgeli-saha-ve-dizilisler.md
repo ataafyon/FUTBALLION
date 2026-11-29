@@ -49,16 +49,18 @@ Diziliş, maçın en önemli kararlarından biridir. Bu yüzden saha forvet, ort
 - Örnek: 4-3-3'te iki stoper (1,1) ve (1,3) bölgesinde durur. Sol kanat (4,0), santrfor (5,2) bölgesindedir.
 
 ### 4. Yerine uyum (mevkisinde oynamama cezası)
-Oyuncunun gücü, asıl rolü ile oynadığı yerin rolüne göre çarpılır:
+Oyuncunun gücü mevki uyumuyla çarpılır. Oyuncunun asıl rolü dizilişteki yerin rolüyle aynıysa uyum 1,00'dır. Örneğin stoper, (1,1) bölgesindeki sol stoper yerinde tam uyumla oynar.
 
-| Durum | Örnek | Çarpan |
-|---|---|---|
-| Aynı rol | ST → ST | 1,00 |
-| Yakın rol | LB ↔ LWB, CM ↔ DM, CM ↔ AM, LM ↔ LW, AM ↔ ST | 0,90 |
-| Aynı rol, öbür taraf | LB ↔ RB, LW ↔ RW | 0,85 |
-| Komşu hat | CB → DM, CM → ST | 0,70 |
-| Uzak hat | CB → ST | 0,50 |
-| Kaleci sahada | GK → herhangi | 0,30 |
+| Şerit | Roller ve ana bölgeleri (şerit, koridor) |
+|---|---|
+| 0 | GK (0,2) |
+| 1 | CB (1,2), LB (1,0), RB (1,4) |
+| 2 | LWB (2,0), RWB (2,4), DM (2,2) |
+| 3 | CM (3,2), LM (3,0), RM (3,4) |
+| 4 | AM (4,2), LW (4,0), RW (4,4) |
+| 5 | ST (5,2) |
+
+Saha oyuncusunun rolü farklıysa asıl rolünün ana bölgesi ile dizilişteki yerin bölgesi arasındaki uzaklık, şerit farkının mutlak değeri ile koridor farkının mutlak değerinin yarısı toplanarak hesaplanır. Uyum `max(0,35, 0,97 − 0,10 × uzaklık)` olur. Hedef rolün ana bölgesi örnek alındığında CM → DM ve LB → LWB 0,87 uyum alır. LB → RB ve ST → LW için uyum 0,77, CB → ST için 0,57, LB → RW için 0,47 olur. Kaleci saha oyuncusu rolünde 0,30 uyum alır.
 
 **Kaleci kuralı:** İlk 11'in 1. yeri her zaman kalecidir ve oraya sadece asıl rolü GK olan oyuncu konabilir. İlk 11'de başka kaleci olamaz. Bu kural sunucuda (veritabanı kuralı) da uygulanır.
 
@@ -95,7 +97,7 @@ Oyuncunun gücü, asıl rolü ile oynadığı yerin rolüne göre çarpılır:
 - Bölge gücünün toplam olması ve mevkisinde oynamama cezası, adil oyunu korur: sonucu kadroyu doğru kurma kararı belirler, bir açık değil.
 
 ## Kartlar (sırayla)
-1. Ortak tipler: roller, bölgeler, diziliş yerleri, uyum tablosu (`packages/shared`)
+1. Ortak tipler: roller, bölgeler, diziliş yerleri, mevki uyumu (`packages/shared`)
 2. Bölgeli maç motoru ve denge testleri (`packages/engine`) · 3. Veritabanı ve bot kadroları (`supabase/migrations`, `packages/worldgen`). 2 ve 3 paralel yapılır.
 4. Takım kurma ve kadro ekranlarında rol
 5. Taktik ekranı, sunucu maç günü ve bot taktik seçici

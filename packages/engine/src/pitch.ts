@@ -18,7 +18,7 @@ export function slotPlayers(lineup: readonly SimulationPlayer[], formation: Form
     if (!player) return [];
     const natural = player.role ?? defaultRoleForPosition(player.position);
     if ((natural === "GK") !== (role === "GK")) return [];
-    return [{ ...player, position: roleLine(role), slotRole: role, zone, fit: roleFit(natural, role) }];
+    return [{ ...player, position: roleLine(role), slotRole: role, zone, fit: roleFit(natural, { role, zone }) }];
   });
 }
 
