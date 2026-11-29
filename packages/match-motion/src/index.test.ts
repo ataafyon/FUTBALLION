@@ -14,7 +14,7 @@ describe("positionsAt", () => {
     expect(positionsAt(DEMO_SCRIPT, Infinity)).toEqual(positionsAt(DEMO_SCRIPT, DEMO_SCRIPT.durationMs));
   });
 
-  it("follows the authored parabola and hands possession to a receiver during a gap", () => {
+  it("follows the authored parabola and waits for the receiver during a gap", () => {
     const cross = DEMO_SCRIPT.actions.find((action) => action.kind === "long_ball")!;
     const { from, to, height } = cross.ball!;
     expect(positionsAt(DEMO_SCRIPT, cross.t).ball).toEqual({ ...from, z: 0 });
@@ -24,7 +24,8 @@ describe("positionsAt", () => {
     const first = DEMO_SCRIPT.actions[0]!;
     const gap = positionsAt(DEMO_SCRIPT, first.t + first.duration + 375);
     const receiver = gap.players[first.target!]!;
-    expect(gap.ball).toEqual({ x: receiver.x, y: receiver.y, z: 0 });
+    expect(gap.ball).toEqual({ ...first.ball!.to, z: 0 });
+    expect(distance(receiver, gap.ball)).toBeLessThan(distance(positionsAt(DEMO_SCRIPT, first.t + first.duration).players[first.target!]!, gap.ball));
   });
 
   it("starts the actor and receiver at the action time without teleporting them", () => {
