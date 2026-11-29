@@ -31,3 +31,16 @@ it("izlemede yalnızca o ana kadar görünen olayları sayar", () => {
     away: { goals: 0, attacks: 0, chances: 0, accuracy: 0 },
   });
 });
+
+it("kaçan penaltıyı kaçan fırsat sayar; penaltı olayının kendisini ayrıca saymaz", () => {
+  const penalties: MatchResult = {
+    homeTeamId: "home", awayTeamId: "away", homeGoals: 1, awayGoals: 0,
+    events: [
+      { minute: 12, type: "penalty", teamId: "home" },
+      { minute: 12, type: "penalty_missed", teamId: "home" },
+      { minute: 60, type: "penalty", teamId: "home" },
+      { minute: 60, type: "goal", teamId: "home", setPiece: "penalty" },
+    ],
+  };
+  expect(matchStatistics(penalties).home).toEqual({ goals: 1, attacks: 2, chances: 2, accuracy: 50 });
+});
