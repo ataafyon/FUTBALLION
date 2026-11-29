@@ -1,14 +1,16 @@
 import type { MatchEvent, Zone } from "@futballion/shared";
-import { mirrorZone, PITCH_BANDS, PITCH_LANES } from "@futballion/shared";
-import type { Side } from "@futballion/match-script";
-import { PITCH_LENGTH, PITCH_WIDTH } from "../../match-3d/scene/geometry";
+import { PITCH_BANDS, PITCH_LANES } from "@futballion/shared";
+import { PITCH_CENTER, type Side } from "@futballion/match-script";
 
+const FORMATION_DEPTHS = [2, 23, 32, 40, 49, 57];
+
+/** Motor bölgelerini dizilişin görsel temel noktalarına dönüştürür. */
 export function zonePoint(zone: Zone, side: Side) {
-  const { band, lane } = side === "away" ? mirrorZone(zone) : zone;
-  return {
-    x: (band + 0.5) * PITCH_LENGTH / PITCH_BANDS,
-    y: (lane + 0.5) * PITCH_WIDTH / PITCH_LANES,
-  };
+  const x = FORMATION_DEPTHS[zone.band];
+  const y = (zone.lane - 2) * 12;
+  return side === "home"
+    ? { x, y: PITCH_CENTER.y + y }
+    : { x: 2 * PITCH_CENTER.x - x, y: PITCH_CENTER.y - y };
 }
 
 // Eski maç kayıtlarında ve ortak olay tipinde bölge alanı bulunmayabilir.
