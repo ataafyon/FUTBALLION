@@ -1,10 +1,38 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { normalizeInviteCode, type buildJoinPayload } from "./payload";
 import { populateWorld } from "./populate";
+import { waitlistSeasonText, type WaitlistEntry } from "./waitlist";
+
+type PublicSchema = Database["public"];
+type WorldDatabase = {
+  public: Omit<PublicSchema, "Functions" | "Tables"> & {
+    Functions: Omit<PublicSchema["Functions"], "join_world"> & {
+      join_world: {
+        Args: PublicSchema["Functions"]["join_world"]["Args"];
+        Returns: { status: "joined"; club_id: string } | { status: "waitlisted"; world_id: string; message: string };
+      };
+      my_world_waitlist: { Args: Record<never, never>; Returns: WaitlistEntry[] };
+    };
+    Tables: PublicSchema["Tables"] & {
+      world_waitlist: {
+        Row: { world_id: string; manager_id: string };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+    };
+  };
+};
+
+function worldClient(client: SupabaseClient<Database>): SupabaseClient<WorldDatabase> {
+  return client as unknown as SupabaseClient<WorldDatabase>;
+}
 
 export type WorldActionResult = { error?: string; message?: string };
 
@@ -74,7 +102,35 @@ export async function joinWorld(inviteCode: string, payload: ReturnType<typeof b
   const code = typeof inviteCode === "string" && normalizeInviteCode(inviteCode);
   if (!code) return { error: "Davet kodu 6 harf veya rakamdan oluşmalı." };
   return runWorldAction(async (supabase) => {
-    const { error } = await supabase.rpc("join_world", { ...payload, p_invite_code: code });
-    return error ? rpcError(error) : { message: "Kulübünle dünyaya katıldın." };
+    const { data, error } = await worldClient(supabase).rpc("join_world", { ...payload, p_invite_code: code });
+    if (error) return rpcError(error);
+    if (data?.status === "joined") return { message: "Kulübünle dünyaya katıldın." };
+    if (data?.status === "waitlisted") return { message: data.message };
+    return { error: "Katılım sonucu alınamadı. Tekrar dene." };
+  });
+}
+
+export async function loadWaitlist(): Promise<{
+  entries: (WaitlistEntry & { seasonText: string })[];
+  error?: string;
+}> {
+  const supabase = await getSupabaseServerClient();
+  if (!supabase) return { entries: [], error: "Sunucu bağlantısı hazır değil." };
+  const { data, error } = await worldClient(supabase).rpc("my_world_waitlist");
+  if (error) return { entries: [], error: "Bekleme listesi yüklenemedi. Sayfayı yenileyip tekrar dene." };
+  const now = Date.now();
+  return { entries: (data ?? []).map((entry) => ({ ...entry, seasonText: waitlistSeasonText(entry, now) })) };
+}
+
+export async function leaveWaitlist(_previous: WorldActionResult, form: FormData): Promise<WorldActionResult> {
+  const worldId = form.get("worldId");
+  if (typeof worldId !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(worldId)) {
+    return { error: "Dünya bilgisi geçersiz." };
+  }
+  return runWorldAction(async (supabase) => {
+    const { data, error } = await worldClient(supabase).from("world_waitlist")
+      .delete().eq("world_id", worldId).select("world_id");
+    if (error) return rpcError(error);
+    return { message: data.length ? "Bekleme listesinden çıktın." : "Bu dünya için bekleme kaydın yok." };
   });
 }

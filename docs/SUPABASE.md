@@ -22,6 +22,7 @@ Bölge: **Central EU (Frankfurt)**.
 | `players` | Oyuncular: özellikler, kondisyon, sakatlık… |
 | `fixtures` | Fikstür ve maç sonuçları |
 | `tactics` | Kulübün taktiği (rakipler göremez) |
+| `world_waitlist` | Sezon başladıktan sonra gelen menajerlerin kulüp taslakları ve kayıt sırası |
 | `auctions` | Dünyanın açık artırma ilanları ve durumları |
 | `bids` | Açık artırmalardaki teklif geçmişi |
 
@@ -34,6 +35,14 @@ Bölge: **Central EU (Frankfurt)**.
   - kendi oyuncularının adı, forma numarası ve görünümü
   - kendi taktiği
 - Kulüp kurma, dünyaya katılma, maç sonuçları, para, özellikler ve transferler sadece sunucu fonksiyonlarıyla yazılır. Bu fonksiyonlar ilgili kartlarda eklenecek.
+- Menajer sadece kendi bekleme kayıtlarını okuyabilir ve silebilir. Kayıt ekleme ve kulüp atama sunucuda yapılır.
+
+## Sezon başında dünyaya katılma (#201)
+
+- `join_world`, güncel sezonun dünyadaki en erken maç saatinden itibaren doğrulanmış kulüp taslağını bekleme listesine ekler. Tekrar başvuru kayıt sırasını değiştirmez.
+- Çevrimiçi sezon geçişinde, ilk maçtan önce lig geçişlerini ve yeni sezon fikstürünü yazın, ardından aynı işlemde `worlds.season_number` değerini ilerletin. Bu güncelleme, `admit_waitlist(p_world_id)` fonksiyonunu tetikler. Çevrimiçi sezonu ilerleten bir uygulama akışı henüz yok.
+- `service_role`, yeni fikstür hazırsa ilk maçtan önce `admit_waitlist` fonksiyonunu tekrar çağırabilir. Fonksiyon 3. Lig botlarını kayıt sırasıyla devreder. Yer kalmazsa sonraki kayıtlar listede kalır.
+- Dünya ekranı, sonraki sezonun ilk maç saati kaydedilince kalan gün sayısını gösterir. Bu kartın Supabase tipleri, #201 kapsamı içinde dünya özelliğinde tanımlıdır.
 
 ## Maç seed'i ve sonuç erişimi
 
