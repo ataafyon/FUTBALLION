@@ -69,16 +69,25 @@ const migrations = import.meta.glob("../../../supabase/migrations/*.sql", {
   query: "?raw", import: "default", eager: true,
 });
 
-function latestJoinWorldSql(): { file: string; sql: string } {
+function latestFunctionSql(name: string): { file: string; sql: string } | undefined {
   const files = Object.keys(migrations).sort();
   for (const file of files.reverse()) {
     const text = migrations[file]!;
-    const start = text.search(/create (or replace )?function public\.join_world\(/);
+    const start = text.search(new RegExp(`create (or replace )?function public\\.${name}\\(`));
     if (start === -1) continue;
     const end = text.indexOf("\n$$;", start);
     return { file, sql: text.slice(start, end) };
   }
-  throw new Error("join_world fonksiyonu hiçbir migration dosyasında bulunamadı.");
+  return undefined;
+}
+
+// join_world kulübü kendisi kurabilir ya da (sezon başı katılım, #201) assign_world_club'a devredebilir.
+// İkisinin en son sürümleri birlikte kontrol edilir.
+function latestJoinWorldSql(): { file: string; sql: string } {
+  const join = latestFunctionSql("join_world");
+  if (!join) throw new Error("join_world fonksiyonu hiçbir migration dosyasında bulunamadı.");
+  const assign = join.sql.includes("public.assign_world_club(") ? latestFunctionSql("assign_world_club") : undefined;
+  return { file: join.file, sql: assign ? `${join.sql}\n${assign.sql}` : join.sql };
 }
 
 function capture(sql: string, pattern: RegExp, label: string): string {
