@@ -2,8 +2,11 @@
 
 import { Canvas } from "@react-three/fiber";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ACESFilmicToneMapping, PCFSoftShadowMap, SRGBColorSpace } from "three";
+import { BROADCAST_POSITION } from "../camera/camera-path";
 import { Field, type SceneColors } from "./Field";
 import { CENTER, MIDFIELD } from "./geometry";
+import { PlayerMeshes } from "./PlayerMeshes";
 import { Stadium } from "./Stadium";
 
 const MOBILE_QUERY = "(max-width: 767px), (orientation: landscape) and (max-height: 540px)";
@@ -20,9 +23,12 @@ function isMobile() {
 
 const getServerQuality = () => true;
 
-export function PitchScene({ children, lowQuality, className = "aspect-[16/10] w-full" }: {
+const FLOODLIGHTS = [[-64, 18, -45], [64, 18, 45], [-64, 18, 45], [64, 18, -45]] as const;
+
+export function PitchScene({ children, lowQuality, teamColors, className = "aspect-[16/10] w-full" }: {
   children?: ReactNode | ((colors: SceneColors) => ReactNode);
   lowQuality?: boolean;
+  teamColors?: readonly [string, string];
   className?: string;
 }) {
   const mobile = useSyncExternalStore(subscribeToMobile, isMobile, getServerQuality);
@@ -46,25 +52,31 @@ export function PitchScene({ children, lowQuality, className = "aspect-[16/10] w
     <div ref={container} role="img" aria-label="Gece ışıkları altında üç boyutlu futbol sahası"
       className={className + " overflow-hidden rounded-xl bg-brand-charcoal"}>
       {colors && (
-        <Canvas camera={{ position: [62, 112, 138], fov: 38, near: 1, far: 450 }}
+        <Canvas camera={{ position: [...BROADCAST_POSITION], fov: 38, near: 1, far: 300 }}
           dpr={simplified ? 1 : [1, 1.5]}
-          shadows={!simplified}
+          shadows={simplified ? false : { type: PCFSoftShadowMap }}
           frameloop={children == null ? "demand" : "always"}
-          onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
+          onCreated={({ camera, gl }) => {
+            camera.lookAt(0, 0, 0);
+            gl.toneMapping = ACESFilmicToneMapping;
+            gl.outputColorSpace = SRGBColorSpace;
+          }}
           fallback={<p className="p-4 text-brand-silver">Cihazınız üç boyutlu sahayı desteklemiyor.</p>}>
           <color attach="background" args={[colors.charcoal]} />
-          <hemisphereLight args={[colors.silver, colors.deep, 1.8]} />
-          <directionalLight position={[-35, 55, -28]} color={colors.silver}
-            intensity={2.1} castShadow={!simplified}
-            shadow-mapSize={[1024, 1024]}
-            shadow-camera-left={-72} shadow-camera-right={72}
-            shadow-camera-top={65} shadow-camera-bottom={-65} shadow-camera-far={160}
-            shadow-normalBias={0.08} />
-          {!simplified && <directionalLight position={[42, 30, 28]} color={colors.lime} intensity={0.4} />}
+          <hemisphereLight args={[colors.silver, colors.deep, 1.65]} />
+          {FLOODLIGHTS.slice(0, simplified ? 2 : 4).map((position, index) => (
+            <directionalLight key={index} position={[...position]} color={colors.silver}
+              intensity={simplified ? 1.2 : index === 0 ? 1.65 : 0.55} castShadow={!simplified && index === 0}
+              shadow-mapSize={[2048, 2048]} shadow-camera-left={-64} shadow-camera-right={64}
+              shadow-camera-top={40} shadow-camera-bottom={-40} shadow-camera-far={165}
+              shadow-normalBias={0.035} />
+          ))}
           <group position={[-MIDFIELD, 0, -CENTER]}>
-            <Stadium colors={colors} lowQuality={simplified} />
+            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} />
             <Field colors={colors} lowQuality={simplified} />
-            {typeof children === "function" ? children(colors) : children}
+            <PlayerMeshes lowQuality={simplified} shadowColor={colors.charcoal}>
+              {typeof children === "function" ? children(colors) : children}
+            </PlayerMeshes>
           </group>
         </Canvas>
       )}

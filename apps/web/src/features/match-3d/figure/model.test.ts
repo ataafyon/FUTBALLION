@@ -2,7 +2,30 @@
 import { describe, expect, it } from "vitest";
 import { createFigure, visitFigure, type Joint, type MechPose } from "./model";
 
-describe("Mekanik figür", () => {
+describe("Oyuncu figürü", () => {
+  it.each(["player", "goalkeeper", "referee"] as const)("%s figürünün boyu ve parça sayısı sınırlıdır", (role) => {
+    const heights: number[] = [];
+    let count = 0;
+    let bottom = Infinity;
+    let top = -Infinity;
+    visitFigure(createFigure(role), {}, (joint, _, depth) => {
+      const height = joint.at[1] + (heights[depth - 1] ?? 0);
+      heights[depth] = height;
+      for (const part of joint.parts) {
+        count++;
+        bottom = Math.min(bottom, height + part.at[1] - part.size[1] / 2);
+        top = Math.max(top, height + part.at[1] + part.size[1] / 2);
+      }
+    });
+    expect(bottom).toBeCloseTo(0);
+    expect(top).toBeCloseTo(1.8);
+    expect(count).toBeLessThanOrEqual(20);
+
+    count = 0;
+    visitFigure(createFigure(role, 888), {}, (joint) => { count += joint.parts.length; });
+    expect(count).toBeLessThanOrEqual(42);
+  });
+
   it("tüm eklem açılarını gövde ve uzuv hiyerarşisine göre uygular", () => {
     const pose: MechPose = {
       torsoLean: 0.1, head: 0.2, shoulderL: 0.3, elbowL: 0.4, shoulderR: 0.5, elbowR: 0.6,

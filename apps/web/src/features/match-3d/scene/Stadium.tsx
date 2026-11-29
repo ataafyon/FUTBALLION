@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { CanvasTexture, Color, DoubleSide, Object3D, RepeatWrapping, SRGBColorSpace, type InstancedMesh } from "three";
 import { CENTER, createCrowdRow, MIDFIELD, PITCH_LENGTH, PITCH_WIDTH } from "./geometry";
 import type { SceneColors } from "./Field";
 
@@ -10,11 +11,38 @@ const STANDS = [
   { x: -8, z: CENTER, angle: -Math.PI / 2, length: PITCH_WIDTH },
 ];
 
-function Stand({ length, colors, lowQuality }: { length: number; colors: SceneColors; lowQuality: boolean }) {
+function Stand({ length, colors, lowQuality, teamColors, banner }: {
+  length: number; colors: SceneColors; lowQuality: boolean;
+  teamColors?: readonly [string, string]; banner: CanvasTexture | null;
+}) {
   const rows = useMemo(() => Array.from({ length: ROW_COUNT }, (_, row) => row), []);
   const crowd = useMemo(() => [0, 1, 2].map((colorIndex) => new Float32Array(
     rows.flatMap((row) => createCrowdRow(length, lowQuality ? 3.4 : 1.45, row, colorIndex)),
   )), [length, lowQuality, rows]);
+  const spectators = useRef<InstancedMesh>(null);
+  const count = crowd.reduce((total, group) => total + group.length / 3, 0);
+
+  useLayoutEffect(() => {
+    const mesh = spectators.current;
+    if (!mesh) return;
+    const seat = new Object3D();
+    const palette = [colors.silver, teamColors?.[0] ?? colors.green, teamColors?.[1] ?? colors.lime];
+    let instance = 0;
+    crowd.forEach((positions, index) => {
+      const shirt = new Color(palette[index]);
+      for (let i = 0; i < positions.length; i += 3) {
+        seat.position.fromArray(positions, i);
+        seat.position.y += 0.18;
+        seat.scale.y = 0.92 + (instance % 5) * 0.04;
+        seat.updateMatrix();
+        mesh.setMatrixAt(instance, seat.matrix);
+        mesh.setColorAt(instance++, shirt);
+      }
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [crowd, colors, teamColors]);
 
   return (
     <>
@@ -27,23 +55,44 @@ function Stand({ length, colors, lowQuality }: { length: number; colors: SceneCo
           </mesh>
         );
       })}
-      {[colors.silver, colors.green, colors.lime].map((color, index) => (
-        <points key={index}>
-          <bufferGeometry>
-            <bufferAttribute attach="attributes-position" args={[crowd[index], 3]} />
-          </bufferGeometry>
-          <pointsMaterial color={color} size={0.62} />
-        </points>
-      ))}
-      <mesh position={[0, 4.1, 7.7]}>
-        <boxGeometry args={[length, 0.16, 0.14]} />
-        <meshBasicMaterial color={colors.lime} />
+      <instancedMesh ref={spectators} args={[undefined, undefined, count]}>
+        <capsuleGeometry args={[0.23, 0.44, lowQuality ? 2 : 3, lowQuality ? 5 : 7]} />
+        <meshLambertMaterial />
+      </instancedMesh>
+      <mesh position={[0, 0.59, -1.6]} rotation-y={Math.PI}>
+        <planeGeometry args={[length, 1.1]} />
+        <meshBasicMaterial color={banner ? undefined : colors.deep} map={banner} side={DoubleSide} />
       </mesh>
     </>
   );
 }
 
-export function Stadium({ colors, lowQuality }: { colors: SceneColors; lowQuality: boolean }) {
+function createBanner(colors: SceneColors) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 64;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const font = getComputedStyle(document.documentElement).getPropertyValue("--font-exo2").trim();
+  context.fillStyle = colors.deep;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = colors.silver;
+  context.font = `italic 800 24px ${font || "sans-serif"}`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  for (let x = 85; x < canvas.width; x += 170) context.fillText("FUTBALLION", x, 32);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = RepeatWrapping;
+  texture.repeat.x = 4;
+  return texture;
+}
+
+export function Stadium({ colors, lowQuality, teamColors }: {
+  colors: SceneColors; lowQuality: boolean; teamColors?: readonly [string, string];
+}) {
+  const banner = useMemo(() => createBanner(colors), [colors]);
+  useEffect(() => () => banner?.dispose(), [banner]);
   return (
     <>
       <mesh position={[MIDFIELD, -0.08, CENTER]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -52,7 +101,7 @@ export function Stadium({ colors, lowQuality }: { colors: SceneColors; lowQualit
       </mesh>
       {STANDS.map(({ x, z, angle, length }) => (
         <group key={angle} position={[x, 0, z]} rotation={[0, angle, 0]}>
-          <Stand length={length} colors={colors} lowQuality={lowQuality} />
+          <Stand length={length} colors={colors} lowQuality={lowQuality} teamColors={teamColors} banner={banner} />
         </group>
       ))}
       {[-12, PITCH_LENGTH + 12].flatMap((x) => [-12, PITCH_WIDTH + 12].map((z) => (
@@ -66,9 +115,9 @@ export function Stadium({ colors, lowQuality }: { colors: SceneColors; lowQualit
             <boxGeometry args={[5, 1.8, 0.65]} />
             <meshStandardMaterial color={colors.charcoal} />
           </mesh>
-          {[-1.6, 0, 1.6].map((offset) => (
+          {(lowQuality ? [0] : [-1.6, 0, 1.6]).map((offset) => (
             <mesh key={offset} position={[offset, 13.86, 0.4]} rotation={[0.35, 0, 0]}>
-              <boxGeometry args={[1.25, 1.3, 0.12]} />
+              <boxGeometry args={[lowQuality ? 4.5 : 1.25, 1.3, 0.12]} />
               <meshBasicMaterial color={colors.silver} />
             </mesh>
           ))}
