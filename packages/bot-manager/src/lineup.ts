@@ -1,8 +1,12 @@
-import { ratingFromAttributes, TACTIC_EFFECTS } from "@futballion/engine";
-import type { Formation, MatchPlayer, Player, Position } from "@futballion/shared";
+import { ratingFromAttributes, TACTIC_EFFECTS, type SimulationPlayer } from "@futballion/engine";
+import type { Formation, Player, Position } from "@futballion/shared";
 
-/** Diziliş sırasına göre maç kadrosu. Uygun 11 farklı oyuncu yoksa hata verir. */
-export function chooseLineup(players: readonly Player[], formation: Formation): MatchPlayer[] {
+/**
+ * Diziliş sırasına göre maç kadrosu. Uygun 11 farklı oyuncu yoksa hata verir.
+ * Motor; kondisyonu (yorgunluk riski), yaşı (deneyim) ve özellikleri (duran top) insan kadrosundaki
+ * gibi alır. Eksik kondisyon motorda 100 sayılırdı ve bot oyuncusu yorgunluk cezası almazdı.
+ */
+export function chooseLineup(players: readonly Player[], formation: Formation): SimulationPlayer[] {
   const available = new Map(players
     .filter((player) => !player.injury && player.suspensionMatches === 0 && player.condition >= 40)
     .map((player) => [player.id, player] as const));
@@ -24,7 +28,7 @@ export function chooseLineup(players: readonly Player[], formation: Formation): 
     return replacement!;
   });
 
-  function select(position: Position, naturalOnly: boolean): MatchPlayer | undefined {
+  function select(position: Position, naturalOnly: boolean): SimulationPlayer | undefined {
     let best: Player | undefined;
     let bestRating = 0;
     for (const player of available.values()) {
@@ -41,6 +45,14 @@ export function chooseLineup(players: readonly Player[], formation: Formation): 
     }
     if (!best) return undefined;
     available.delete(best.id);
-    return { id: best.id, name: `${best.firstName} ${best.lastName}`, position, rating: bestRating };
+    return {
+      id: best.id,
+      name: `${best.firstName} ${best.lastName}`,
+      position,
+      rating: bestRating,
+      condition: best.condition,
+      age: best.age,
+      attributes: best.attributes,
+    };
   }
 }
