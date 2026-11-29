@@ -430,6 +430,25 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
 
+  packages/fairplay:
+    dependencies:
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@futballion/transfer':
+        specifier: workspace:*
+        version: link:../transfer
+      '@futballion/valuation':
+        specifier: workspace:*
+        version: link:../valuation
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
   packages/format:
     devDependencies:
       typescript:
