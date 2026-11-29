@@ -1,6 +1,6 @@
 "use client";
 
-import { FACILITY_LABELS, FACILITY_TYPES, POSITION_LABELS, POSITIONS } from "@futballion/shared";
+import { FACILITY_LABELS, FACILITY_TYPES, ROLE_LABELS, ROLES } from "@futballion/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
@@ -106,10 +106,10 @@ export function ClubScreen() {
             {squad.averageAge !== null && ` · Ortalama yaş ${ageFormat.format(squad.averageAge)}`}
           </p>
           <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-            {POSITIONS.map((position) => (
-              <div key={position} className="flex justify-between gap-2 rounded-lg bg-brand-charcoal px-3 py-2">
-                <dt>{POSITION_LABELS[position]}</dt>
-                <dd>{squad.positions[position]}</dd>
+            {ROLES.filter((role) => squad.roles[role] > 0).map((role) => (
+              <div key={role} className="flex justify-between gap-2 rounded-lg bg-brand-charcoal px-3 py-2">
+                <dt>{ROLE_LABELS[role]}</dt>
+                <dd>{squad.roles[role]}</dd>
               </div>
             ))}
           </dl>

@@ -50,6 +50,16 @@ describe("veritabanı oyuncusunu kadroya aktarma", () => {
       .toMatchObject({ condition: 0, morale: 0, injury: null, suspensionMatches: 0 });
   });
 
+  it("kayıtlı detaylı rolü korur", () => {
+    expect(toSquadPlayer({ ...row, role: "LB" })).toMatchObject({ position: "DF", role: "LB" });
+  });
+
+  it("geçersiz veya hattıyla uyuşmayan rolü reddeder", () => {
+    for (const role of ["X", "ST"]) {
+      expect(() => toSquadPlayer({ ...row, role })).toThrow("Oyuncunun rolü geçersiz.");
+    }
+  });
+
   it("geçersiz mevkileri reddeder", () => {
     expect(() => toSquadPlayer({ ...row, position: "X" })).toThrow("Oyuncunun mevkisi geçersiz.");
   });

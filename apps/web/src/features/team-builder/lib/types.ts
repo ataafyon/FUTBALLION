@@ -1,4 +1,4 @@
-import type { Crest, PlayerAppearance, Position } from "@futballion/shared";
+import type { Crest, PlayerAppearance, Role } from "@futballion/shared";
 
 /** Sihirbazda oluşturulan, henüz kaydedilmemiş oyuncu. Özellikler her zaman 50'dir, burada tutulmaz. */
 export interface PlayerDraft {
@@ -6,7 +6,7 @@ export interface PlayerDraft {
   key: string;
   firstName: string;
   lastName: string;
-  position: Position;
+  role: Role;
   age: number;
   shirtNumber: number;
   appearance: PlayerAppearance;

@@ -3,12 +3,13 @@
 import {
   ATTRIBUTE_GROUPS,
   ATTRIBUTE_LABELS,
-  POSITION_LABELS,
-  POSITIONS,
+  ROLE_LABELS,
+  ROLES,
   type AttributeGroup,
   type KitColors,
   type Player,
   type Position,
+  type Role,
 } from "@futballion/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -17,7 +18,7 @@ import { DEFAULT_EXTRAS, loadAvatarStore, resolveExtras, type AvatarExtras } fro
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { loadClub, loadDraft, type SavedClub } from "@/features/team-builder/lib/storage";
 import type { SquadClub } from "./lib/load-remote-squad";
-import { averageAge, filterByPosition, fullName, groupAverages, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
+import { averageAge, countByRole, filterByRole, fullName, getPlayerRole, groupAverages, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
 
 const POSITION_BADGE: Record<Position, string> = {
   GK: "bg-brand-charcoal text-brand-silver border-brand-green/60",
@@ -78,16 +79,18 @@ function PlayerRow({
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="grid w-full grid-cols-[2.25rem_2rem_3.25rem_1fr_auto] items-center gap-3 px-3 py-2 text-left hover:bg-brand-deep/60 sm:grid-cols-[2.25rem_2.5rem_3.25rem_1fr_4rem_9rem_1.5rem]"
+        className="grid w-full grid-cols-[2.25rem_2rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-left hover:bg-brand-deep/60 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_4rem_9rem_1.5rem]"
       >
         <span className="overflow-hidden rounded-md bg-brand-charcoal">
           <PlayerAvatar appearance={player.appearance} kit={kit} photo={extras.photo} variant="head" size={36} label={`${fullName(player)} avatarı`} />
         </span>
         <span className="text-center font-mono text-lg font-bold text-brand-silver">{player.shirtNumber}</span>
-        <span className={`rounded-md border px-1.5 py-0.5 text-center text-xs font-bold ${POSITION_BADGE[player.position]}`}>
-          {player.position}
+        <span className="min-w-0">
+          <span className="block truncate text-brand-silver">{fullName(player)}</span>
+          <span className={`inline-block rounded-md border px-1.5 py-0.5 text-xs font-bold ${POSITION_BADGE[player.position]}`}>
+            {ROLE_LABELS[getPlayerRole(player)]}
+          </span>
         </span>
-        <span className="truncate text-brand-silver">{fullName(player)}</span>
         <span className="text-sm text-brand-silver sm:text-center">{player.age} yaş</span>
         <span className="hidden items-center gap-2 sm:flex" title="Kondisyon">
           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal">
@@ -144,8 +147,8 @@ function PlayerRow({
 export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | null }) {
   const [localClub, setLocalClub] = useState<SavedClub | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [position, setPosition] = useState<Position | "ALL">("ALL");
-  const [sortKey, setSortKey] = useState<SortKey>("position");
+  const [role, setRole] = useState<Role | "ALL">("ALL");
+  const [sortKey, setSortKey] = useState<SortKey>("role");
   const [openId, setOpenId] = useState<string | null>(null);
 
   const [avatarStore, setAvatarStore] = useState<ReturnType<typeof loadAvatarStore>>({});
@@ -178,8 +181,8 @@ export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | nu
     );
   }
 
-  const counts = Object.fromEntries(POSITIONS.map((p) => [p, filterByPosition(club.players, p).length])) as Record<Position, number>;
-  const visible = sortPlayers(filterByPosition(club.players, position), sortKey, sortKey === "condition");
+  const counts = countByRole(club.players.map((player) => ({ role: getPlayerRole(player) })));
+  const visible = sortPlayers(filterByRole(club.players, role), sortKey, sortKey === "condition");
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -194,19 +197,19 @@ export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | nu
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        {(["ALL", ...POSITIONS] as const).map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={position === p}
-            onClick={() => setPosition(p)}
-            className={`rounded-lg border px-3 py-1.5 text-sm ${
-              position === p ? "border-brand-lime bg-brand-lime/10 text-brand-lime" : "border-brand-green/50 text-brand-silver hover:border-brand-green"
-            }`}
+        <label className="flex items-center gap-2 text-sm text-brand-silver">
+          Rol
+          <select
+            value={role}
+            onChange={(event) => setRole(event.target.value as Role | "ALL")}
+            className="min-w-0 rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 focus:border-brand-lime"
           >
-            {p === "ALL" ? `Tümü (${club.players.length})` : `${POSITION_LABELS[p]} (${counts[p]})`}
-          </button>
-        ))}
+            <option value="ALL">Tüm roller ({club.players.length})</option>
+            {ROLES.map((option) => (
+              <option key={option} value={option}>{ROLE_LABELS[option]} ({counts[option]})</option>
+            ))}
+          </select>
+        </label>
         <label className="ml-auto flex items-center gap-2 text-sm text-brand-silver">
           Sırala
           <select
@@ -236,6 +239,9 @@ export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | nu
           />
         ))}
       </ul>
+      {role !== "ALL" && visible.length === 0 && club.players.length > 0 && (
+        <p className="text-center text-brand-silver">Bu rolde oyuncu yok.</p>
+      )}
       {remoteClub && club.players.length === 0 && (
         <p className="text-center text-brand-silver">Kadronuzda henüz oyuncu yok.</p>
       )}

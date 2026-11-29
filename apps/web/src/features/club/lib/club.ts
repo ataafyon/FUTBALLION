@@ -1,6 +1,6 @@
-import type { Crest, Fixture, KitColors, Player, Position } from "@futballion/shared";
+import type { Crest, Fixture, KitColors, Player } from "@futballion/shared";
 import type { LocalSeason } from "../../season/lib/types";
-import { averageAge } from "../../squad/lib/squad";
+import { averageAge, countByRole, getPlayerRole } from "../../squad/lib/squad";
 import type { SavedClub } from "../../team-builder/lib/storage";
 
 export interface ClubAppearance {
@@ -11,9 +11,8 @@ export interface ClubAppearance {
 export type LocalClub = SavedClub & ClubAppearance;
 
 export function summarizeSquad(players: readonly Player[]) {
-  const positions: Record<Position, number> = { GK: 0, DF: 0, MF: 0, FW: 0 };
-  for (const player of players) positions[player.position]++;
-  return { count: players.length, averageAge: players.length ? averageAge(players) : null, positions };
+  const roles = countByRole(players.map((player) => ({ role: getPlayerRole(player) })));
+  return { count: players.length, averageAge: players.length ? averageAge(players) : null, roles };
 }
 
 export function findNextMatch(season: LocalSeason | null, clubId: string) {

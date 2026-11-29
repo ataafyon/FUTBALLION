@@ -16,17 +16,19 @@ const club: LocalClub = {
 };
 
 describe("kadro özeti", () => {
-  it("oyuncu sayısını, yuvarlanmış yaş ortalamasını ve tüm mevkileri verir", () => {
+  it("oyuncu sayısını, yuvarlanmış yaş ortalamasını ve detaylı rol dağılımını verir", () => {
     const [player] = club.players;
     expect(summarizeSquad([
-      { ...player, position: "GK", age: 20 },
-      { ...player, position: "GK", age: 21 },
-      { ...player, position: "DF", age: 23 },
-    ])).toEqual({ count: 3, averageAge: 21.3, positions: { GK: 2, DF: 1, MF: 0, FW: 0 } });
+      { ...player, role: "GK", age: 20 },
+      { ...player, role: "GK", age: 21 },
+      { ...player, position: "DF", role: "LB", age: 23 },
+    ])).toMatchObject({ count: 3, averageAge: 21.3, roles: { GK: 2, LB: 1, CB: 0 } });
   });
 
   it("boş kadro için yaş ortalaması vermez", () => {
-    expect(summarizeSquad([])).toEqual({ count: 0, averageAge: null, positions: { GK: 0, DF: 0, MF: 0, FW: 0 } });
+    const summary = summarizeSquad([]);
+    expect(summary).toMatchObject({ count: 0, averageAge: null });
+    expect(Object.values(summary.roles).every((count) => count === 0)).toBe(true);
   });
 });
 

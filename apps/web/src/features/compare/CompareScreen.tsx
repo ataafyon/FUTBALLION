@@ -1,13 +1,13 @@
 "use client";
 
 import { ratingFromAttributes } from "@futballion/engine";
-import { POSITION_LABELS, type Player } from "@futballion/shared";
+import { ROLE_LABELS, ROLES, type Player, type Role } from "@futballion/shared";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useSeason } from "../season/useSeason";
 import type { LocalSeason } from "../season/lib/types";
-import { fullName } from "../squad/lib/squad";
+import { filterByRole, fullName, getPlayerRole } from "../squad/lib/squad";
 import { compareAttributes, formatDifference, radarPoints } from "./lib/compare";
 
 const panel = "rounded-2xl border border-brand-green/60 bg-brand-deep/40 p-4";
@@ -22,10 +22,13 @@ function PlayerPicker({ side, playerId, season }: {
   season: LocalSeason;
 }) {
   const [draftClub, setDraftClub] = useState("");
+  const [role, setRole] = useState<Role | "ALL">("ALL");
   const club = season.clubs.find(({ id }) => season.players[id]?.some((p) => p.id === playerId));
   const clubId = club?.id ?? draftClub;
   const squad = season.players[clubId] ?? [];
   const player = club && squad.find((p) => p.id === playerId);
+  const activeRole = player && role !== "ALL" && getPlayerRole(player) !== role ? "ALL" : role;
+  const visible = filterByRole(squad, activeRole);
 
   function updatePlayer(id: string) {
     const url = new URL(window.location.href);
@@ -41,6 +44,7 @@ function PlayerPicker({ side, playerId, season }: {
         Kulüp
         <select className={select} value={clubId} onChange={(event) => {
           setDraftClub(event.target.value);
+          setRole("ALL");
           if (playerId) updatePlayer("");
         }}>
           <option value="">Kulüp seç</option>
@@ -50,19 +54,38 @@ function PlayerPicker({ side, playerId, season }: {
         </select>
       </label>
       <label className="block text-sm">
+        Oyuncu rolü
+        <select
+          className={select}
+          value={activeRole}
+          disabled={!clubId}
+          onChange={(event) => {
+            const nextRole = event.target.value as Role | "ALL";
+            setRole(nextRole);
+            if (player && nextRole !== "ALL" && getPlayerRole(player) !== nextRole) {
+              setDraftClub(clubId);
+              updatePlayer("");
+            }
+          }}
+        >
+          <option value="ALL">Tüm roller</option>
+          {ROLES.map((option) => <option key={option} value={option}>{ROLE_LABELS[option]}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">
         Oyuncu
         <select
           className={`${select} disabled:opacity-60`}
           value={player ? player.id : ""}
-          disabled={squad.length === 0}
+          disabled={visible.length === 0}
           onChange={(event) => {
             setDraftClub(clubId);
             updatePlayer(event.target.value);
           }}
         >
-          <option value="">Oyuncu seç</option>
-          {squad.map((p) => (
-            <option key={p.id} value={p.id}>{p.shirtNumber} · {fullName(p)} · {POSITION_LABELS[p.position]}</option>
+          <option value="">{clubId && visible.length === 0 ? "Bu rolde oyuncu yok" : "Oyuncu seç"}</option>
+          {visible.map((p) => (
+            <option key={p.id} value={p.id}>{p.shirtNumber} · {fullName(p)} · {ROLE_LABELS[getPlayerRole(p)]}</option>
           ))}
         </select>
       </label>

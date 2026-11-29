@@ -1,11 +1,16 @@
-import { defaultRoleForPosition, POSITIONS, type Player } from "@futballion/shared";
+import { defaultRoleForPosition, POSITIONS, ROLES, roleLine, type Player } from "@futballion/shared";
 import type { Database } from "../../../lib/supabase/database.types";
 
-type PlayerRow = Database["public"]["Tables"]["players"]["Row"];
+type PlayerRow = Database["public"]["Tables"]["players"]["Row"] & { role?: string | null };
 
 export function toSquadPlayer(row: PlayerRow): Player {
   const position = POSITIONS.find((position) => position === row.position);
   if (!position) throw new Error("Oyuncunun mevkisi geçersiz.");
+
+  const role = row.role == null
+    ? defaultRoleForPosition(position)
+    : ROLES.find((role) => role === row.role);
+  if (!role || roleLine(role) !== position) throw new Error("Oyuncunun rolü geçersiz.");
 
   return {
     id: row.id,
@@ -13,7 +18,7 @@ export function toSquadPlayer(row: PlayerRow): Player {
     firstName: row.first_name,
     lastName: row.last_name,
     position,
-    role: defaultRoleForPosition(position),
+    role,
     age: row.age,
     shirtNumber: row.shirt_number,
     appearance: row.appearance,

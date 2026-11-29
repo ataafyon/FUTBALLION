@@ -1,15 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { SQUAD_SIZE_AT_CREATION } from "@futballion/shared";
+import { describe, expect, it, vi } from "vitest";
+import { SQUAD_SIZE_AT_CREATION, type Role } from "@futballion/shared";
 import { DEFAULT_CREST } from "../../crest/lib/options";
-import { QUICK_FILL_DISTRIBUTION, quickFillSquad } from "./quick-fill";
+import { generateBotClub } from "@futballion/worldgen";
+import { countByRole } from "../../squad/lib/squad";
+import { quickFillSquad } from "./quick-fill";
 import {
-  countByPosition,
   nextFreeShirtNumber,
   suggestShortName,
   validateClubDraft,
   validateClubInfo,
   validateSquad,
 } from "./rules";
+import { loadDraft } from "./storage";
 import { draftToPlayers } from "./to-players";
 import type { ClubDraft } from "./types";
 
@@ -25,23 +27,41 @@ function validDraft(): ClubDraft {
 }
 
 describe("oyuncu modeli", () => {
-  it("eski mevkiden rol türetir ve verilen rolün hattını kullanır", () => {
+  it("seçilen rolü korur ve rolün hattını kullanır", () => {
     const player = validDraft().players[0]!;
     const players = draftToPlayers([
-      { ...player, position: "DF" },
-      { ...player, position: "DF", role: "AM" },
+      { ...player, role: "LB" },
+      { ...player, role: "AM" },
     ], "kulup");
     expect(players.map(({ position, role }) => [position, role])).toEqual([
-      ["DF", "CB"], ["MF", "AM"],
+      ["DF", "LB"], ["MF", "AM"],
     ]);
   });
 });
 
+it("eski taslakları okur ve kayıtlı detaylı rolü korur", () => {
+  const { role: kaleci, ...legacyPlayer } = validDraft().players[0]!;
+  expect(kaleci).toBe("GK");
+  vi.stubGlobal("window", {
+    localStorage: {
+      getItem: () => JSON.stringify({
+        players: [{ ...legacyPlayer, position: "DF" }, { ...legacyPlayer, role: "LB" }],
+      }),
+    },
+  });
+  try {
+    expect(loadDraft()?.players?.map((player) => player.role)).toEqual(["CB", "LB"]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("hızlı doldur", () => {
-  it("tam 25 oyuncu, istenen mevki dağılımı ve geçerli kadro üretir", () => {
+  it("tam 25 oyuncu, botlarla aynı rol dağılımı ve geçerli kadro üretir", () => {
     const players = quickFillSquad(7);
     expect(players).toHaveLength(SQUAD_SIZE_AT_CREATION);
-    expect(countByPosition(players)).toEqual(QUICK_FILL_DISTRIBUTION);
+    const bot = generateBotClub({ id: "bot", worldId: "dunya", leagueId: "lig", seed: 7, startingBudget: 500_000 });
+    expect(countByRole(players)).toEqual(countByRole(bot.players));
     expect(validateSquad(players)).toEqual([]);
   });
 
@@ -63,9 +83,17 @@ describe("kulüp kuralları", () => {
   });
 
   it("en az 2 kaleci gerekir", () => {
-    const players = quickFillSquad(1).map((p) => (p.position === "GK" ? { ...p, position: "DF" as const } : p));
-    players[0] = { ...players[0]!, position: "GK" };
+    const players = quickFillSquad(1).map((p) => (p.role === "GK" ? { ...p, role: "CB" as const } : p));
+    players[0] = { ...players[0]!, role: "GK" };
     expect(validateSquad(players).some((i) => i.message.includes("kaleci"))).toBe(true);
+  });
+
+  it("tanımsız rolü reddeder", () => {
+    const players = quickFillSquad(1);
+    players[2] = { ...players[2]!, role: "X" as Role };
+    expect(validateSquad(players)).toContainEqual({
+      field: `player:${players[2]!.key}`, message: "Geçerli bir oyuncu rolü seç.",
+    });
   });
 
   it("yaş 17–34 dışında olamaz", () => {
