@@ -22,7 +22,9 @@ function isVowel(char: string): boolean {
 }
 
 /** Ekin uyacağı "okunuş": kısaltmada son harfin adı, değilse kelimenin kendisi. */
-function pronounce(word: string): string {
+function pronounce(rawWord: string): string {
+  // Nokta gibi harf olmayan işaretler okunmaz: "S.K." → "SK" ("se-ka").
+  const word = rawWord.replace(/[^\p{L}]/gu, "") || rawWord;
   const lower = word.toLocaleLowerCase("tr-TR");
   const isAbbreviation =
     word === word.toLocaleUpperCase("tr-TR") && word.length > 1 && ![...lower].some(isVowel);
