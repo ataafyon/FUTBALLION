@@ -677,6 +677,9 @@ importers:
         specifier: workspace:*
         version: link:../shared
     devDependencies:
+      '@futballion/economy':
+        specifier: workspace:*
+        version: link:../economy
       typescript:
         specifier: ^5.9.0
         version: 5.9.3
