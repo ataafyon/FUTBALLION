@@ -9,25 +9,39 @@ const action: ScriptAction = {
 };
 
 describe("kamera yolu", () => {
-  it("yayında topu kenardan ve yüksekten takip eder", () => {
+  it("yayında yandan takip eder ve merkezdeki küçük hareketleri yok sayar", () => {
     const first = getCameraPose("broadcast", ball);
     const next = getCameraPose("broadcast", { x: 72.5, y: 40 });
-    expect(first.position).toEqual([0, 32, 45]);
-    expect(next.target).toEqual([20, 0, 6]);
+    expect(first.position).toEqual([0, 21, 41]);
+    expect(getCameraPose("broadcast", { x: 51, y: 36 })).toEqual(first);
+    expect(next.target[0]).toBeGreaterThan(15);
 
     const partial = smoothCameraPose(first, next, 0.1);
     expect(partial.target[0]).toBeGreaterThan(0);
-    expect(partial.target[0]).toBeLessThan(20);
-    expect(smoothCameraPose(partial, next, 0.1).target[0])
-      .toBeCloseTo(smoothCameraPose(first, next, 0.2).target[0]);
+    expect(partial.target[0]).toBeLessThan(next.target[0]);
+    expect(smoothCameraPose(partial, next, 0)).toBe(partial);
+    expect(smoothCameraPose(smoothCameraPose(first, next, 0.05), next, 0.05).target[0])
+      .toBeCloseTo(partial.target[0]);
+
+    let current = first;
+    for (let frame = 0; frame < 120; frame++) {
+      const moved = smoothCameraPose(current, next, 1 / 60);
+      expect(moved.target[0]).toBeGreaterThanOrEqual(current.target[0]);
+      expect(moved.target[0]).toBeLessThan(next.target[0]);
+      current = moved;
+    }
+    expect(current.target[0]).toBeCloseTo(next.target[0], 3);
   });
 
-  it.each(["shot", "header"] as const)("%s sırasında hafifçe yaklaşır", (kind) => {
+  it.each(["shot", "header", "goal"] as const)("%s sırasında hücum yönüne bakar ve yumuşak yaklaşır", (kind) => {
     const normal = getCameraPose("broadcast", ball);
     const zoom = getCameraPose("broadcast", ball, { ...action, kind });
-    expect(zoom.target).toEqual(normal.target);
+    expect(zoom.target[0]).toBeGreaterThan(normal.target[0]);
+    expect(getCameraPose("broadcast", ball, { ...action, kind, side: "away" }).target[0]).toBeLessThan(0);
     expect(zoom.position[1]).toBeLessThan(normal.position[1]);
-    expect(zoom.position[1]).toBeGreaterThan(normal.position[1] * 0.8);
+    const partial = smoothCameraPose(normal, zoom, 1 / 60);
+    expect(partial.position[1]).toBeGreaterThan(zoom.position[1]);
+    expect(partial.position[1]).toBeLessThan(normal.position[1]);
   });
 
   it("kuş bakışında topun üstüne, oyuncu modunda bakış yönünün arkasına geçer", () => {

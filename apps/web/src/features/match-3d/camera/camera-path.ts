@@ -6,12 +6,22 @@ export type CameraVector = readonly [x: number, vertical: number, z: number];
 export interface CameraPose {
   position: CameraVector;
   target: CameraVector;
+  velocity?: { position: CameraVector; target: CameraVector };
 }
 
 export interface CameraContext {
   actorPosition?: PitchPoint;
   actorDirection?: PitchPoint;
   replayGoal?: ScriptAction;
+}
+
+export const BROADCAST_POSITION = [0, 21, 41] as const;
+const still = [0, 0, 0] as const;
+
+function outsideDeadZone(value: number, radius: number): number {
+  const distance = Math.abs(value) - radius;
+  if (distance <= 0) return 0;
+  return Math.sign(value) * distance * distance / (distance + 1);
 }
 
 export function getCameraPose(
@@ -34,7 +44,7 @@ export function getCameraPose(
     return { position: [end * 66, 13, 8], target: [x, 1, z] };
   }
 
-  if (action?.kind === "goal") {
+  if (action?.kind === "goal" && mode !== "broadcast") {
     return { position: [actorX + 4, 3.5, actorZ + 6], target: [actorX, 1.2, actorZ] };
   }
 
@@ -56,15 +66,38 @@ export function getCameraPose(
     };
   }
 
-  return { position: [x, 32 * zoom, z + 45 * zoom], target: [x, 0, z] };
+  const goal = action?.kind === "goal" || action?.kind === "celebration";
+  const attack = action?.side === "home" ? 1 : action?.side === "away" ? -1 : 0;
+  const focusX = outsideDeadZone(goal ? actorX : x, 2);
+  const focusZ = outsideDeadZone(goal ? actorZ : z, 3);
+  const scale = goal ? 0.74 : action?.kind === "penalty" ? 0.86 : zoom;
+  return {
+    position: [focusX, BROADCAST_POSITION[1] * scale, BROADCAST_POSITION[2] * scale + Math.max(0, focusZ)],
+    target: [focusX + attack * 3, 0, focusZ * 0.8],
+  };
 }
 
 export function smoothCameraPose(previous: CameraPose, next: CameraPose, deltaSeconds: number): CameraPose {
-  const amount = 1 - Math.exp(-5 * Math.max(0, deltaSeconds));
-  const blend = (from: CameraVector, to: CameraVector): CameraVector => [
-    from[0] + (to[0] - from[0]) * amount,
-    from[1] + (to[1] - from[1]) * amount,
-    from[2] + (to[2] - from[2]) * amount,
-  ];
-  return { position: blend(previous.position, next.position), target: blend(previous.target, next.target) };
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return previous;
+  const time = Math.min(deltaSeconds, 0.1);
+  const frequency = 7;
+  const decay = Math.exp(-frequency * time);
+  const spring = (from: CameraVector, to: CameraVector, speed: CameraVector) => {
+    const axes = ([0, 1, 2] as const).map((axis) => {
+      const offset = from[axis] - to[axis];
+      const impulse = speed[axis] + frequency * offset;
+      return {
+        value: to[axis] + (offset + impulse * time) * decay,
+        velocity: (speed[axis] - frequency * impulse * time) * decay,
+      };
+    });
+    return {
+      value: [axes[0].value, axes[1].value, axes[2].value] as const,
+      velocity: [axes[0].velocity, axes[1].velocity, axes[2].velocity] as const,
+    };
+  };
+  const position = spring(previous.position, next.position, previous.velocity?.position ?? still);
+  const target = spring(previous.target, next.target, previous.velocity?.target ?? still);
+  return { position: position.value, target: target.value,
+    velocity: { position: position.velocity, target: target.velocity } };
 }

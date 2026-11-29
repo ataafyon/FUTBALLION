@@ -34,37 +34,34 @@ const box = (at: Vector, size: Vector, finish: Finish): Part => ({ at, size, fin
 
 // The figure faces +Z. Its anatomical left is +X.
 const arm = (side: "L" | "R", gloves: boolean): Joint => ({
-  at: [side === "L" ? 0.36 : -0.36, 0.49, 0],
+  at: [side === "L" ? 0.245 : -0.245, 0.43, 0],
   angle: `shoulder${side}`,
   parts: [
-    box([0, 0, 0], [0.21, 0.18, 0.27], "secondary"),
-    box([0, -0.15, 0], [0.15, 0.2, 0.17], "primary"),
+    box([0, -0.06, 0], [0.155, 0.25, 0.18], "primary"),
   ],
   children: [{
     at: [0, -0.29, 0],
     angle: `elbow${side}`,
     parts: [
-      box([0, 0, 0], [0.12, 0.1, 0.13], "dark"),
-      box([0, -0.12, 0], [0.14, 0.18, 0.16], "metal"),
-      box([0, -0.24, 0.01], gloves ? [0.21, 0.18, 0.23] : [0.13, 0.12, 0.15], gloves ? "glove" : "dark"),
+      box([0, -0.08, 0], [0.105, 0.25, 0.12], "metal"),
+      box([0, -0.23, 0.01], gloves ? [0.14, 0.16, 0.16] : [0.095, 0.125, 0.105], gloves ? "glove" : "metal"),
     ],
   }],
 });
 
 const leg = (side: "L" | "R"): Joint => ({
-  at: [side === "L" ? 0.145 : -0.145, 0.91, 0],
+  at: [side === "L" ? 0.105 : -0.105, 0.91, 0],
   angle: `hip${side}`,
   parts: [
-    box([0, 0, 0], [0.2, 0.15, 0.22], "dark"),
-    box([0, -0.2, 0], [0.22, 0.29, 0.24], "secondary"),
+    box([0, -0.13, 0], [0.19, 0.36, 0.21], "secondary"),
+    box([0, -0.34, 0], [0.14, 0.16, 0.16], "metal"),
   ],
   children: [{
     at: [0, -0.4, 0],
     angle: `knee${side}`,
     parts: [
-      box([0, 0, 0], [0.17, 0.13, 0.18], "metal"),
-      box([0, -0.22, 0], [0.17, 0.31, 0.18], "primary"),
-      box([0, -0.445, 0.065], [0.2, 0.13, 0.33], "dark"),
+      box([0, -0.19, 0], [0.135, 0.43, 0.15], "primary"),
+      box([0, -0.455, 0.055], [0.145, 0.11, 0.265], "dark"),
     ],
   }],
 });
@@ -97,26 +94,23 @@ function backNumber(number: number): Part[] {
 export function createFigure(role: MechRole, number?: number): Joint {
   return {
     at: [0, 0, 0],
-    parts: [box([0, 0.99, 0], [0.48, 0.19, 0.31], "secondary")],
+    parts: [box([0, 0.94, 0], [0.38, 0.22, 0.26], "secondary")],
     children: [
       {
         at: [0, 1.04, 0],
         angle: "torsoLean",
         parts: [
-          box([0, 0.3, 0], [0.55, 0.54, 0.36], "primary"),
-          box([0, 0.52, 0.013], [0.54, 0.095, 0.36], "secondary"),
-          box([0, 0.29, 0.182], [0.27, 0.064, 0.017], "secondary"),
+          box([0, 0.23, 0], [0.45, 0.53, 0.35], "primary"),
           ...(role !== "referee" && number !== undefined ? backNumber(number) : []),
         ],
         children: [
           {
-            at: [0, 0.59, 0],
+            at: [0, 0.51, 0],
             angle: "head",
             parts: [
-              box([0, 0, 0], [0.15, 0.13, 0.15], "dark"),
-              box([0, 0.2, 0], [0.34, 0.31, 0.31], "metal"),
-              box([0, 0.22, 0.161], [0.3, 0.14, 0.03], "dark"),
-              box([0, 0.226, 0.179], [0.23, 0.026, 0.011], "secondary"),
+              box([0, 0, 0], [0.12, 0.15, 0.12], "metal"),
+              box([0, 0.13, 0], [0.205, 0.24, 0.21], "metal"),
+              box([0, 0.217, -0.017], [0.205, 0.066, 0.19], "dark"),
             ],
           },
           arm("L", role === "goalkeeper"),
