@@ -9,7 +9,7 @@ import { MatchAudio } from "../match-3d/audio/MatchAudio";
 import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useQualityPreference } from "./useQualityPreference";
-import { matchFrame } from "./lib/clock";
+import { matchFrame, matchTimeLabel } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
 import { MatchPitch } from "./MatchPitch";
 import { useMatchClock } from "./useMatchClock";
@@ -47,7 +47,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
         <h2 className="min-w-0 break-words">{script.home.name}</h2>
         <div>
           <p aria-label={`Skor ${frame.score.home} – ${frame.score.away}`} className="text-2xl tabular-nums leading-none">{frame.score.home} – {frame.score.away}</p>
-          <p className="text-sm tabular-nums text-brand-lime">{frame.minute}′</p>
+          <p className="text-sm tabular-nums text-brand-lime">{matchTimeLabel(frame)}</p>
         </div>
         <h2 className="min-w-0 break-words">{script.away.name}</h2>
       </header>
@@ -85,7 +85,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
         <input
           type="range"
           aria-label="Oynatma konumu"
-          aria-valuetext={`${frame.minute}. dakika`}
+          aria-valuetext={`${frame.minute}. dakika, ${frame.second}. saniye`}
           className="min-w-20 flex-1 accent-brand-lime"
           min={0}
           max={clock.limit}

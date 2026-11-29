@@ -46,6 +46,15 @@ describe("matchFrame", () => {
     expect(matchFrame(DEMO_SCRIPT, goal.t)).toMatchObject({ goal: true, score: { home: 0, away: 0 } });
     expect(matchFrame(DEMO_SCRIPT, goal.t + goal.duration)).toMatchObject({ goal: false, score: { home: 1, away: 0 } });
   });
+
+  it("sakin eylem sırasında olay akışına yeni bir satır eklemez", () => {
+    const actions = DEMO_SCRIPT.actions.map((action) =>
+      action.kind === "pass" ? { ...action, highlight: false, commentary: "" } : action);
+    const pass = actions.find((action) => action.kind === "pass")!;
+    const script = { ...DEMO_SCRIPT, actions };
+    expect(matchFrame(script, pass.t).subtitles).toEqual(matchFrame(script, pass.t - 1).subtitles);
+    expect(matchFrame(script, pass.t).action).toBe(pass);
+  });
 });
 
 it("10 saniyede maç ekranına en fazla 50 saat güncellemesi gönderir", () => {

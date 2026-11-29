@@ -1,4 +1,4 @@
-import type { MatchScript, PitchPoint, ScriptAction, ScriptPlayer } from "@futballion/match-script";
+import { ballProgress, type MatchScript, type PitchPoint, type ScriptAction, type ScriptPlayer } from "@futballion/match-script";
 
 export interface PlayerPosition extends PitchPoint {
   /** +x ekseninden +y yönüne, radyan. */
@@ -124,6 +124,13 @@ function possessionAfter(action: ScriptAction, previous: Possession, end: number
     return { owner: action.target, point, since: end };
   if (takingKinds.has(action.kind)) return { owner: action.actor, point, since: end };
   if (action.ball || looseKinds.has(action.kind)) return { point, since: end };
+  return previous;
+}
+
+function possessionDuring(action: ScriptAction | undefined, previous: Possession): Possession {
+  if (action?.kind === "save" && !action.ball && action.actor) {
+    return { owner: action.actor, point: previous.point, since: action.t };
+  }
   return previous;
 }
 
@@ -256,7 +263,7 @@ function compile(script: MatchScript) {
     while (time < until) {
       const nextTime = Math.min(until, time + STEP_MS);
       const ball = action?.ball
-        ? between(action.ball.from, action.ball.to, clamp((time - action.t) / action.duration, 0, 1))
+        ? between(action.ball.from, action.ball.to, ballProgress(action, time))
         : ballAtFoot(possession, ownerIndex === undefined ? undefined : before[ownerIndex], time);
       const after: PitchPoint[] = [];
       const frame = frames.at(-1)!;
@@ -306,9 +313,10 @@ function compile(script: MatchScript) {
       if (actor !== undefined) homes[target] = homes[actor]!;
     }
     const end = Math.min(action.t + action.duration, actions[i + 1]?.t ?? script.durationMs);
-    advance(end, previous, action, actions[i + 1]);
-    const previousOwner = previous.owner === undefined ? undefined : indices.get(previous.owner);
-    const updated = { ...previous, point: ballAtFoot(previous, previousOwner === undefined ? undefined : before[previousOwner], end) };
+    const current = possessionDuring(action, previous);
+    advance(end, current, action, actions[i + 1]);
+    const previousOwner = current.owner === undefined ? undefined : indices.get(current.owner);
+    const updated = { ...current, point: ballAtFoot(current, previousOwner === undefined ? undefined : before[previousOwner], end) };
     const breaksPossession = action.ball || takingKinds.has(action.kind) || looseKinds.has(action.kind);
     const possession = possessionAfter(action, breaksPossession ? updated : previous, end);
     const owner = possession.owner === undefined ? undefined : indices.get(possession.owner);
@@ -375,11 +383,11 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
   });
 
   if (action?.ball && time <= action.t + action.duration) {
-    const p = clamp((time - action.t) / action.duration, 0, 1);
+    const p = ballProgress(action, time);
     return { players, ball: { ...between(action.ball.from, action.ball.to, p), z: 4 * action.ball.height * p * (1 - p) } };
   }
   const completed = !action || time >= action.t + action.duration;
-  const possession = possessions[completed ? actionIndex + 1 : actionIndex]!;
+  const possession = completed ? possessions[actionIndex + 1]! : possessionDuring(action, possessions[actionIndex]!);
   const owner = possession.owner === undefined ? undefined : players[possession.owner];
   const ball = ballAtFoot(possession, owner, time);
   return { players, ball: { x: ball.x, y: ball.y, z: 0 } };

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { simulateMatch } from "@futballion/engine";
 import type { MatchResult } from "@futballion/shared";
 import { DEMO_SCRIPT } from "../demo";
-import { validateScript } from "../timeline";
+import { matchTimeAt, validateScript } from "../timeline";
 import { buildScript } from "./buildScript";
 
 const result: MatchResult = {
@@ -38,6 +38,8 @@ describe("buildScript", () => {
       const script = buildScript(simulated, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
       expect(validateScript(script)).toEqual([]);
       expect(script.actions.at(-1)?.score).toEqual({ home: simulated.homeGoals, away: simulated.awayGoals });
+      expect(script.durationMs).toBeGreaterThanOrEqual(180_000);
+      expect(script.durationMs).toBeLessThanOrEqual(540_000);
     }
   });
 
@@ -63,7 +65,8 @@ describe("buildScript", () => {
     const script = build();
     expect(validateScript(script)).toEqual([]);
     expect(script.matchId).toBe("canli-mac");
-    expect(script.durationMs).toBe(5_400_000);
+    expect(script.durationMs).toBeGreaterThanOrEqual(3 * 60_000);
+    expect(script.durationMs).toBeLessThanOrEqual(9 * 60_000);
     expect(script.actions[0]?.kind).toBe("kickoff");
     expect(script.actions.at(-1)?.kind).toBe("full_time");
     let end = 0;
@@ -72,16 +75,68 @@ describe("buildScript", () => {
       expect(action.t).toBeCloseTo(end);
       end = action.t + action.duration;
       if (!action.ball) continue;
-      if (action.kind !== "kickoff" && action.kind !== "free_kick") {
+      if (action.kind !== "kickoff" && action.kind !== "free_kick" && action.kind !== "corner") {
         expect(action.ball.from).toEqual(ball);
       }
       ball = action.ball.to;
     }
     expect(end).toBeCloseTo(script.durationMs);
-    const quiet = script.actions.filter((action) => action.minute === 70).map((action) => action.kind);
-    expect(quiet).toContain("pass");
-    expect(quiet).toContain("dribble");
     expect(script.actions.some((action) => action.kind === "interception")).toBe(true);
+  });
+
+  it("sakin dakikaları 2000 ms içinde bir veya iki sessiz hareketle oynatır", () => {
+    const script = build();
+    const quietMinutes = new Set(script.actions.filter((action) => !action.highlight).map((action) => action.minute));
+    expect(quietMinutes.size).toBeGreaterThan(0);
+    for (const minute of quietMinutes) {
+      const actions = script.actions.filter((action) => action.minute === minute);
+      expect(actions.length).toBeGreaterThanOrEqual(1);
+      expect(actions.length).toBeLessThanOrEqual(2);
+      expect(actions.reduce((total, action) => total + action.duration, 0)).toBe(2000);
+      for (const action of actions) {
+        expect(action).toMatchObject({ highlight: false, commentary: "", ball: expect.any(Object) });
+        expect(["pass", "dribble"]).toContain(action.kind);
+      }
+    }
+  });
+
+  it("topun uçuş süresini pas, orta ve şut hızlarından hesaplar", () => {
+    const events: MatchResult["events"] = [
+      ...result.events,
+      { type: "chance", minute: 1, teamId: "karakartal", playerId: "away-11" },
+      { type: "corner", minute: 69, teamId: "yildiz", playerId: "home-7" },
+      { type: "chance", minute: 69, teamId: "yildiz", playerId: "home-10", setPiece: "corner" },
+    ];
+    const { actions } = buildScript({ ...result, events }, DEMO_SCRIPT, DEMO_SCRIPT.players, 158);
+    const speeds = { pass: [12, 18], long_ball: [18, 22], corner: [18, 22],
+      dribble: [5, 7], shot: [24, 32], header: [24, 32] };
+    for (const [kind, [min, max]] of Object.entries(speeds)) {
+      const moves = actions.filter((action) => action.highlight && action.kind === kind && action.ball);
+      expect(moves.length, kind).toBeGreaterThan(0);
+      for (const { ball, duration, windupMs = 0 } of moves) {
+        const speed = 1000 * Math.hypot(ball!.to.x - ball!.from.x, ball!.to.y - ball!.from.y) / (duration - windupMs);
+        expect(speed).toBeGreaterThanOrEqual(min!);
+        expect(speed).toBeLessThanOrEqual(max!);
+        if (kind === "long_ball" || kind === "corner") expect(ball!.height).toBeGreaterThan(0);
+      }
+    }
+    const corner = actions.findIndex((action) => action.kind === "corner");
+    expect(actions[corner + 1]).toMatchObject({ kind: "header", actor: actions[corner]?.target });
+  });
+
+  it("önemli anda saniyeleri gerçek hızda gösterir, saat geri gitmez", () => {
+    const script = build();
+    const celebration = script.actions.find((action) => action.kind === "celebration")!;
+    expect(celebration.duration).toBe(6000);
+    const start = matchTimeAt(script, celebration.t);
+    expect(matchTimeAt(script, celebration.t + 3000)).toEqual({ ...start, second: start.second + 3 });
+    let last = 0;
+    for (let ms = 0; ms <= script.durationMs; ms += 100) {
+      const { minute, second } = matchTimeAt(script, ms);
+      const time = minute * 60 + second;
+      expect(time).toBeGreaterThanOrEqual(last);
+      last = time;
+    }
   });
 
   it("kart ve sakatlıkları işler, oyuncuları sonraki eylemlerden çıkarır", () => {
@@ -96,13 +151,6 @@ describe("buildScript", () => {
       const id = actions[index]?.actor;
       expect(actions.slice(index + 1).some((action) => action.actor === id || action.target === id)).toBe(false);
     }
-    const corners = actions.filter((action) => action.kind === "corner");
-    expect(corners.length).toBeGreaterThan(0);
-    for (const corner of corners) {
-      const header = actions[actions.indexOf(corner) + 1];
-      expect(header?.kind).toBe("header");
-      expect(header?.actor).toBe(corner.target);
-    }
   });
 
   it("aynı tohumla aynı senaryoyu üretir ve hız yalnızca süreyi değiştirir", () => {
@@ -111,8 +159,12 @@ describe("buildScript", () => {
     expect(build(1, 159).actions).not.toEqual(normal.actions);
     expect(build(2)).toEqual({
       ...normal,
+      speed: 2,
       durationMs: normal.durationMs / 2,
-      actions: normal.actions.map((action) => ({ ...action, t: action.t / 2, duration: action.duration / 2 })),
+      actions: normal.actions.map((action) => ({
+        ...action, t: action.t / 2, duration: action.duration / 2,
+        ...(action.windupMs !== undefined && { windupMs: action.windupMs / 2 }),
+      })),
     });
     expect(() => build(0)).toThrow(RangeError);
   });
