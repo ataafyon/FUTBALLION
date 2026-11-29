@@ -52,6 +52,11 @@ export function filterByPosition(players: readonly Player[], position: Position 
   return position === "ALL" ? [...players] : players.filter((p) => p.position === position);
 }
 
+/** Ekranda gösterilen özellik değeri. Antrenman özellikleri küsuratlı yapar; tam sayı gösterilir. */
+export function shownAttribute(value: number): number {
+  return Math.round(value);
+}
+
 /** Her özellik grubunun ortalaması (yuvarlanmış). Maç gücü değil, sadece özet. */
 export function groupAverages(attributes: PlayerAttributes): Record<AttributeGroup, number> {
   const result = {} as Record<AttributeGroup, number>;

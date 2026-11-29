@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STARTING_ATTRIBUTE, STARTING_ATTRIBUTES, SQUAD_SIZE_AT_CREATION } from "@futballion/shared";
 import { quickFillSquad } from "../../team-builder/lib/quick-fill";
 import { draftToPlayers } from "../../team-builder/lib/to-players";
-import { averageAge, filterByPosition, groupAverages, sortPlayers } from "./squad";
+import { averageAge, filterByPosition, groupAverages, shownAttribute, sortPlayers } from "./squad";
 
 const players = draftToPlayers(quickFillSquad(11), "club");
 
@@ -52,6 +52,13 @@ describe("kadro yardımcıları", () => {
     const avg = groupAverages(STARTING_ATTRIBUTES);
     expect(Object.values(avg).every((v) => v === STARTING_ATTRIBUTE)).toBe(true);
     expect(groupAverages({ ...STARTING_ATTRIBUTES, pace: 80, strength: 50, stamina: 50 }).physical).toBe(60);
+  });
+
+  it("antrenmanla küsuratlı olan özelliği ekranda tam sayı gösterir", () => {
+    expect(shownAttribute(50.09023409506306)).toBe(50);
+    expect(shownAttribute(52.5)).toBe(53);
+    expect(shownAttribute(49.6)).toBe(50);
+    expect(shownAttribute(50)).toBe(50);
   });
 
   it("ortalama yaşı bir ondalıkla verir", () => {

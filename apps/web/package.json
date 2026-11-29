@@ -14,6 +14,7 @@
     "@futballion/achievements": "workspace:*",
     "@futballion/bot-manager": "workspace:*",
     "@futballion/commentary": "workspace:*",
+    "@futballion/economy": "workspace:*",
     "@futballion/engine": "workspace:*",
     "@futballion/facilities": "workspace:*",
     "@futballion/league": "workspace:*",
