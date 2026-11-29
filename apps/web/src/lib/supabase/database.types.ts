@@ -79,6 +79,8 @@ export type Database = {
           id: string;
           kickoff_at: string;
           league_id: string;
+          /** Sunucunun maçı oynadığı an; canlı yayın buradan başlar. */
+          played_at: string | null;
           result: MatchResult | null;
           round: number;
           season: number;
@@ -91,6 +93,7 @@ export type Database = {
           id?: string;
           kickoff_at: string;
           league_id: string;
+          played_at?: string | null;
           result?: MatchResult | null;
           round: number;
           season: number;
