@@ -1,5 +1,7 @@
 import type { MatchScript, ScriptAction } from "@futballion/match-script";
-import { ballAt, actionProgress } from "./lib/clock";
+import { positionsAt } from "@futballion/match-motion";
+import { PITCH_LENGTH, PITCH_WIDTH } from "../match-3d/scene/geometry";
+import { actionProgress } from "./lib/clock";
 
 export interface MatchSceneProps {
   script: MatchScript;
@@ -8,7 +10,7 @@ export interface MatchSceneProps {
 }
 
 export function MatchPitch({ script, position, action }: MatchSceneProps) {
-  const ball = ballAt(script, action, position);
+  const { ball, players } = positionsAt(script, position);
 
   return (
     <div className="relative aspect-[105/68] h-full max-w-full overflow-hidden rounded-md border border-brand-silver/50 bg-brand-deep" aria-hidden="true">
@@ -17,7 +19,8 @@ export function MatchPitch({ script, position, action }: MatchSceneProps) {
       <div className="absolute left-0 top-[20%] h-[60%] w-[16%] border-y border-r border-brand-silver/50" />
       <div className="absolute right-0 top-[20%] h-[60%] w-[16%] border-y border-l border-brand-silver/50" />
       {script.players.map((player) => {
-        const activeAction = action && player.id === action.actor && position < action.t + action.duration
+        const point = players[player.id];
+        const activeAction = action && player.id === action.actor && position >= action.t && position < action.t + action.duration
           ? action
           : undefined;
         const progress = activeAction ? actionProgress(activeAction, position) : 0;
@@ -26,8 +29,8 @@ export function MatchPitch({ script, position, action }: MatchSceneProps) {
             key={player.id}
             className={`absolute grid aspect-square w-[4%] -translate-1/2 place-items-center rounded-sm border border-brand-charcoal text-[clamp(5px,1.5vw,12px)] font-bold leading-none text-brand-charcoal ${player.side === "home" ? "bg-brand-lime" : "bg-brand-silver"} ${activeAction ? "z-10 ring-2 ring-brand-lime" : ""}`}
             style={{
-              left: `${player.home.x / 105 * 100}%`,
-              top: `${player.home.y / 68 * 100}%`,
+              left: `${point.x / PITCH_LENGTH * 100}%`,
+              top: `${point.y / PITCH_WIDTH * 100}%`,
               scale: 1 + progress * 0.45,
             }}
           >
@@ -37,7 +40,7 @@ export function MatchPitch({ script, position, action }: MatchSceneProps) {
       })}
       <span
         className="absolute z-20 aspect-square w-[2%] -translate-1/2 rounded-full border border-brand-charcoal bg-brand-silver"
-        style={{ left: `${ball.x / 105 * 100}%`, top: `${ball.y / 68 * 100}%` }}
+        style={{ left: `${ball.x / PITCH_LENGTH * 100}%`, top: `${ball.y / PITCH_WIDTH * 100}%` }}
       />
     </div>
   );
