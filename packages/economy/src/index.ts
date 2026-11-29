@@ -17,7 +17,11 @@ export function matchdayIncome(club: Pick<Club, "facilities">, isHome: boolean, 
 /** Bir lig haftasında, tek maç günü için ödenen toplam kadro maaşı. */
 export function weeklyWages(players: readonly WagePlayer[]): number {
   return players.reduce((total, player) => {
-    if (player.salary !== 0) return total + player.salary;
+    if (!Number.isFinite(player.salary) || player.salary < 0) {
+      throw new RangeError("Oyuncu maaşı geçersiz: eksi veya sayı olmayan maaş olamaz.");
+    }
+    // GAME_DESIGN §12: pozitif maaş aynen ödenir, 0 ise yaş tablosundaki varsayılan kullanılır.
+    if (player.salary > 0) return total + player.salary;
     const band = balance.wageBands.find(({ maxAge }) => player.age <= maxAge);
     if (!band) throw new RangeError("Oyuncu yaşı geçersiz.");
     return total + (band.min + band.max) / 2;
