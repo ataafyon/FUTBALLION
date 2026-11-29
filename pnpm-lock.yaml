@@ -205,9 +205,15 @@ importers:
       '@futballion/facilities':
         specifier: workspace:*
         version: link:../../packages/facilities
+      '@futballion/kits':
+        specifier: workspace:*
+        version: link:../../packages/kits
       '@futballion/league':
         specifier: workspace:*
         version: link:../../packages/league
+      '@futballion/match-motion':
+        specifier: workspace:*
+        version: link:../../packages/match-motion
       '@futballion/match-script':
         specifier: workspace:*
         version: link:../../packages/match-script

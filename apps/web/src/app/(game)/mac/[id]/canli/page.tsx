@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LiveMatch } from "@/features/live-match-data/LiveMatch";
+import { LiveMatch } from "@/features/live-match/LiveMatch";
+import { LiveMatch as WaitingMatch } from "@/features/live-match-data/LiveMatch";
 import { loadLiveMatch } from "@/features/live-match-data/load-live-match";
 import { MatchReport } from "@/features/match-report/components/MatchReport";
 
@@ -14,7 +15,10 @@ export default async function LiveMatchPage({ params, searchParams }: {
   if (!match) notFound();
 
   const { report, ...live } = match;
-  if (!showReport) return <LiveMatch key={id} {...live} />;
+  if (!showReport) {
+    if (!live.hasResult || live.serverNowMs < live.kickoffMs) return <WaitingMatch key={id} {...live} />;
+    return <LiveMatch key={id} script={live.script} startAt={live.kickoffMs} serverNow={live.serverNowMs} reportHref="?rapor=1" />;
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 text-brand-silver">

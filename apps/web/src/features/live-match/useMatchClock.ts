@@ -5,32 +5,35 @@ import type { MatchScript } from "@futballion/match-script";
 import { livePosition, playbackPosition, type Playback, type PlaybackRate } from "./lib/clock";
 
 /** startAt, Unix başlangıç zamanı (milisaniye). Verilmezse senaryo yerel olarak oynar. */
-export function useMatchClock(script: MatchScript, { startAt }: { startAt?: number } = {}) {
+export function useMatchClock(script: MatchScript, { startAt, serverNow }: { startAt?: number; serverNow?: number } = {}) {
   const [clock, setClock] = useState<{
     script: MatchScript;
     startAt?: number;
+    serverNow?: number;
+    offset: number;
     now: number;
     playback: Playback;
   }>();
 
-  const current = clock && clock.script === script && clock.startAt === startAt ? clock : undefined;
+  const current = clock && clock.script === script && clock.startAt === startAt && clock.serverNow === serverNow ? clock : undefined;
   const { durationMs } = script;
 
   useEffect(() => {
+    const offset = serverNow === undefined ? 0 : serverNow - Date.now();
     let frame = requestAnimationFrame(function tick() {
-      const now = Date.now();
+      const now = Date.now() + offset;
       setClock((previous) =>
-        previous && previous.script === script && previous.startAt === startAt
+        previous && previous.script === script && previous.startAt === startAt && previous.serverNow === serverNow
           ? previous.now === now ? previous : { ...previous, now }
           : {
-              script, startAt, now,
+              script, startAt, serverNow, now, offset,
               playback: { position: 0, anchoredAt: now, rate: 1, playing: true, followingLive: startAt !== undefined },
             },
       );
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [script, startAt]);
+  }, [script, startAt, serverNow]);
 
   const position = current ? playbackPosition(current.playback, durationMs, current.now, startAt) : 0;
   const limit = startAt === undefined ? durationMs : current ? livePosition(durationMs, startAt, current.now) : 0;
@@ -38,9 +41,9 @@ export function useMatchClock(script: MatchScript, { startAt }: { startAt?: numb
   const playing = Boolean(current?.playback.playing && position < durationMs);
 
   function update(change: (playback: Playback, position: number, now: number) => Partial<Playback>) {
-    const now = Date.now();
     setClock((previous) => {
-      if (!previous || previous.script !== script || previous.startAt !== startAt) return previous;
+      if (!previous || previous.script !== script || previous.startAt !== startAt || previous.serverNow !== serverNow) return previous;
+      const now = Date.now() + previous.offset;
       const position = playbackPosition(previous.playback, durationMs, now, startAt);
       return {
         ...previous, now,
@@ -56,7 +59,7 @@ export function useMatchClock(script: MatchScript, { startAt }: { startAt?: numb
     togglePlaying: () => update((playback, position) => ({
       playing: !playback.playing || position >= durationMs,
       followingLive: false,
-      position: position >= durationMs && startAt === undefined ? 0 : position,
+      position: position >= durationMs ? 0 : position,
     })),
     setRate: (rate: PlaybackRate) => update(() => ({ rate, followingLive: false })),
     seek: (target: number) => update((playback, position, now) => ({
