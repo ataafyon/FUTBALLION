@@ -158,7 +158,7 @@ function Comparison({ a, b }: { a: Player; b: Player }) {
                   <div className="mb-1 text-center text-xs">{row.label}</div>
                   <div className="grid grid-cols-[1fr_3rem_1fr] items-center gap-2 text-sm tabular-nums">
                     <div className="flex items-center gap-2 text-brand-lime">
-                      <span>{row.a}</span>
+                      <span>{row.shownA}</span>
                       <div aria-hidden="true" className="flex h-2 flex-1 justify-end overflow-hidden rounded-full bg-brand-charcoal">
                         <span className="rounded-full bg-brand-lime" style={{ width: `${row.a}%` }} />
                       </div>
@@ -168,7 +168,7 @@ function Comparison({ a, b }: { a: Player; b: Player }) {
                       <div aria-hidden="true" className="flex h-2 flex-1 overflow-hidden rounded-full bg-brand-charcoal">
                         <span className="rounded-full bg-brand-silver" style={{ width: `${row.b}%` }} />
                       </div>
-                      <span>{row.b}</span>
+                      <span>{row.shownB}</span>
                     </div>
                   </div>
                 </li>
