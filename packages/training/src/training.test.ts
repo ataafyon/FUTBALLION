@@ -44,6 +44,15 @@ describe("applyTraining", () => {
     }
   });
 
+  it("antrenman sahası seviye 10'da tesis ekranında yazan 1,45 kat gelişimi verir", () => {
+    const growth = (level: number) =>
+      applyTraining(player, { ...options, trainingGroundLevel: level }).attributes.passing
+        - player.attributes.passing;
+    // @futballion/facilities trainingMultiplier(10) = 1 + 9 × 0,05
+    expect(growth(10) / growth(1)).toBeCloseTo(1.45, 10);
+    expect(growth(5) / growth(1)).toBeCloseTo(1.2, 10);
+  });
+
   it("odak, tesis seviyesi ve maç süresi gelişimi artırır", () => {
     const baseline = applyTraining(player, options);
     const physical = applyTraining(player, { ...options, focus: "physical" });
