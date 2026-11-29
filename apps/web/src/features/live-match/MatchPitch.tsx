@@ -1,10 +1,11 @@
 "use client";
 
 import { positionsAt } from "@futballion/match-motion";
-import { actionAt, type MatchScript } from "@futballion/match-script";
+import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { memo, useEffect, useRef } from "react";
 import { PITCH_LENGTH, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { actionProgress } from "./lib/clock";
+import { ballRelease, stagedBallAt } from "./lib/staging";
 
 function move(marker: HTMLSpanElement, x: number, y: number) {
   marker.style.left = x / PITCH_LENGTH * 100 + "%";
@@ -24,6 +25,8 @@ export const MatchPitch = memo(function MatchPitch({ script, readPosition }: {
     const ballMarker = pitch.querySelector<HTMLSpanElement>("[data-ball]");
     let frame: number;
     let previous = NaN;
+    let stagedAction: ScriptAction | undefined;
+    let release: ReturnType<typeof ballRelease>;
     function draw() {
       const position = readPosition();
       if (position !== previous) {
@@ -42,7 +45,14 @@ export const MatchPitch = memo(function MatchPitch({ script, readPosition }: {
           marker.classList.toggle("ring-2", active);
           marker.classList.toggle("ring-brand-lime", active);
         }
-        if (ballMarker) move(ballMarker, motion.ball.x, motion.ball.y);
+        if (ballMarker) {
+          if (stagedAction !== action) {
+            stagedAction = action;
+            release = ballRelease(script, action);
+          }
+          const ball = stagedBallAt(script, action, position, motion.ball, release);
+          move(ballMarker, ball.x, ball.y);
+        }
       }
       frame = requestAnimationFrame(draw);
     }
