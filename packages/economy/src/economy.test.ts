@@ -39,6 +39,13 @@ describe("Kulüp finansı", () => {
     expect(weeklyWages([])).toBe(0);
   });
 
+  it("eksi veya geçersiz maaşı reddeder (maaş gelire dönüşmez)", () => {
+    for (const salary of [-5_000, -0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => weeklyWages([{ age: 20, salary }])).toThrow(RangeError);
+    }
+    expect(weeklyWages([{ age: 20, salary: 1 }])).toBe(1);
+  });
+
   it("Sezon ödülünü kademeye ve sıraya göre verir", () => {
     expect(seasonEndPrize(1, 1)).toBe(300_000);
     expect(seasonEndPrize(2, 16)).toBe(90_000);

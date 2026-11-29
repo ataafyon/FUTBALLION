@@ -12,8 +12,9 @@ export async function getManagedTacticsClub() {
   if (authError && authError.name !== "AuthSessionMissingError") throw authError;
   if (!data.user) return null;
 
+  // Kadro, fikstür ve puan durumu gibi en eski üyeliği kullanır.
   const { data: club, error } = await supabase.from("clubs").select("id")
-    .eq("manager_id", data.user.id).order("id").limit(1).maybeSingle();
+    .eq("manager_id", data.user.id).order("created_at").order("id").limit(1).maybeSingle();
   if (error) throw error;
   return club ? { supabase, clubId: club.id } : null;
 }
