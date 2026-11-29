@@ -30,6 +30,18 @@ describe("simulateMatch", () => {
     expect(goals.filter((e) => e.teamId === "B").length).toBe(r.awayGoals);
   });
 
+  it("atak olayları takımın bakış açısıyla bölge taşır", () => {
+    const { events } = simulateMatch(makeTeam("A", 70), makeTeam("B", 70), 7);
+    const attacks = events.filter(({ type }) => type !== "yellow" && type !== "red" && type !== "injury");
+    expect(attacks.length).toBeGreaterThan(0);
+    for (const { zone, type } of attacks) {
+      expect(zone?.band).toBeGreaterThanOrEqual(type === "goal" ? 5 : 3);
+      expect(zone?.band).toBeLessThanOrEqual(5);
+      expect(zone?.lane).toBeGreaterThanOrEqual(0);
+      expect(zone?.lane).toBeLessThanOrEqual(4);
+    }
+  });
+
   it("güçlü takım çok maçta daha fazla kazanır", () => {
     const strong = makeTeam("S", 85);
     const weak = makeTeam("W", 50);
