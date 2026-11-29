@@ -113,6 +113,14 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 
 Her taktik seçiminin motorda ölçülebilir bir etkisi ve bir bedeli olmalıdır.
 
+**Bölgeli saha — Kesin** (ayrıntı: `docs/decisions/0004-bolgeli-saha-ve-dizilisler.md`)
+- Saha 30 bölgedir: 6 şerit × 5 koridor.
+- Oyuncunun 14 detaylı rolü vardır, örneğin stoper, sol bek, ön libero, 10 numara, kanat, santrfor.
+- Her diziliş, 11 yerin rolünü ve bölgesini tanımlar. Motor oyuncuyu **dizilişteki yerine** göre oynatır.
+- Mevkisinde oynamayan oyuncunun gücü düşer.
+- Bölge gücü bir toplamdır: boş bırakılan bölge zayıftır.
+- İlk 11'in 1. yeri her zaman bir kalecidir.
+
 ## 10. Tesisler — Kesin: tesis yönetimi var
 Her kulüp tüm tesislere **seviye 1** ile başlar. Herkes eşittir.
 
