@@ -8,9 +8,13 @@ export interface ChatHistoryEntry {
   readonly sentAt: number;
 }
 
+// Görünmez karakterler: biçim karakterleri (sıfır genişlikli boşluk, birleştiriciler, BOM…),
+// Hangul dolgu harfleri ve Braille boşluğu. Sadece boşluk kontrolünde yok sayılır; mesaj değişmez.
+const INVISIBLE = /[\p{Cf}ᅟᅠㅤﾠ⠀]/gu;
+
 export function validateMessage(text: string): MessageResult {
   const normalized = text.normalize("NFC");
-  if (!normalized.trim()) {
+  if (!normalized.replace(INVISIBLE, "").trim()) {
     return { ok: false, message: "Mesaj boş olamaz." };
   }
   if ([...normalized].length > 280) {
