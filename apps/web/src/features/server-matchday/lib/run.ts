@@ -2,6 +2,7 @@ import { chooseLineup, chooseTactic } from "@futballion/bot-manager";
 import { simulateMatchWithTactics, teamStrength } from "@futballion/engine";
 import { buildMatchTeam } from "@futballion/matchday";
 import type { Fixture, MatchResult, Player, Tactic, Team } from "@futballion/shared";
+import { isAvailable, resolveMatchTactic } from "./lineup";
 
 export interface MatchClub {
   id: string;
@@ -20,13 +21,14 @@ export interface MatchdayStore {
 }
 
 function prepareSide(club: MatchClub) {
-  const side = buildMatchTeam(club, club.players, club.isBot ? undefined : club.tactic);
+  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, club.players, club.tactic);
+  const side = buildMatchTeam(club, club.players, tactic);
   const eligible = club.players.filter((player) =>
-    !player.injury && player.suspensionMatches === 0 && player.condition >= 40);
-  if (club.isBot && eligible.length >= 11) {
+    player.clubId === club.id && isAvailable(player) && player.condition >= 40);
+  if (!tactic && eligible.length >= 11) {
     side.team.lineup = chooseLineup(eligible, side.formation ?? "4-4-2");
   }
-  return side;
+  return { side, useBotTactic: !tactic };
 }
 
 // Yerel maç günündeki kondisyon, kart ve sakatlık kuralları.
@@ -81,10 +83,10 @@ export function botInstructions(fixture: Pick<Fixture, "id">, bot: MatchClub, bo
 }
 
 export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub) {
-  const homeSide = prepareSide(home);
-  const awaySide = prepareSide(away);
-  if (home.isBot) homeSide.instructions = botInstructions(fixture, home, homeSide.team, away);
-  if (away.isBot) awaySide.instructions = botInstructions(fixture, away, awaySide.team, home);
+  const { side: homeSide, useBotTactic: useHomeBotTactic } = prepareSide(home);
+  const { side: awaySide, useBotTactic: useAwayBotTactic } = prepareSide(away);
+  if (useHomeBotTactic) homeSide.instructions = botInstructions(fixture, home, homeSide.team, away);
+  if (useAwayBotTactic) awaySide.instructions = botInstructions(fixture, away, awaySide.team, home);
   const result = simulateMatchWithTactics(homeSide, awaySide, fixture.seed);
   return {
     result,

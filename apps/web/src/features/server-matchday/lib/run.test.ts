@@ -2,6 +2,7 @@ import { buildMatchTeam } from "@futballion/matchday";
 import { generateBotClub } from "@futballion/worldgen";
 import { DEFAULT_TEAM_INSTRUCTIONS, type Fixture, type Tactic } from "@futballion/shared";
 import { describe, expect, it, vi } from "vitest";
+import { resolveMatchTactic } from "./lineup";
 import { botInstructions, botTacticSeed, playFixture, publicStrength, runMatchday, type MatchdayStore } from "./run";
 
 const now = new Date("2026-12-01T18:00:00Z");
@@ -19,6 +20,13 @@ function makeClub(id: string, isBot: boolean) {
 
 const home = makeClub("home", false);
 const away = makeClub("away", true);
+const savedTactic: Tactic = {
+  clubId: home.id,
+  formation: "4-3-3",
+  startingEleven: home.players.slice(0, 11).map(({ id }) => id),
+  substitutes: home.players.slice(11, 15).map(({ id }) => id),
+  instructions: { ...DEFAULT_TEAM_INSTRUCTIONS, style: "attacking" },
+};
 
 function makeStore(fixtures: Fixture[]) {
   return {
@@ -36,6 +44,49 @@ function makeStore(fixtures: Fixture[]) {
 }
 
 describe("Sunucu maç günü", () => {
+  it.each([
+    ["başka kulübün oyuncusu", [away.players[0]!.id, ...savedTactic.startingEleven.slice(1)]],
+    ["tekrarlanan oyuncu", [savedTactic.startingEleven[1]!, ...savedTactic.startingEleven.slice(1)]],
+    ["eksik ilk 11", savedTactic.startingEleven.slice(1)],
+  ])("%s içeren taktik yerine bot taktiğini kullanır", (_, startingEleven) => {
+    const tactic = { ...savedTactic, startingEleven };
+    expect(resolveMatchTactic(home.id, [...home.players, ...away.players], tactic)).toBeUndefined();
+    expect(playFixture(fixture, { ...home, tactic }, away)).toEqual(playFixture(fixture, home, away));
+  });
+
+  it("ilk 11 ile çakışan yedek listesini reddeder", () => {
+    const tactic = { ...savedTactic, substitutes: [savedTactic.startingEleven[0]!] };
+    expect(resolveMatchTactic(home.id, home.players, tactic)).toBeUndefined();
+  });
+
+  it("sakat ve cezalı oyuncuları sıradaki uygun yedeklerle değiştirir", () => {
+    const [injured, suspended] = savedTactic.startingEleven;
+    const [injuredReserve, firstReserve, secondReserve, unusedReserve] = savedTactic.substitutes;
+    const players = home.players.map((player) => {
+      if (player.id === injured || player.id === injuredReserve) {
+        return { ...player, injury: { matchesRemaining: 2 } };
+      }
+      if (player.id === suspended) return { ...player, suspensionMatches: 1 };
+      return player;
+    });
+
+    expect(resolveMatchTactic(home.id, players, savedTactic)).toEqual({
+      ...savedTactic,
+      startingEleven: [firstReserve, secondReserve, ...savedTactic.startingEleven.slice(2)],
+      substitutes: [unusedReserve],
+    });
+    const { players: states } = playFixture(fixture, { ...home, players, tactic: savedTactic }, away);
+    const starters = states.filter(({ condition }) => condition === 92).map(({ id }) => id);
+    expect(starters).toEqual(expect.arrayContaining([firstReserve, secondReserve]));
+    expect(starters).not.toContain(injured);
+    expect(starters).not.toContain(suspended);
+
+    const noBench = { ...savedTactic, substitutes: [] };
+    const shortBench = { ...home, players, tactic: noBench };
+    expect(resolveMatchTactic(home.id, players, noBench)).toBeUndefined();
+    expect(playFixture(fixture, shortBench, away)).toEqual(playFixture(fixture, { ...home, players }, away));
+  });
+
   it("saati gelen fikstürü oynatır ve sonraki maça dokunmaz", async () => {
     const due = { ...fixture };
     const future = { ...fixture, id: "future", kickoffAt: "2026-12-03T18:00:00.000Z" };
