@@ -10,6 +10,7 @@ import {
   validateClubInfo,
   validateSquad,
 } from "./rules";
+import { draftToPlayers } from "./to-players";
 import type { ClubDraft } from "./types";
 
 function validDraft(): ClubDraft {
@@ -22,6 +23,19 @@ function validDraft(): ClubDraft {
     players: quickFillSquad(1),
   };
 }
+
+describe("oyuncu modeli", () => {
+  it("eski mevkiden rol türetir ve verilen rolün hattını kullanır", () => {
+    const player = validDraft().players[0]!;
+    const players = draftToPlayers([
+      { ...player, position: "DF" },
+      { ...player, position: "DF", role: "AM" },
+    ], "kulup");
+    expect(players.map(({ position, role }) => [position, role])).toEqual([
+      ["DF", "CB"], ["MF", "AM"],
+    ]);
+  });
+});
 
 describe("hızlı doldur", () => {
   it("tam 25 oyuncu, istenen mevki dağılımı ve geçerli kadro üretir", () => {

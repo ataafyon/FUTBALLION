@@ -3,7 +3,7 @@
 // - Görünür: dünyadaki tüm oyuncular ve kulüpler, açık artırmalar ve teklifler (RLS: "üye okur").
 // - Gizli: rakibin taktiği, maç seed'i ve sonucu, başka kulübün antrenman planı.
 // Bu dosya, bot fonksiyonlarının girdilerini kilitler. Yeni bir girdi eklemek bilinçli bir karar olmalı.
-import { STARTING_ATTRIBUTES, type Club, type Formation, type Player, type Position } from "@futballion/shared";
+import { defaultRoleForPosition, STARTING_ATTRIBUTES, type Club, type Formation, type Player, type Position } from "@futballion/shared";
 import type { Auction, Bid } from "@futballion/transfer";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as botManager from "./index";
@@ -68,7 +68,7 @@ function expectOnly(reads: Set<string>, allowed: readonly string[]) {
 
 function player(id: string, clubId: string, position: Position): Player {
   return {
-    id, clubId, position, firstName: "Ayın", lastName: "Yelova", age: 24, shirtNumber: 1,
+    id, clubId, position, role: defaultRoleForPosition(position), firstName: "Ayın", lastName: "Yelova", age: 24, shirtNumber: 1,
     appearance: { skinTone: 0, hairStyle: 0, hairColor: 0, face: 0 },
     attributes: { ...STARTING_ATTRIBUTES }, condition: 100, morale: 70,
     injury: null, suspensionMatches: 0, yellowCards: 0, salary: 0, contractYears: 3,

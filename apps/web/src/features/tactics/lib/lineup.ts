@@ -1,5 +1,5 @@
 import {
-  ATTRIBUTE_GROUPS, DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS,
+  ATTRIBUTE_GROUPS, DEFAULT_TEAM_INSTRUCTIONS, LEGACY_FORMATIONS,
   type Formation, type Player, type Position, type Tactic,
 } from "@futballion/shared";
 import { instructionKeys, isInstructionValue } from "./instructions";
@@ -18,7 +18,7 @@ export function getSlots(formation: Formation) {
 }
 
 export function createTactic(clubId: string): Tactic {
-  const formation = FORMATIONS[0];
+  const formation = LEGACY_FORMATIONS[0];
   return {
     clubId, formation, startingEleven: getSlots(formation).map(() => ""),
     substitutes: [], instructions: { ...DEFAULT_TEAM_INSTRUCTIONS },
@@ -28,7 +28,7 @@ export function createTactic(clubId: string): Tactic {
 export function validateTactic(value: unknown, clubId: string, players: readonly Player[]): value is Tactic {
   if (!value || typeof value !== "object") return false;
   const { clubId: savedId, formation, startingEleven, substitutes, instructions } = value as Partial<Tactic>;
-  if (savedId !== clubId || !formation || !FORMATIONS.includes(formation) ||
+  if (savedId !== clubId || !formation || !LEGACY_FORMATIONS.some((supported) => supported === formation) ||
     !Array.isArray(startingEleven) || startingEleven.length !== getSlots(formation).length ||
     !Array.isArray(substitutes) || substitutes.length > MAX_SUBSTITUTES ||
     !instructions || !instructionKeys.every((key) => isInstructionValue(key, instructions[key]))) return false;

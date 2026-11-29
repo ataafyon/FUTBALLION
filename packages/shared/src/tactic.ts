@@ -1,9 +1,8 @@
 // Taktik (GAME_DESIGN §9). Şimdilik seviye 1–2; oyuncu talimatları,
 // duran toplar ve maç planı sonraki kartlarda eklenecek.
 
-export type Formation = "4-4-2" | "4-3-3" | "4-2-3-1" | "3-5-2" | "5-3-2" | "4-5-1" | "3-4-3";
-
-export const FORMATIONS: readonly Formation[] = [
+/** Mevcut taktik ekranı ve kayıt doğrulamasının desteklediği dizilişler. */
+export const LEGACY_FORMATIONS = [
   "4-4-2",
   "4-3-3",
   "4-2-3-1",
@@ -11,7 +10,17 @@ export const FORMATIONS: readonly Formation[] = [
   "5-3-2",
   "4-5-1",
   "3-4-3",
-];
+] as const;
+
+export const FORMATIONS = [
+  ...LEGACY_FORMATIONS,
+  "4-1-4-1",
+  "4-1-2-1-2",
+  "5-4-1",
+  "3-4-2-1",
+] as const;
+
+export type Formation = (typeof FORMATIONS)[number];
 
 export type PlayStyle = "attacking" | "balanced" | "defensive";
 export type Intensity = "low" | "medium" | "high";

@@ -26,7 +26,7 @@ const kinds = (flags: { kind: string }[]) => flags.map(({ kind }) => kind);
 describe("valuationsFor", () => {
   it("piyasa değerini @futballion/valuation ile hesaplar", () => {
     const player: Player = {
-      id: "x", clubId: "A", firstName: "Ayın", lastName: "Yelova", position: "MF", age: 24, shirtNumber: 8,
+      id: "x", clubId: "A", firstName: "Ayın", lastName: "Yelova", position: "MF", role: "CM", age: 24, shirtNumber: 8,
       appearance: { skinTone: 0, hairStyle: 0, hairColor: 0, face: 0 }, attributes: { ...STARTING_ATTRIBUTES },
       condition: 100, morale: 70, injury: null, suspensionMatches: 0, yellowCards: 0, salary: 0, contractYears: 3,
     };
