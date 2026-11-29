@@ -1,3 +1,4 @@
+import { ECONOMY_BALANCE } from "@futballion/economy";
 import { describe, expect, it, vi } from "vitest";
 import { planWorldPopulation, writeWorldPopulation, type WorldPopulationWriter } from "./population";
 
@@ -5,6 +6,11 @@ const leagueIds = ["league-1", "league-2", "league-3"];
 const now = new Date("2026-11-28T21:30:00Z");
 
 describe("dünya doldurma", () => {
+  it("her bot kulübü ekonomideki ortak başlangıç bütçesiyle başlar (eşit başlangıç)", () => {
+    const { clubs } = planWorldPopulation("world", leagueIds, 126, now);
+    expect(clubs.every(({ budget }) => budget === ECONOMY_BALANCE.startingBudget)).toBe(true);
+  });
+
   it("48 kulüp, 1200 oyuncu ve 720 maç yazar, veritabanındaki kulüp kimliklerini kullanır", async () => {
     const plan = planWorldPopulation("world", leagueIds, 126, now);
     const ids = new Map(plan.clubs.map(({ id }, index) => [id, `stored-${index}`]));
