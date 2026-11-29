@@ -17,7 +17,7 @@ import { DEFAULT_EXTRAS, loadAvatarStore, resolveExtras, type AvatarExtras } fro
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { loadClub, loadDraft, type SavedClub } from "@/features/team-builder/lib/storage";
 import type { SquadClub } from "./lib/load-remote-squad";
-import { averageAge, filterByPosition, fullName, groupAverages, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
+import { averageAge, filterByPosition, fullName, groupAverages, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
 
 const POSITION_BADGE: Record<Position, string> = {
   GK: "bg-brand-charcoal text-brand-silver border-brand-green/60",
@@ -30,10 +30,10 @@ function Bar({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex items-center gap-2 text-xs">
       <span className="w-28 shrink-0 text-brand-silver/80">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={1} aria-valuemax={100}>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal" role="meter" aria-label={label} aria-valuenow={shownAttribute(value)} aria-valuemin={1} aria-valuemax={100}>
         <div className="h-full rounded-full bg-brand-lime" style={{ width: `${value}%` }} />
       </div>
-      <span className="w-7 text-right font-mono text-brand-silver">{value}</span>
+      <span className="w-7 text-right font-mono text-brand-silver">{shownAttribute(value)}</span>
     </div>
   );
 }
