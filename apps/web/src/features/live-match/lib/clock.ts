@@ -1,4 +1,4 @@
-import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
+import { actionAt, ballProgress, matchTimeAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
 
 export type PlaybackRate = 1 | 2 | 4;
 
@@ -21,10 +21,10 @@ export function playbackPosition(playback: Playback, duration: number, now: numb
   return Math.min(limit, Math.max(0, playback.position + elapsed));
 }
 
-export function matchFrame(script: MatchScript, position: number) {
+export function matchFrame(script: MatchScript, position: number, subtitleCount = 3) {
   const action = actionAt(script, position);
   const index = action ? script.actions.indexOf(action) : -1;
-  const subtitles = script.actions.slice(Math.max(0, index - 2), index + 1);
+  const subtitles = script.actions.slice(0, index + 1).filter((item) => item.highlight).slice(-subtitleCount);
   let score = { home: 0, away: 0 };
   for (let i = index; i >= 0; i--) {
     const previous = script.actions[i]!;
@@ -36,9 +36,13 @@ export function matchFrame(script: MatchScript, position: number) {
     action,
     subtitles,
     score,
-    minute: action?.minute ?? 0,
+    ...matchTimeAt(script, position),
     goal: action?.kind === "goal" && position < action.t + action.duration,
   };
+}
+
+export function matchTimeLabel({ minute, second }: { minute: number; second: number }) {
+  return `${minute}:${String(second).padStart(2, "0")}`;
 }
 
 export function actionProgress(action: ScriptAction, position: number) {
@@ -48,7 +52,7 @@ export function actionProgress(action: ScriptAction, position: number) {
 export function ballAt(script: MatchScript, action: ScriptAction | undefined, position: number) {
   if (action?.ball) {
     const { from, to } = action.ball;
-    const progress = actionProgress(action, position);
+    const progress = ballProgress(action, position);
     return { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
   }
   for (let i = action ? script.actions.indexOf(action) - 1 : -1; i >= 0; i--) {

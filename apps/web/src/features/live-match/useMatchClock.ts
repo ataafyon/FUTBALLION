@@ -26,7 +26,9 @@ function snapshot(clock: Clock, now: number) {
 }
 
 /** startAt, Unix başlangıç zamanı (milisaniye). Verilmezse senaryo yerel olarak oynar. */
-export function useMatchClock(script: MatchScript, { startAt, serverNow }: { startAt?: number; serverNow?: number } = {}) {
+export function useMatchClock(script: MatchScript, { startAt, serverNow, autoPlay = true }: {
+  startAt?: number; serverNow?: number; autoPlay?: boolean;
+} = {}) {
   const clock = useRef<Clock>(null);
   const [published, setPublished] = useState<{ clock: Clock; value: ReturnType<typeof snapshot> }>();
   const current = published?.clock.script === script && published.clock.startAt === startAt
@@ -38,7 +40,7 @@ export function useMatchClock(script: MatchScript, { startAt, serverNow }: { sta
     const now = Date.now() + offset;
     const active: Clock = {
       script, startAt, serverNow, offset,
-      playback: { position: 0, anchoredAt: now, rate: 1, playing: true, followingLive: startAt !== undefined },
+      playback: { position: 0, anchoredAt: now, rate: 1, playing: autoPlay, followingLive: startAt !== undefined },
     };
     clock.current = active;
     return subscribeToClock(() => {
@@ -51,7 +53,7 @@ export function useMatchClock(script: MatchScript, { startAt, serverNow }: { sta
           ? previous : { clock: active, value };
       });
     });
-  }, [script, startAt, serverNow]);
+  }, [script, startAt, serverNow, autoPlay]);
 
   // Kare döngüsü, React'e gönderilen özetten bağımsız olarak güncel zamanı okur.
   const readPosition = useCallback(() => {

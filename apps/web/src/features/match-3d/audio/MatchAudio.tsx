@@ -111,7 +111,7 @@ export function MatchAudio({ script, elapsedMs, playing }: MatchAudioProps) {
 
   useEffect(() => {
     const previous = lastCue.current;
-    if (!playing || !audible || previous?.script !== script) {
+    if (!playing || !audible || !action || previous?.script !== script) {
       stopSpeech(speech.current);
       speech.current = null;
       stadium.current?.stopEffects();

@@ -5,7 +5,7 @@ import { getCameraPose, smoothCameraPose } from "./camera-path";
 const ball = { x: 52.5, y: 34 };
 const action: ScriptAction = {
   id: "vurus", t: 1000, duration: 500, minute: 1, kind: "shot", side: "home",
-  commentary: "Şut!", score: { home: 0, away: 0 },
+  commentary: "Şut!", score: { home: 0, away: 0 }, highlight: true,
 };
 
 describe("kamera yolu", () => {
@@ -42,6 +42,11 @@ describe("kamera yolu", () => {
     const partial = smoothCameraPose(normal, zoom, 1 / 60);
     expect(partial.position[1]).toBeGreaterThan(zoom.position[1]);
     expect(partial.position[1]).toBeLessThan(normal.position[1]);
+  });
+
+  it("sakin top dolaşımında geniş yayın açısını korur", () => {
+    expect(getCameraPose("broadcast", ball, { ...action, kind: "pass", highlight: false }))
+      .toEqual(getCameraPose("broadcast", ball));
   });
 
   it("kuş bakışında topun üstüne, oyuncu modunda bakış yönünün arkasına geçer", () => {

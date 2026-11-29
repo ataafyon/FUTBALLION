@@ -89,6 +89,30 @@ describe("positionsAt", () => {
     }
   });
 
+  it("vuruş hazırlığında topu bekletir ve kalan sürede sabit hızla ilerletir", () => {
+    const action = {
+      ...DEMO_SCRIPT.actions[0]!, duration: 1450, windupMs: 450,
+      ball: { from: { x: 52.5, y: 34 }, to: { x: 67.5, y: 34 }, height: 0 },
+    };
+    const script = { ...DEMO_SCRIPT, actions: [action], durationMs: 1450 };
+    expect(positionsAt(script, 450).ball).toEqual({ x: 52.5, y: 34, z: 0 });
+    expect(positionsAt(script, 950).ball).toEqual({ x: 60, y: 34, z: 0 });
+    expect(positionsAt(script, 1450).ball).toEqual({ x: 67.5, y: 34, z: 0 });
+  });
+
+  it("kurtarış boyunca topu kalecide tutar", () => {
+    const keeper = DEMO_SCRIPT.players.find((player) => player.role === "GK")!;
+    const action = {
+      ...DEMO_SCRIPT.actions[0]!, side: keeper.side, kind: "save" as const,
+      actor: keeper.id, duration: 2000, ball: undefined,
+    };
+    const script = { ...DEMO_SCRIPT, actions: [action], durationMs: 2000 };
+    for (const ms of [500, 1000, 1999]) {
+      const { ball, players } = positionsAt(script, ms);
+      expect(distance(ball, players[keeper.id]!)).toBeCloseTo(0, 9);
+    }
+  });
+
   it("walks a substitute onto the pitch and the replaced player off it", () => {
     const [outgoing, incoming] = DEMO_SCRIPT.players.slice(0, 2);
     const script: MatchScript = {
@@ -97,7 +121,7 @@ describe("positionsAt", () => {
       actions: [{
         id: "sub", kind: "substitution", t: 1000, duration: 12000, minute: 60,
         actor: outgoing!.id, target: incoming!.id, side: "home", score: { home: 0, away: 0 },
-        commentary: "Oyuncu değişikliği.",
+        commentary: "Oyuncu değişikliği.", highlight: true,
       }],
       durationMs: 14000,
     };

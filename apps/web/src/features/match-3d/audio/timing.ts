@@ -2,7 +2,8 @@ import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match
 
 export function audioActionAt(script: MatchScript, elapsedMs: number) {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0 || elapsedMs > script.durationMs) return;
-  return actionAt(script, elapsedMs);
+  const action = actionAt(script, elapsedMs);
+  return action?.highlight ? action : undefined;
 }
 
 export function soundEffects(kind: ScriptAction["kind"]) {

@@ -65,6 +65,7 @@ export function playerFacing(player: PlayerPosition, action?: ScriptAction) {
 
 function strikeTime(action: ScriptAction) {
   const impact = impactAt(action.kind);
+  if (impact !== null && action.windupMs !== undefined && action.windupMs > 0) return action.t + action.windupMs;
   return impact === null ? undefined : action.t + action.duration * impact;
 }
 
@@ -75,6 +76,7 @@ export function playerLift(action: ScriptAction | undefined, ms: number): number
 const groundPasses = new Set(["kickoff", "pass", "free_kick", "long_ball", "corner"]);
 
 export function ballRelease(script: MatchScript, action?: ScriptAction, withPlayerLift = false) {
+  if (action?.windupMs !== undefined) return;
   if (!action?.ball || !action.actor || (!isStrike(action.kind) && action.kind !== "tackle" && action.kind !== "interception")) return;
   const ms = strikeTime(action);
   if (ms === undefined) return;
