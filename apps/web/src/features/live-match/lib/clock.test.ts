@@ -1,6 +1,6 @@
 import { DEMO_SCRIPT } from "@futballion/match-script";
-import { describe, expect, it } from "vitest";
-import { ballAt, livePosition, matchFrame, playbackPosition, type Playback } from "./clock";
+import { describe, expect, it, vi } from "vitest";
+import { ballAt, livePosition, matchFrame, playbackPosition, subscribeToClock, type Playback } from "./clock";
 
 const playback: Playback = {
   position: 100, anchoredAt: 1_000, rate: 1, playing: true, followingLive: false,
@@ -46,4 +46,20 @@ describe("matchFrame", () => {
     expect(matchFrame(DEMO_SCRIPT, goal.t)).toMatchObject({ goal: true, score: { home: 0, away: 0 } });
     expect(matchFrame(DEMO_SCRIPT, goal.t + goal.duration)).toMatchObject({ goal: false, score: { home: 1, away: 0 } });
   });
+});
+
+it("10 saniyede maç ekranına en fazla 50 saat güncellemesi gönderir", () => {
+  vi.useFakeTimers();
+  try {
+    const publish = vi.fn();
+    // Her yayın, ekranda en fazla bir saat kaynaklı render tetikler.
+    const stop = subscribeToClock(publish);
+    vi.advanceTimersByTime(10_000);
+    expect(publish).toHaveBeenCalledTimes(41);
+    stop();
+    vi.advanceTimersByTime(1000);
+    expect(publish).toHaveBeenCalledTimes(41);
+  } finally {
+    vi.useRealTimers();
+  }
 });

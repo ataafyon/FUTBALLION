@@ -2,13 +2,13 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { placeDemoLineups, type ZonedScript } from "../live-match-data/lineups";
 import { FullscreenButton } from "../fullscreen/FullscreenButton";
 import { MatchAudio } from "../match-3d/audio/MatchAudio";
 import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
-import { useMatchQuality } from "../match-3d/quality/useMatchQuality";
+import { useQualityPreference } from "./useQualityPreference";
 import { matchFrame } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
 import { MatchPitch } from "./MatchPitch";
@@ -18,7 +18,6 @@ const Scene3D = dynamic(() => import("./MatchScene3D"), {
   ssr: false,
   loading: () => <p>3D saha yükleniyor…</p>,
 });
-const monitorFrameRate = () => {};
 const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
 
@@ -33,11 +32,14 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
   const elapsedMs = clock.waiting ? -1 : clock.position;
   const frame = matchFrame(script, elapsedMs);
   const [mode, setMode] = useState<CameraMode>("broadcast");
-  const quality = useMatchQuality(monitorFrameRate);
-  const profile = quality.profile;
-  const using3D = profile.mode === "3d";
-  const lowQuality = using3D && !profile.shadows ? true : quality.preference === "auto" ? undefined : false;
-  const scene = { script, position: clock.position, action: frame.action };
+  const quality = useQualityPreference();
+  const using3D = quality.preference !== "2d";
+  const [showFps, setShowFps] = useState(false);
+  const fpsOutput = useRef<HTMLOutputElement>(null);
+  const scrubber = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (scrubber.current) scrubber.current.valueAsNumber = clock.position;
+  }, [clock.position, clock.limit]);
 
   return (
     <section aria-label="Canlı maç oynatıcısı" className="relative isolate mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-brand-green bg-brand-charcoal p-3 text-brand-silver [@media(orientation:landscape)_and_(max-height:540px)]:fixed [@media(orientation:landscape)_and_(max-height:540px)]:inset-0 [@media(orientation:landscape)_and_(max-height:540px)]:z-50 [@media(orientation:landscape)_and_(max-height:540px)]:max-w-none [@media(orientation:landscape)_and_(max-height:540px)]:rounded-none">
@@ -51,7 +53,12 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
       </header>
 
       <div className="relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1">
-        {using3D ? <Scene3D {...scene} mode={mode} lowQuality={lowQuality} /> : <MatchPitch {...scene} />}
+        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D && showFps && (
+          <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
+            FPS ölçülüyor…
+          </output>
+        )}
         {frame.goal && (
           <div className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-lg bg-brand-charcoal/80 px-3">
             <strong className="font-display text-2xl font-black italic text-brand-lime sm:text-4xl">GOL!</strong>
@@ -82,7 +89,8 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
           className="min-w-20 flex-1 accent-brand-lime"
           min={0}
           max={clock.limit}
-          value={clock.position}
+          ref={scrubber}
+          defaultValue={0}
           disabled={clock.limit === 0}
           onChange={(event) => clock.seek(event.currentTarget.valueAsNumber)}
         />
@@ -100,6 +108,12 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
           <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
             <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
             {using3D && <CameraModeSelector mode={mode} onChange={setMode} />}
+            {using3D && (
+              <label className="flex items-center gap-2 font-display text-brand-silver">
+                <input type="checkbox" className="accent-brand-lime" checked={showFps} onChange={(event) => setShowFps(event.currentTarget.checked)} />
+                FPS göster
+              </label>
+            )}
             <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing} />
           </div>
         </details>
