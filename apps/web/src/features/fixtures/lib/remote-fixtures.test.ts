@@ -3,7 +3,7 @@ import type { Database } from "../../../lib/supabase/database.types";
 import { clubFixtures, fixturesForRound, formatKickoffTr } from "./fixtures";
 import { toFixture, toRemoteSchedule } from "./remote-fixtures";
 
-const scheduled: Database["public"]["Tables"]["fixtures"]["Row"] = {
+const scheduled: Database["public"]["Views"]["member_fixtures"]["Row"] = {
   id: "mac-2",
   league_id: "lig",
   season: 3,
@@ -11,7 +11,6 @@ const scheduled: Database["public"]["Tables"]["fixtures"]["Row"] = {
   kickoff_at: "2026-12-01T18:00:00.000Z",
   home_club_id: "yildiz",
   away_club_id: "kuzey",
-  seed: 42,
   result: null,
 };
 
@@ -32,7 +31,7 @@ describe("veritabanı fikstürü", () => {
       kickoffAt: scheduled.kickoff_at,
       homeClubId: "yildiz",
       awayClubId: "kuzey",
-      seed: 42,
+      seed: 0,
       result: played.result,
     });
   });

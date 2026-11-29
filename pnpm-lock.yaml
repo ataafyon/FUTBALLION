@@ -196,15 +196,24 @@ importers:
       '@futballion/commentary':
         specifier: workspace:*
         version: link:../../packages/commentary
+      '@futballion/economy':
+        specifier: workspace:*
+        version: link:../../packages/economy
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
       '@futballion/facilities':
         specifier: workspace:*
         version: link:../../packages/facilities
+      '@futballion/kits':
+        specifier: workspace:*
+        version: link:../../packages/kits
       '@futballion/league':
         specifier: workspace:*
         version: link:../../packages/league
+      '@futballion/match-motion':
+        specifier: workspace:*
+        version: link:../../packages/match-motion
       '@futballion/match-script':
         specifier: workspace:*
         version: link:../../packages/match-script
@@ -419,6 +428,25 @@ importers:
       '@futballion/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.32.0)(supports-color@7.2.0)
+
+  packages/fairplay:
+    dependencies:
+      '@futballion/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@futballion/transfer':
+        specifier: workspace:*
+        version: link:../transfer
+      '@futballion/valuation':
+        specifier: workspace:*
+        version: link:../valuation
     devDependencies:
       typescript:
         specifier: ^5.9.0

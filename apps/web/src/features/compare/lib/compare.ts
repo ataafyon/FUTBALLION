@@ -12,7 +12,11 @@ export function compareAttributes(a: PlayerAttributes, b: PlayerAttributes) {
       label: ATTRIBUTE_LABELS[key],
       a: a[key],
       b: b[key],
-      difference: a[key] - b[key],
+      // Antrenman özellikleri küsuratlı yapar; ekranda tam sayı gösterilir.
+      // Fark, ekranda görünen sayılardan hesaplanır (50 ile 50 → 0).
+      shownA: Math.round(a[key]),
+      shownB: Math.round(b[key]),
+      difference: Math.round(a[key]) - Math.round(b[key]),
     }));
     const totalA = rows.reduce((sum, row) => sum + row.a, 0);
     const totalB = rows.reduce((sum, row) => sum + row.b, 0);

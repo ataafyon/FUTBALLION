@@ -5,6 +5,7 @@ import {
   type PlayerAttributes as Attributes,
 } from "@futballion/shared";
 import { groupAverages } from "../squad/lib/squad";
+import { shownAttribute } from "./lib/display";
 import { radarPoints } from "./lib/radar";
 
 const groupIds = Object.keys(ATTRIBUTE_GROUPS) as (keyof typeof ATTRIBUTE_GROUPS)[];
@@ -37,7 +38,7 @@ function AttributeRadar({ attributes }: { attributes: Attributes }) {
         <polygon points={polygon(values)} className="fill-brand-lime/20 stroke-brand-lime" strokeWidth={2} />
         {values.map(({ x, y }, index) => (
           <circle key={keys[index]} cx={x} cy={y} r={2} className="fill-brand-lime">
-            <title>{ATTRIBUTE_LABELS[keys[index]]} · {attributes[keys[index]]}</title>
+            <title>{ATTRIBUTE_LABELS[keys[index]]} · {shownAttribute(attributes[keys[index]])}</title>
           </circle>
         ))}
         {labels.map(({ x, y }, index) => (
@@ -81,7 +82,7 @@ export function PlayerAttributes({ attributes }: { attributes: Attributes }) {
                       <div className="flex items-baseline gap-2 text-xs">
                         <span className="font-mono text-brand-silver/80">{keys.indexOf(key) + 1}</span>
                         <span className="min-w-0 flex-1">{ATTRIBUTE_LABELS[key]}</span>
-                        <span className="font-mono">{attributes[key]}</span>
+                        <span className="font-mono">{shownAttribute(attributes[key])}</span>
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-brand-deep" aria-hidden="true">
                         <div className="h-full rounded-full bg-brand-green" style={{ width: `${attributes[key]}%` }} />

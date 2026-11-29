@@ -2,7 +2,7 @@ import type { Fixture } from "@futballion/shared";
 import type { Database } from "../../../lib/supabase/database.types";
 
 type Tables = Database["public"]["Tables"];
-type FixtureRow = Tables["fixtures"]["Row"];
+type FixtureRow = Database["public"]["Views"]["member_fixtures"]["Row"];
 type ClubRow = Pick<Tables["clubs"]["Row"], "id" | "name" | "short_name" | "crest">;
 
 export type FixtureClub = {
@@ -22,7 +22,7 @@ export function toFixture(row: FixtureRow): Fixture {
     kickoffAt: row.kickoff_at,
     homeClubId: row.home_club_id,
     awayClubId: row.away_club_id,
-    seed: row.seed,
+    seed: 0, // istemci maçın seed'ini asla bilmez (adil oyun)
     result: row.result,
   };
 }

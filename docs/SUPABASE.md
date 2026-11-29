@@ -23,6 +23,8 @@ Bölge: **Central EU (Frankfurt)**.
 | `fixtures` | Fikstür ve maç sonuçları |
 | `tactics` | Kulübün taktiği (rakipler göremez) |
 | `world_waitlist` | Sezon başladıktan sonra gelen menajerlerin kulüp taslakları ve kayıt sırası |
+| `auctions` | Dünyanın açık artırma ilanları ve durumları |
+| `bids` | Açık artırmalardaki teklif geçmişi |
 
 ## Güvenlik kuralları (RLS)
 - Giriş yapmamış kişi hiçbir oyun verisini göremez.
@@ -41,6 +43,27 @@ Bölge: **Central EU (Frankfurt)**.
 - Çevrimiçi sezon geçişinde, ilk maçtan önce lig geçişlerini ve yeni sezon fikstürünü yazın, ardından aynı işlemde `worlds.season_number` değerini ilerletin. Bu güncelleme, `admit_waitlist(p_world_id)` fonksiyonunu tetikler. Çevrimiçi sezonu ilerleten bir uygulama akışı henüz yok.
 - `service_role`, yeni fikstür hazırsa ilk maçtan önce `admit_waitlist` fonksiyonunu tekrar çağırabilir. Fonksiyon 3. Lig botlarını kayıt sırasıyla devreder. Yer kalmazsa sonraki kayıtlar listede kalır.
 - Dünya ekranı, sonraki sezonun ilk maç saati kaydedilince kalan gün sayısını gösterir. Bu kartın Supabase tipleri, #201 kapsamı içinde dünya özelliğinde tanımlıdır.
+
+## Maç seed'i ve sonuç erişimi
+
+- Bekleyen maçlar seed olmadan kaydedilir. Maç günü cron'u, başlama saati geldiğinde `next_due_matchday_fixture` fonksiyonunu çağırır. Veritabanı kriptografik bir seed üretip saklar. Sonraki denemelerde aynı seed kullanılır. Fonksiyonu sadece `service_role` çalıştırabilir.
+- Giriş yapan üyeler fikstür bilgilerini okuyabilir. Sonucu okumak için `member_fixtures` görünümü kullanılır. Görünüm sadece üye olunan dünyaları döndürür, seed içermez ve başlama saatinden itibaren 90 dakika boyunca sonucu `null` gösterir. Bu süre maç senaryosunun normal oynatma hızına karşılık gelir.
+- Fikstür ekranı yayına alınmadan önce `fixtures.select("*")` sorgusu `member_fixtures` görünümüne geçirilmeli ve sonuç eşlemesinin seed bağımlılığı kaldırılmalıdır. Supabase tipleri de yeni görünüme ve boş olabilen seed sütununa göre güncellenmelidir.
+
+## Transfer açık artırmaları
+
+Dünya üyeleri ilanları ve teklif geçmişini okuyabilir. İlanları sunucu `service_role` ile ekler. Varsayılan süre 24 saattir ve bir oyuncunun aynı anda tek açık ilanı olabilir.
+
+Menajer `place_bid(p_auction, p_amount)` ile kendi kulübü adına teklif verir ve teklif kimliğini alır. İlk teklif başlangıç fiyatına ulaşmalı, sonraki teklifler en az %5 artmalı ve artış yukarı yuvarlanır. Son 5 dakikada kabul edilen teklif mevcut bitişe 5 dakika ekler. Sonuçlandırılmamış ilanlarda sadece önde olan teklif tutarı ve bir kadro yeri ayrılır. Harcanabilir bütçeyi hesaplayan diğer sunucu işlemleri de bu ayrılan tutarı düşmelidir.
+
+Süre dolunca `service_role` ile `settle_auctions()` çağrılır. En yüksek teklif geçerliyse oyuncu ve para tek işlemde el değiştirir. Teklifsiz veya artık tamamlanamayan ilan `unsold` olarak kapanır. Alıcıda forma numarası doluysa ilk boş numara atanır.
+
+
+## Tesis geliştirme
+
+- `start_facility_upgrade(p_club, p_type)` çağrısını kulübün menajeri yapar. Sunucu seviye sınırını, kulüpte açık inşaat olup olmadığını ve bütçeyi kontrol eder. Bütçeyi düşüp süreyi aynı işlemde kaydeder ve güncel tesisleri döndürür.
+- `clubs.facilities` her tesis için `{ "level": 1, "upgradeCompletesAt": null }` biçimini kullanır. İnşaat sırasında mevcut seviye ve UTC bitiş zamanı saklanır. Maliyet `upgradeBase × adım²`, süre `adım × 24 saat` olarak hesaplanır. Adım, hedef seviyeden 1 çıkarılarak bulunur.
+- Cron, `service_role` ile `complete_facility_upgrades()` çağırır. Fonksiyon süresi dolan inşaatların seviyesini artırır, bitiş zamanını temizler ve güncellenen kulüp sayısını döndürür. Yeni bir inşaat başlatılırken süresi dolmuş işler de hesaba katılır.
 
 ## Veritabanını değiştirmek (sadece o haftanın DB sorumlusu)
 1. Yeni dosya ekleyin: `supabase/migrations/YYYYMMDDHHMMSS_aciklama.sql`. **Var olan bir migration dosyası asla düzenlenmez.**

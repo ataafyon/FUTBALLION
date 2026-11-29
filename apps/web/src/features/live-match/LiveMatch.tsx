@@ -1,25 +1,41 @@
 "use client";
 
-import { useState, type ComponentType } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useState } from "react";
 import type { MatchScript } from "@futballion/match-script";
 import { FullscreenButton } from "../fullscreen/FullscreenButton";
+import { MatchAudio } from "../match-3d/audio/MatchAudio";
+import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
+import { QualitySettings } from "../match-3d/quality/QualitySettings";
+import { useMatchQuality } from "../match-3d/quality/useMatchQuality";
 import { matchFrame } from "./lib/clock";
-import { MatchPitch, type MatchSceneProps } from "./MatchPitch";
+import { MatchPitch } from "./MatchPitch";
 import { useMatchClock } from "./useMatchClock";
 
+const Scene3D = dynamic(() => import("./MatchScene3D"), {
+  ssr: false,
+  loading: () => <p>3D saha yükleniyor…</p>,
+});
+const monitorFrameRate = () => {};
 const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
 
-export function LiveMatch({ script, startAt, Scene3D }: {
+export function LiveMatch({ script, startAt, serverNow, reportHref }: {
   script: MatchScript;
   startAt?: number;
-  Scene3D?: ComponentType<MatchSceneProps>;
+  serverNow?: number;
+  reportHref?: string;
 }) {
-  const clock = useMatchClock(script, { startAt });
-  const frame = matchFrame(script, clock.waiting ? -1 : clock.position);
-  const [prefer3D, setPrefer3D] = useState(false);
-  const using3D = Boolean(prefer3D && Scene3D);
-  const Scene = prefer3D && Scene3D ? Scene3D : MatchPitch;
+  const clock = useMatchClock(script, { startAt, serverNow });
+  const elapsedMs = clock.waiting ? -1 : clock.position;
+  const frame = matchFrame(script, elapsedMs);
+  const [mode, setMode] = useState<CameraMode>("broadcast");
+  const quality = useMatchQuality(monitorFrameRate);
+  const profile = quality.profile;
+  const using3D = profile.mode === "3d";
+  const lowQuality = using3D && !profile.shadows ? true : quality.preference === "auto" ? undefined : false;
+  const scene = { script, position: clock.position, action: frame.action };
 
   return (
     <section aria-label="Canlı maç oynatıcısı" className="relative isolate mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-brand-green bg-brand-charcoal p-3 text-brand-silver [@media(orientation:landscape)_and_(max-height:540px)]:fixed [@media(orientation:landscape)_and_(max-height:540px)]:inset-0 [@media(orientation:landscape)_and_(max-height:540px)]:z-50 [@media(orientation:landscape)_and_(max-height:540px)]:max-w-none [@media(orientation:landscape)_and_(max-height:540px)]:rounded-none">
@@ -32,11 +48,11 @@ export function LiveMatch({ script, startAt, Scene3D }: {
         <h2 className="min-w-0 break-words">{script.away.name}</h2>
       </header>
 
-      <div className="relative grid h-[min(54vw,28rem)] min-h-0 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1">
-        <Scene script={script} position={clock.position} action={frame.action} />
+      <div className="relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1">
+        {using3D ? <Scene3D {...scene} mode={mode} lowQuality={lowQuality} /> : <MatchPitch {...scene} />}
         {frame.goal && (
-          <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-brand-charcoal/50">
-            <strong className="font-display text-6xl font-black italic text-brand-lime sm:text-8xl">GOL!</strong>
+          <div className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-lg bg-brand-charcoal/80 px-3">
+            <strong className="font-display text-2xl font-black italic text-brand-lime sm:text-4xl">GOL!</strong>
           </div>
         )}
       </div>
@@ -51,7 +67,9 @@ export function LiveMatch({ script, startAt, Scene3D }: {
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-1.5" aria-label="Oynatma kontrolleri" role="group">
-        <button type="button" className={button} onClick={clock.togglePlaying}>{clock.playing ? "Durdur" : "Oynat"}</button>
+        <button type="button" className={button} onClick={clock.togglePlaying}>
+          {clock.playing ? "Durdur" : clock.position >= script.durationMs ? "Tekrarı izle" : "Oynat"}
+        </button>
         {([1, 2, 4] as const).map((rate) => (
           <button type="button" key={rate} className={`${button} ${clock.rate === rate ? selected : ""}`} aria-pressed={clock.rate === rate} onClick={() => clock.setRate(rate)}>{rate}×</button>
         ))}
@@ -69,7 +87,20 @@ export function LiveMatch({ script, startAt, Scene3D }: {
         {startAt !== undefined && (
           <button type="button" className={`${button} ${clock.followingLive ? selected : ""}`} onClick={clock.goLive} disabled={clock.followingLive}>{clock.followingLive ? "Canlı" : "Canlıya dön"}</button>
         )}
-        <button type="button" className={button} disabled={!Scene3D} onClick={() => setPrefer3D(!prefer3D)} aria-label={Scene3D ? undefined : "3D sahne henüz hazır değil"}>{using3D ? "2D’ye geç" : "3D’ye geç"}</button>
+        <button type="button" className={button} onClick={() => quality.setPreference(using3D ? "2d" : "auto")}>
+          {using3D ? "2D’ye geç" : "3D’ye geç"}
+        </button>
+        {reportHref && clock.limit >= script.durationMs && (
+          <Link href={reportHref} prefetch={false} className={button}>Maç raporu</Link>
+        )}
+        <details className="relative z-40">
+          <summary className={button + " cursor-pointer"}>Yayın ayarları</summary>
+          <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
+            <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
+            {using3D && <CameraModeSelector mode={mode} onChange={setMode} />}
+            <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing} />
+          </div>
+        </details>
         <FullscreenButton className="relative z-40" />
       </div>
     </section>

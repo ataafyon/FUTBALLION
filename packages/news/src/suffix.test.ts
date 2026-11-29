@@ -11,6 +11,9 @@ const CASES: [string, string, string, string, string, string][] = [
   // Kısaltma: harf adına göre ("ka")
   ["Lodos SK", "Lodos SK'nın", "Lodos SK'yı", "Lodos SK'ya", "Lodos SK'da", "Lodos SK'dan"],
   ["Kartal FK", "Kartal FK'nın", "Kartal FK'yı", "Kartal FK'ya", "Kartal FK'da", "Kartal FK'dan"],
+  // Noktalı kısaltma: nokta okunmaz ("S.K." = "se-ka")
+  ["Yıldız S.K.", "Yıldız S.K.'nın", "Yıldız S.K.'yı", "Yıldız S.K.'ya", "Yıldız S.K.'da", "Yıldız S.K.'dan"],
+  ["Kartal F.K.", "Kartal F.K.'nın", "Kartal F.K.'yı", "Kartal F.K.'ya", "Kartal F.K.'da", "Kartal F.K.'dan"],
   // İnce ünlü + sert ünsüz (k → te/ten)
   ["Yıldız Gençlik", "Yıldız Gençlik'in", "Yıldız Gençlik'i", "Yıldız Gençlik'e", "Yıldız Gençlik'te", "Yıldız Gençlik'ten"],
   // Ünlüyle biten tek kelime: "y" kaynaştırması

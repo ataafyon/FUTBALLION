@@ -1,5 +1,6 @@
 import { generateFixtures } from "@futballion/league";
 import { MATCH_TIMEZONE, type Club, type Fixture, type Player } from "@futballion/shared";
+import { ECONOMY_BALANCE } from "@futballion/economy";
 import { generateWorldBots } from "@futballion/worldgen";
 
 export interface WorldPopulationWriter {
@@ -19,7 +20,7 @@ export function planWorldPopulation(worldId: string, leagueIds: readonly string[
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   const startDate = tomorrow.toISOString().slice(0, 10);
 
-  const { clubs, players } = generateWorldBots({ worldId, leagueIds, seed, startingBudget: 500_000 });
+  const { clubs, players } = generateWorldBots({ worldId, leagueIds, seed, startingBudget: ECONOMY_BALANCE.startingBudget });
   // Bazı iki kelimeli adlar, İdman Yurdu ekiyle veritabanının 24 karakter sınırını aşar.
   const namedClubs = clubs.map((club) => club.name.length > 24
     ? { ...club, name: club.name.replace(/ İdman Yurdu$/, " SK") }
