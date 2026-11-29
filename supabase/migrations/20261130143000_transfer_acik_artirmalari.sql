@@ -117,14 +117,14 @@ begin
   end if;
 
   -- Yalnızca sonuçlandırılmamış diğer artırmalardaki en yüksek teklifler bloke edilir.
-  select coalesce(sum(leading.amount), 0), count(*) into v_blocked, v_reserved_slots
+  select coalesce(sum(top_bid.amount), 0), count(*) into v_blocked, v_reserved_slots
     from public.auctions a
     cross join lateral (
       select b.club_id, b.amount from public.bids b
         where b.auction_id = a.id order by b.amount desc limit 1
-    ) leading
+    ) top_bid
     where a.world_id = v_bidder.world_id and a.status = 'open'
-      and a.id <> p_auction and leading.club_id = v_bidder.id;
+      and a.id <> p_auction and top_bid.club_id = v_bidder.id;
 
   if v_bidder.budget - v_blocked < p_amount then
     raise exception 'Teklif için yeterli bütçeniz yok.';
@@ -161,10 +161,10 @@ begin
   perform 1 from public.clubs where id in (
     select a.seller_club_id from public.auctions a where a.status = 'open' and a.ends_at <= v_cutoff
     union
-    select leading.club_id from public.auctions a
+    select top_bid.club_id from public.auctions a
     cross join lateral (
       select b.club_id from public.bids b where b.auction_id = a.id order by b.amount desc limit 1
-    ) leading
+    ) top_bid
     where a.status = 'open' and a.ends_at <= v_cutoff
   ) order by id for update;
 
