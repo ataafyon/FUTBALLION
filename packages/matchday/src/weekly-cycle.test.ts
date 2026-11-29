@@ -41,6 +41,28 @@ describe("haftalık sezon döngüsü", () => {
     expect(season.fixtures.every((fixture) => !fixture.result)).toBe(true);
   });
 
+  it("klinik antrenman sakatlık riskini azaltır (GAME_DESIGN §10)", () => {
+    const matchOnly = playRound(season, 1);
+    const clinic = (level: number) => ({
+      trainingGround: { level: 1, upgradeCompletesAt: null },
+      fitnessCenter: { level: 1, upgradeCompletesAt: null },
+      physioClinic: { level, upgradeCompletesAt: null },
+    });
+    const injuries = { 1: 0, 10: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const level of [1, 10] as const) {
+        const next = applyWeeklyCycle(season, {
+          seed, training: { intensity: "high", focus: "physical" }, facilities: clinic(level),
+        });
+        injuries[level] += next.players.user!.filter((player, index) =>
+          player.injury && !matchOnly.players.user![index]!.injury,
+        ).length;
+      }
+    }
+    expect(injuries[1]).toBeGreaterThan(0);
+    expect(injuries[10]).toBeLessThan(injuries[1]);
+  });
+
   it("klinik yeni maç sakatlığını kısaltır ve sahadan çıkış dakikası morale yansır", () => {
     let current = season;
     for (let week = 1; week <= 30; week++) {
