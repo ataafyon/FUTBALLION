@@ -1,17 +1,22 @@
+import { FORMATION_SLOTS } from "@futballion/shared";
+import { zonePoint } from "../live-match/lib/zones";
+import { DEFAULT_FORMATION } from "../live-match-data/lineups";
+import { PITCH_LENGTH, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import type { BallPosition } from "./lib/timeline";
 
 const zoneX = { defense: 108, midfield: 320, attack: 532 };
 const laneY = { left: 78, center: 180, right: 282 };
-const players = [[60, 180], [132, 72], [132, 144], [132, 216], [132, 288],
-  [206, 86], [206, 180], [206, 274], [272, 110], [272, 180], [272, 250]];
+const fieldX = (x: number) => 34 + x * 572 / PITCH_LENGTH;
+const fieldY = (y: number) => 29 + y * 302 / PITCH_WIDTH;
 
 export function Pitch({ ball, goal, duration }: {
   ball: BallPosition;
   goal: boolean;
   duration: number;
 }) {
-  const x = ball.side === "home" ? zoneX[ball.zone] : 640 - zoneX[ball.zone];
-  const y = ball.side === "home" ? laneY[ball.lane] : 360 - laneY[ball.lane];
+  const point = ball.pitchZone && zonePoint(ball.pitchZone, ball.side);
+  const x = point ? fieldX(point.x) : ball.side === "home" ? zoneX[ball.zone] : 640 - zoneX[ball.zone];
+  const y = point ? fieldY(point.y) : ball.side === "home" ? laneY[ball.lane] : 360 - laneY[ball.lane];
 
   return (
     <svg
@@ -34,12 +39,11 @@ export function Pitch({ ball, goal, duration }: {
         {[94, 320, 546].map((spot) => <circle key={spot} cx={spot} cy="180" r="2.5" />)}
       </g>
       <g strokeWidth="2" className="stroke-brand-charcoal">
-        {players.map(([px, py]) => (
-          <circle key={`${px}-${py}`} cx={px} cy={py} r="6" className="fill-brand-lime" />
-        ))}
-        {players.map(([px, py]) => (
-          <circle key={`${px}-${py}`} cx={640 - px} cy={360 - py} r="6" className="fill-brand-silver" />
-        ))}
+        {(["home", "away"] as const).flatMap((side) => FORMATION_SLOTS[DEFAULT_FORMATION].map(({ zone }, index) => {
+          const player = zonePoint(zone, side);
+          return <circle key={`${side}-${index}`} cx={fieldX(player.x)} cy={fieldY(player.y)} r="6"
+            className={side === "home" ? "fill-brand-lime" : "fill-brand-silver"} />;
+        }))}
       </g>
       <g
         style={{ transform: `translate(${x}px, ${y}px)`, transitionDuration: `${duration}ms` }}

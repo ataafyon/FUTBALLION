@@ -3,6 +3,7 @@
 import type { CommentaryLine } from "@futballion/commentary";
 import type { MatchResult } from "@futballion/shared";
 import { useEffect, useMemo, useState } from "react";
+import { MatchLineups } from "../live-match/MatchLineups";
 import { Pitch } from "./Pitch";
 import { buildMatchTimeline } from "./lib/timeline";
 
@@ -113,6 +114,7 @@ export function MatchViewer({ result, homeName, awayName, commentary }: MatchVie
           </button>
         </div>
       </div>
+      <MatchLineups homeName={homeName} awayName={awayName} />
     </section>
   );
 }

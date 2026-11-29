@@ -1,44 +1,63 @@
-import { buildScript, DEMO_SCRIPT } from "@futballion/match-script";
-import type { ScriptPlayer, Side, TeamInfo } from "@futballion/match-script";
-import type { MatchResult } from "@futballion/shared";
+import { buildScript, DEMO_SCRIPT, type Side, type TeamInfo } from "@futballion/match-script";
+import { FORMATION_SLOTS, roleLine, type Formation, type MatchResult } from "@futballion/shared";
 import type { Database } from "../../lib/supabase/database.types";
+import { placeAttacks } from "./attack-paths";
+import { DEFAULT_FORMATION, placeDemoLineups, placeInSlot, type LineupPlayer, type ZonedScript } from "./lineups";
 
 type PlayerRow = Pick<Database["public"]["Tables"]["players"]["Row"],
   "id" | "club_id" | "last_name" | "shirt_number" | "position">;
 
-function scriptPlayers(result: MatchResult, rows: readonly PlayerRow[], side: Side): ScriptPlayer[] {
+type SavedLineup = { formation: Formation; playerIds: readonly (string | null)[] };
+type LiveResult = MatchResult & { lineups?: Partial<Record<Side, SavedLineup>> };
+
+function scriptLineup(result: LiveResult, rows: readonly PlayerRow[], side: Side) {
   const clubId = side === "home" ? result.homeTeamId : result.awayTeamId;
-  const squad = rows.filter((row) => row.club_id === clubId);
-  const involved = new Set(result.events.flatMap((event) =>
+  const squad = new Map(rows.filter((row) => row.club_id === clubId).map((row) => [row.id, row]));
+  const involved = result.events.flatMap((event) =>
     event.teamId === clubId && event.playerId ? [event.playerId] : [],
-  ));
-  const ids = [...involved];
-  const keepers = squad.filter((row) => row.position === "GK");
-  if (keepers[0] && !keepers.some((keeper) => involved.has(keeper.id))) ids.push(keepers[0].id);
-  for (const row of squad) {
-    if (ids.length >= 11) break;
-    if (!ids.includes(row.id)) ids.push(row.id);
+  );
+  const saved = result.lineups?.[side];
+  const formation = saved?.formation ?? DEFAULT_FORMATION;
+  const slots = FORMATION_SLOTS[formation];
+  const used = new Set<string>();
+  const players: LineupPlayer[] = [];
+
+  function place(id: string, index: number) {
+    const row = squad.get(id);
+    used.add(id);
+    players.push(placeInSlot({
+      id, side, name: row?.last_name ?? "Oyuncu", number: row?.shirt_number ?? index + 1,
+    }, formation, index));
   }
 
-  const positions = DEMO_SCRIPT.players.filter((player) => player.side === side);
-  return ids.map((id, index) => {
-    const row = squad.find((candidate) => candidate.id === id);
-    const slot = positions[index % positions.length]!;
-    const roleSlots = positions.filter((position) => position.role === (row?.position ?? slot.role));
-    const formationSlot = roleSlots[index % roleSlots.length] ?? slot;
-    return {
-      id, side, role: formationSlot.role,
-      name: row?.last_name ?? "Oyuncu",
-      number: row?.shirt_number ?? index + 1,
-      home: formationSlot.home,
-    };
-  });
+  if (saved) {
+    slots.forEach((_, index) => {
+      const id = saved.playerIds[index];
+      if (id && !used.has(id)) place(id, index);
+    });
+  } else {
+    const ids = [...new Set([...involved, ...squad.keys()])];
+    const keeper = ids.find((id) => squad.get(id)?.position === "GK");
+    const outfield = ids.filter((id) => squad.get(id)?.position !== "GK").slice(0, 10);
+    if (keeper) place(keeper, 0);
+
+    // Olaylarda adı geçenleri koru, bilinen mevkileri önce uygun yerlere yerleştir.
+    const assignments = slots.slice(1).map(({ role }) => {
+      const id = outfield.find((candidate) => !used.has(candidate) && squad.get(candidate)?.position === roleLine(role));
+      if (id) used.add(id);
+      return id;
+    });
+    const remaining = outfield.filter((id) => !used.has(id));
+    assignments.forEach((assigned, index) => {
+      const id = assigned ?? remaining.shift();
+      if (id) place(id, index + 1);
+    });
+  }
+
+  return { players, info: { formation, estimated: !saved } };
 }
 
-/**
- * Canlı yayındaki ara hareketler (pas, top sürme) için görsel tohum. Maç motorunun gizli seed'i DEĞİLDİR;
- * maç kimliğinden türetilir, sonucu etkilemez (adil oyun: gerçek seed istemciye hiç gelmez).
- */
+/** Görsel ara hareketlerin tohumu maç kimliğinden gelir. Motorun gizli tohumu sunucuda kalır. */
 export function displaySeed(id: string): number {
   let hash = 2166136261;
   for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
@@ -48,14 +67,21 @@ export function displaySeed(id: string): number {
 export function prepareMatchScript(
   id: string,
   seed: number,
-  result: MatchResult | null,
+  result: LiveResult | null,
   teams: Record<Side, TeamInfo>,
   players: readonly PlayerRow[],
-) {
+): { script: ZonedScript; isDemo: boolean } {
   if (!result || typeof buildScript !== "function") {
-    return { script: { ...DEMO_SCRIPT, matchId: id, ...teams }, isDemo: true };
+    return { script: placeDemoLineups({ ...DEMO_SCRIPT, matchId: id, ...teams }), isDemo: true };
   }
 
-  const lineup = [...scriptPlayers(result, players, "home"), ...scriptPlayers(result, players, "away")];
-  return { script: buildScript(result, teams, lineup, seed, { matchId: id }), isDemo: false };
+  const home = scriptLineup(result, players, "home");
+  const away = scriptLineup(result, players, "away");
+  const events = result.events.map((event) =>
+    event.type === "penalty_missed" ? { ...event, type: "chance" as const } : event);
+  const script = buildScript({ ...result, events }, teams, [...home.players, ...away.players], seed, { matchId: id });
+  return {
+    script: { ...placeAttacks(script, result), lineups: { home: home.info, away: away.info } },
+    isDemo: false,
+  };
 }

@@ -1,4 +1,5 @@
-import type { MatchEvent, MatchResult } from "@futballion/shared";
+import type { MatchEvent, MatchResult, Zone as PitchZone } from "@futballion/shared";
+import { eventZone } from "../../live-match/lib/zones";
 
 type Zone = "defense" | "midfield" | "attack";
 type Lane = "left" | "center" | "right";
@@ -7,6 +8,7 @@ export interface BallPosition {
   zone: Zone;
   lane: Lane;
   side: "home" | "away";
+  pitchZone?: PitchZone;
 }
 
 interface MatchFrame {
@@ -36,7 +38,7 @@ export function buildMatchTimeline(result: MatchResult): MatchFrame[] {
     const events = eventsByMinute.get(minute) ?? [];
     const goal = events.findLast((event) => event.type === "goal");
     const chance = events.findLast((event) => event.type === "chance");
-    const focus = goal ?? chance ?? events.at(-1);
+    const focus = goal ?? chance ?? events.findLast((event) => eventZone(event)) ?? events.at(-1);
 
     for (const event of events) {
       if (event.type !== "goal") continue;
@@ -45,6 +47,7 @@ export function buildMatchTimeline(result: MatchResult): MatchFrame[] {
     }
 
     const ball: BallPosition = {
+      pitchZone: focus && eventZone(focus),
       zone: goal || chance ? "attack" : focus ? "midfield" : openPlayZones[minute % openPlayZones.length],
       lane: goal ? "center" : lanes[minute % lanes.length],
       side: focus
