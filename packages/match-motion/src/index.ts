@@ -5,6 +5,12 @@ export interface PlayerPosition extends PitchPoint {
   facing: number;
   /** Metre/saniye. */
   speed: number;
+  distance: number;
+  strideOffset: number;
+  goalkeeper: boolean;
+  threatened: boolean;
+  lateralSpeed: number;
+  diveSide: number;
 }
 
 export interface MatchPositions {
@@ -15,6 +21,11 @@ export interface MatchPositions {
 interface Frame {
   time: number;
   points: PitchPoint[];
+  speeds: number[];
+  facings: number[];
+  distances: number[];
+  curves: Curve[];
+  stopTimes: number[];
 }
 
 interface Possession {
@@ -24,14 +35,23 @@ interface Possession {
 }
 
 const CENTER = { x: 52.5, y: 34 };
-const MAX_SPEED = 8;
+const MAX_SPEED = 7.97;
+const ACCELERATION = 4;
+const TURN_RATE = 3 * Math.PI;
 const STEP_MS = 100;
-const CLEARANCE = 0.85;
+const CLEARANCE = 0.91;
 const RECEIVE_MS = 350;
 const STEERING_ANGLES = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
 const receivingKinds = new Set(["kickoff", "pass", "long_ball", "corner", "free_kick"]);
 const takingKinds = new Set(["save", "tackle", "interception", "dribble"]);
 const strikingKinds = new Set(["shot", "header", "penalty"]);
+export const isStrike = (kind: ScriptAction["kind"]) => receivingKinds.has(kind) || strikingKinds.has(kind);
+function shotAtGoal(side: ScriptPlayer["side"], action?: ScriptAction) {
+  if (!action?.ball || action.side === side || !strikingKinds.has(action.kind)) return;
+  const goalX = side === "home" ? 0 : 105;
+  if (Math.abs(action.ball.to.x - goalX) <= 5 && Math.abs(action.ball.to.y - CENTER.y) <= 11) return action.ball;
+}
+
 const looseKinds = new Set(["goal", "miss", "penalty_missed", "half_time", "full_time", "offside"]);
 const prepared = new WeakMap<MatchScript, ReturnType<typeof compile>>();
 
@@ -40,6 +60,45 @@ const mix = (a: number, b: number, p: number) => a + (b - a) * p;
 
 function between(a: PitchPoint, b: PitchPoint, p: number): PitchPoint {
   return { x: mix(a.x, b.x, p), y: mix(a.y, b.y, p) };
+}
+
+
+interface Curve {
+  a: number;
+  b: number;
+  length: number;
+}
+
+// Catmull-Rom tegetlerinin yanal bilesenleri. Boyuna ilerlemeyi hiz profili belirler.
+function curveFor(previous: PitchPoint, start: PitchPoint, end: PitchPoint, next: PitchPoint): Curve {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const length = Math.hypot(dx, dy);
+  if (!length) return { a: 0, b: 0, length };
+  const limit = Math.min(0.08 * length, 0.045);
+  const tangent = (a: PitchPoint, b: PitchPoint) =>
+    clamp((dx * (b.y - a.y) - dy * (b.x - a.x)) / (2 * length), -limit, limit);
+  return { a: tangent(previous, end), b: tangent(start, next), length };
+}
+
+function arcLength({ a, b, length }: Curve, p: number) {
+  if (!a && !b) return length * p;
+  const rate = (t: number) =>
+    Math.hypot(length, (1 - t) * (1 - 3 * t) * a + t * (3 * t - 2) * b);
+  return p * (rate(0) + 4 * rate(p / 2) + rate(p)) / 6;
+}
+
+function curvedPoint(start: PitchPoint, end: PitchPoint, { a, b, length }: Curve, p: number) {
+  const center = between(start, end, p);
+  if (!length) return center;
+  const offset = p * (1 - p) * ((1 - p) * a - p * b) / length;
+  return { x: center.x - (end.y - start.y) * offset, y: center.y + (end.x - start.x) * offset };
+}
+
+function nextSpeed(speed: number, length: number, dt: number) {
+  const change = ACCELERATION * dt;
+  const braking = Math.sqrt(Math.max(0, change ** 2 / 4 + ACCELERATION * (2 * length - speed * dt))) - change / 2;
+  return clamp(braking, Math.max(0, speed - change), Math.min(MAX_SPEED, speed + change));
 }
 
 function ballAtFoot(possession: Possession, owner: PitchPoint | undefined, time: number): PitchPoint {
@@ -80,10 +139,11 @@ function destination(
     return { x: CENTER.x + (home.x - CENTER.x) * 0.45, y: player.side === "home" ? 2 : 66 };
 
   if (action?.kind === "celebration" && player.side === action.side && actor) {
-    if (player.id === action.actor)
-      return { x: player.side === "home" ? 102 : 3, y: actor.y < CENTER.y ? 3 : 65 };
+    const corner = { x: player.side === "home" ? 102 : 3, y: actor.y < CENTER.y ? 3 : 65 };
+    if (player.id === action.actor) return corner;
+    const rally = between(actor, corner, 0.2);
     const angle = index * 2.4;
-    return { x: actor.x + 2.5 * Math.cos(angle), y: actor.y + 2.5 * Math.sin(angle) };
+    return { x: rally.x + 2.5 * Math.cos(angle), y: rally.y + 2.5 * Math.sin(angle) };
   }
 
   if (action?.kind === "substitution" && player.id === action.target)
@@ -109,9 +169,15 @@ function destination(
   if (action?.ball && player.id === action.target && receivingKinds.has(action.kind))
     return action.ball.to;
 
-  const shift = player.role === "GK" ? 0.08 : 0.36;
+  if (player.role === "GK") {
+    const threat = shotAtGoal(player.side, action);
+    const aim = threat?.to.y ?? ball.y;
+    return { x: home.x, y: home.y + clamp((aim - home.y) * (threat ? 0.75 : 0.22), -5, 5) };
+  }
+
+  const shift = 0.36;
   const attack = player.side === "home" ? 1 : -1;
-  const support = action?.side && player.role !== "GK" ? (action.side === player.side ? 4 : -3) * attack : 0;
+  const support = action?.side ? (action.side === player.side ? 4 : -3) * attack : 0;
   return {
     x: home.x + (ball.x - CENTER.x) * shift + support,
     y: home.y + (ball.y - CENTER.y) * shift,
@@ -140,7 +206,7 @@ function walk(start: PitchPoint, goal: PitchPoint, distance: number, before: Pit
   const dy = goal.y - start.y;
   const length = Math.hypot(dx, dy);
   if (length < 1e-9) return start;
-  const step = Math.min(distance, length);
+  const step = distance;
   const facing = Math.atan2(dy, dx);
   for (const turn of STEERING_ANGLES) {
     const next = {
@@ -175,12 +241,16 @@ function compile(script: MatchScript) {
     initial.push(point);
   });
 
-  const frames: Frame[] = [{ time: 0, points: initial }];
+  const frames: Frame[] = [{
+    time: 0, points: initial, speeds: players.map(() => 0),
+    facings: players.map((player) => player.side === "home" ? 0 : Math.PI),
+    distances: players.map(() => 0), curves: [], stopTimes: [],
+  }];
   const possessions: Possession[] = [{ point: CENTER, since: 0 }];
   let before = initial;
   let time = 0;
 
-  function advance(until: number, possession: Possession, action?: ScriptAction) {
+  function advance(until: number, possession: Possession, action?: ScriptAction, upcoming?: ScriptAction) {
     const actorIndex = action?.actor === undefined ? undefined : indices.get(action.actor);
     const ownerIndex = possession.owner === undefined ? undefined : indices.get(possession.owner);
     while (time < until) {
@@ -189,14 +259,37 @@ function compile(script: MatchScript) {
         ? between(action.ball.from, action.ball.to, clamp((time - action.t) / action.duration, 0, 1))
         : ballAtFoot(possession, ownerIndex === undefined ? undefined : before[ownerIndex], time);
       const after: PitchPoint[] = [];
+      const frame = frames.at(-1)!;
+      const dt = (nextTime - time) / 1000;
+      const speeds: number[] = [];
+      const facings: number[] = [];
       players.forEach((player, i) => {
-        const goal = off[i]
-          ? parked[i]!
-          : destination(player, homes[i]!, before[i]!, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i);
+        const start = before[i]!;
+        const speed = frame.speeds[i]!;
+        const preparation = upcoming?.ball && upcoming.actor === player.id &&
+          isStrike(upcoming.kind) && time >= upcoming.t - 300 ? upcoming.ball : undefined;
+        const goal = off[i] ? parked[i]! : preparation?.from ??
+          destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i);
         const bounded = off[i] ? goal : { x: clamp(goal.x, 0, 105), y: clamp(goal.y, 0, 68) };
-        after.push(walk(before[i]!, bounded, (nextTime - time) * MAX_SPEED / 1000, before, after, i));
+        const length = Math.hypot(bounded.x - start.x, bounded.y - start.y);
+        const canStop = speed > 0 && length <= speed * dt / 2 &&
+          length + 1e-9 >= speed ** 2 / (2 * ACCELERATION);
+        const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt);
+        const distance = canStop ? length : (speed + next) * dt / 2;
+        const point = walk(start, bounded, distance, before, after, i);
+        frame.stopTimes.push(canStop && point !== start ? 2 * length / speed : dt);
+        after.push(point);
+        speeds.push(point === start ? Math.max(0, speed - ACCELERATION * dt) : next);
+        const facing = frame.facings[i]!;
+        const path = preparation ?? (action?.actor === player.id && isStrike(action.kind) ? action.ball : undefined);
+        const look = player.role === "GK" && !off[i] ? ball : point;
+        const dx = path ? path.to.x - path.from.x : look.x - start.x;
+        const dy = path ? path.to.y - path.from.y : look.y - start.y;
+        const angle = Math.atan2(dy, dx) - facing;
+        const turn = dx || dy ? Math.atan2(Math.sin(angle), Math.cos(angle)) : 0;
+        facings.push(facing + clamp(turn, -TURN_RATE * dt, TURN_RATE * dt));
       });
-      frames.push({ time: nextTime, points: after });
+      frames.push({ time: nextTime, points: after, speeds, facings, distances: [], curves: [], stopTimes: [] });
       before = after;
       time = nextTime;
     }
@@ -204,7 +297,7 @@ function compile(script: MatchScript) {
 
   actions.forEach((action, i) => {
     const previous = possessions[i]!;
-    advance(action.t, previous);
+    advance(action.t, previous, undefined, action);
     const actor = action.actor === undefined ? undefined : indices.get(action.actor);
     const target = action.target === undefined ? undefined : indices.get(action.target);
     if (actor !== undefined && (action.kind === "substitution" || action.kind === "red_card")) off[actor] = true;
@@ -213,7 +306,7 @@ function compile(script: MatchScript) {
       if (actor !== undefined) homes[target] = homes[actor]!;
     }
     const end = Math.min(action.t + action.duration, actions[i + 1]?.t ?? script.durationMs);
-    advance(end, previous, action);
+    advance(end, previous, action, actions[i + 1]);
     const previousOwner = previous.owner === undefined ? undefined : indices.get(previous.owner);
     const updated = { ...previous, point: ballAtFoot(previous, previousOwner === undefined ? undefined : before[previousOwner], end) };
     const breaksPossession = action.ball || takingKinds.has(action.kind) || looseKinds.has(action.kind);
@@ -224,6 +317,14 @@ function compile(script: MatchScript) {
       : possession);
   });
   advance(script.durationMs, possessions[actions.length]!);
+  for (let i = 0; i < frames.length - 1; i++) {
+    const start = frames[i]!;
+    const end = frames[i + 1]!;
+    const before = frames[i - 1] ?? start;
+    const after = frames[i + 2] ?? end;
+    start.curves = start.points.map((point, j) => curveFor(before.points[j]!, point, end.points[j]!, after.points[j]!));
+    end.distances = start.distances.map((distance, j) => distance + arcLength(start.curves[j]!, 1));
+  }
   return { frames, possessions };
 }
 
@@ -248,13 +349,28 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
   script.players.forEach((player, i) => {
     const start = from.points[i]!;
     const end = to.points[i]!;
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const moving = dx !== 0 || dy !== 0;
+    const speed = from.speeds[i]!;
+    const next = to.speeds[i]!;
+    const stopTime = from.stopTimes[i];
+    const pace = stopTime ? clamp(elapsed / 1000 * progress / stopTime, 0, 1) : progress;
+    const fraction = speed + next ? pace * mix(2 * speed, speed + next, pace) / (speed + next) : pace;
+    const currentSpeed = mix(speed, next, pace);
+    const curve = from.curves[i];
+    const facing = mix(from.facings[i]!, to.facings[i]!, progress);
+    const lateral = curve?.length ? (-(end.x - start.x) * Math.sin(facing)
+      + (end.y - start.y) * Math.cos(facing)) / curve.length : 0;
+    const diveTarget = action?.kind === "save" ? action.ball?.from : shotAtGoal(player.side, action)?.to;
     players[player.id] = {
-      ...between(start, end, progress),
-      facing: moving ? Math.atan2(dy, dx) : player.side === "home" ? 0 : Math.PI,
-      speed: elapsed ? Math.min(MAX_SPEED, Math.hypot(dx, dy) * 1000 / elapsed) : 0,
+      ...(curve ? curvedPoint(start, end, curve, fraction) : start),
+      facing,
+      speed: currentSpeed,
+      distance: from.distances[i]! + (curve ? arcLength(curve, fraction) : 0),
+      strideOffset: (i * 0.61803398875) % 1,
+      goalkeeper: player.role === "GK",
+      threatened: player.role === "GK" && shotAtGoal(player.side, action) !== undefined,
+      lateralSpeed: lateral * currentSpeed,
+      diveSide: diveTarget ? Math.sign(-(diveTarget.x - start.x) * Math.sin(facing)
+        + (diveTarget.y - start.y) * Math.cos(facing)) : 0,
     };
   });
 

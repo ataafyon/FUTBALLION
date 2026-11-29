@@ -202,3 +202,45 @@ export function impactAt(kind: AnimationKind): number | null {
       return clips[kind].impact ?? null;
   }
 }
+
+export function smoothWeight(value: number): number {
+  const p = unit(value);
+  return p * p * (3 - 2 * p);
+}
+
+export function locomotionPose(distance: number, speed: number, offset = 0, lateralSpeed = 0): Pose {
+  const cycle = distance / 2.65 + offset;
+  const walk = gait(cycle, unit(speed / 1.8), 0.45, 0.62, 0.09);
+  const jog = gait(cycle, 1, 0.7, 0.92, 0.18);
+  const sprint = gait(cycle, 1, 0.98, 1.18, 0.32);
+  const pace = blendPose(blendPose(walk, jog, smoothWeight((speed - 1.6) / 2)),
+    sprint, smoothWeight((speed - 4.3) / 2.8));
+  const shuffle = Math.min(1, Math.abs(lateralSpeed) / 2.5);
+  return blendPose(pace, {
+    ...pace, hipL: pace.hipL * 0.35, hipR: pace.hipR * 0.35,
+    kneeL: pace.kneeL + 0.12, kneeR: pace.kneeR + 0.12,
+    shoulderL: 0.6, shoulderR: 0.6, elbowL: 0.9, elbowR: 0.9,
+    torsoLean: 0.16,
+  }, shuffle);
+}
+
+export function headerLift(msFromImpact: number): number {
+  const half = msFromImpact < 0 ? 210 : 270;
+  return 0.42 * smoothWeight(1 - Math.abs(msFromImpact) / half);
+}
+
+export function keeperPose(progress: number, side: number, caught: boolean): Pose {
+  const dive = poseFor("save", progress, 0);
+  const reach = smoothWeight(progress / 0.43) * (1 - smoothWeight((progress - 0.56) / 0.44));
+  const catchWeight = caught ? smoothWeight((progress - 0.43) / 0.32) : 0;
+  const directed = {
+    ...dive,
+    shoulderL: dive.shoulderL - 0.52 * reach * Math.max(0, side),
+    shoulderR: dive.shoulderR - 0.52 * reach * Math.max(0, -side),
+    hipL: dive.hipL + 0.26 * reach * Math.max(0, side),
+    hipR: dive.hipR + 0.26 * reach * Math.max(0, -side),
+  };
+  return blendPose(directed, {
+    ...neutral, torsoLean: 0.22, shoulderL: 1.16, shoulderR: 1.16, elbowL: 1.34, elbowR: 1.34,
+  }, catchWeight);
+}
