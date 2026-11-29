@@ -1,5 +1,6 @@
 import {
   CLUBS_PER_LEAGUE,
+  defaultRoleForPosition,
   FACILITY_MIN_LEVEL,
   FACILITY_TYPES,
   LEAGUES_PER_WORLD,
@@ -103,6 +104,7 @@ export function generateBotClub({
     id: `${id}-p${index + 1}`,
     clubId: id,
     position,
+    role: defaultRoleForPosition(position),
     age: PLAYER_MIN_AGE + Math.floor(rng() * (PLAYER_MAX_AGE - PLAYER_MIN_AGE + 1)),
     shirtNumber: draw(rng, shirtNumbers),
     appearance: {

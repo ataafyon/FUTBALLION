@@ -27,6 +27,10 @@ export const TACTIC_EFFECTS = {
     "5-3-2": { DF: 5, MF: 3, FW: 2 },
     "4-5-1": { DF: 4, MF: 5, FW: 1 },
     "3-4-3": { DF: 3, MF: 4, FW: 3 },
+    "4-1-4-1": { DF: 4, MF: 5, FW: 1 },
+    "4-1-2-1-2": { DF: 4, MF: 4, FW: 2 },
+    "5-4-1": { DF: 5, MF: 4, FW: 1 },
+    "3-4-2-1": { DF: 3, MF: 6, FW: 1 },
   } satisfies Record<Formation, { DF: number; MF: number; FW: number }>,
   // 4-4-2'ye göre her ilave oyuncunun takım gücüne oransal etkisi.
   formationStrength: {

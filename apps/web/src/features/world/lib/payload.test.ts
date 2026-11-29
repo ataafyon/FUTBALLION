@@ -17,7 +17,7 @@ describe("normalizeInviteCode", () => {
 it("sends the locally saved club and roster without local IDs or mutable player state", () => {
   const player: Player = {
     id: "local-player", clubId: "local-club", firstName: "Ilgın", lastName: "Gökçizgi",
-    position: "GK", age: 20, shirtNumber: 1,
+    position: "GK", role: "GK", age: 20, shirtNumber: 1,
     appearance: { skinTone: 0, hairStyle: 0, hairColor: 0, face: 0 },
     attributes: { ...STARTING_ATTRIBUTES },
     condition: 90, morale: 60, injury: null, suspensionMatches: 0, yellowCards: 0,

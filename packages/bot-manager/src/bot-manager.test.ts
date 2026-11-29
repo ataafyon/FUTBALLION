@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { FORMATIONS, STARTING_ATTRIBUTES, type Formation, type Player, type Position } from "../../shared/src";
+import { FORMATIONS, defaultRoleForPosition, STARTING_ATTRIBUTES, type Formation, type Player, type Position } from "@futballion/shared";
 import { chooseLineup, chooseTactic } from "./index";
 
 function player(id: string, position: Position, overrides: Partial<Player> = {}): Player {
   return {
-    id, position, clubId: "fictional-club", firstName: "Ayın", lastName: "Yelova",
+    id, position, role: defaultRoleForPosition(position), clubId: "fictional-club", firstName: "Ayın", lastName: "Yelova",
     age: 24, shirtNumber: 1, appearance: { skinTone: 0, hairStyle: 0, hairColor: 0, face: 0 },
     attributes: { ...STARTING_ATTRIBUTES }, condition: 100, morale: 70,
     injury: null, suspensionMatches: 0, yellowCards: 0, salary: 0, contractYears: 1,
@@ -19,6 +19,7 @@ function squad(): Player[] {
 }
 
 const expectedCounts: Record<Formation, number[]> = {
+  "4-1-4-1": [4, 5, 1], "4-1-2-1-2": [4, 4, 2], "5-4-1": [5, 4, 1], "3-4-2-1": [3, 6, 1],
   "4-4-2": [4, 4, 2], "4-3-3": [4, 3, 3], "4-2-3-1": [4, 5, 1],
   "3-5-2": [3, 5, 2], "5-3-2": [5, 3, 2], "4-5-1": [4, 5, 1], "3-4-3": [3, 4, 3],
 };

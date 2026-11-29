@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { FORMATIONS, POSITION_LABELS, type Player, type Tactic } from "@futballion/shared";
+import { LEGACY_FORMATIONS, POSITION_LABELS, type Player, type Tactic } from "@futballion/shared";
 import { useToast } from "../notifications/ToastProvider";
 import { loadClub, type SavedClub } from "../team-builder/lib/storage";
 import { fullName } from "../squad/lib/squad";
@@ -88,13 +88,13 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
             <label className="grid gap-1">
               Diziliş
               <select className={control} value={tactic.formation} onChange={(event) => {
-                const formation = FORMATIONS.find((value) => value === event.target.value);
+                const formation = LEGACY_FORMATIONS.find((value) => value === event.target.value);
                 if (formation) {
                   update(changeFormation(tactic, formation, players));
                   setSelected(0);
                 }
               }}>
-                {FORMATIONS.map((formation) => <option key={formation}>{formation}</option>)}
+                {LEGACY_FORMATIONS.map((formation) => <option key={formation}>{formation}</option>)}
               </select>
             </label>
             <button type="button" className={control} onClick={() => update(autoLineup(tactic, players))}>Otomatik diz</button>

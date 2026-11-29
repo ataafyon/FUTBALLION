@@ -1,7 +1,7 @@
 // Kulüp verisi şimdilik sadece bu tarayıcıda saklanır (kolaylık için).
 // Kalıcı kayıt ve sunucu doğrulaması #3 (Supabase) ile gelecek; o zaman bu dosya değişecek.
 
-import type { Crest, KitColors, Player } from "@futballion/shared";
+import { defaultRoleForPosition, type Crest, type KitColors, type Player } from "@futballion/shared";
 import { draftToPlayers } from "./to-players";
 import type { ClubDraft } from "./types";
 
@@ -45,7 +45,17 @@ export function saveDraft(draft: ClubDraft) {
 }
 
 export function loadClub(): SavedClub | null {
-  return read<SavedClub>(CLUB_KEY);
+  const club = read<Omit<SavedClub, "players"> & {
+    players?: (Omit<Player, "role"> & Partial<Pick<Player, "role">>)[];
+  }>(CLUB_KEY);
+  if (!club) return null;
+  return {
+    ...club,
+    players: (Array.isArray(club.players) ? club.players : []).map((player) => ({
+      ...player,
+      role: player.role ?? defaultRoleForPosition(player.position),
+    })),
+  };
 }
 
 /** Taslağı kurulmuş kulübe çevirip saklar. Mevki ve yaş bundan sonra kilitlidir. */
