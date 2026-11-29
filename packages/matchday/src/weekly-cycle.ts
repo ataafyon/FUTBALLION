@@ -57,7 +57,8 @@ export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraini
       const { attributes, condition, injuryRisk } = applyTraining(player, {
         ...clubTraining, trainingGroundLevel, minutesPlayed: minutes, seed: Math.floor(rng() * 0x100000000),
       });
-      const trainingInjury = rng() < injuryRisk;
+      // GAME_DESIGN §10: klinik hem sakatlık süresini kısaltır hem de sakatlık riskini azaltır.
+      const trainingInjury = rng() < injuryRisk * injuryMultiplier;
       let injury = player.injury;
       if (injury && departure?.type === "injury") {
         injury = { matchesRemaining: Math.max(1, Math.round(injury.matchesRemaining * injuryMultiplier)) };
