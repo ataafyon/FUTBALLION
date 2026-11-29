@@ -37,7 +37,7 @@ const defending: MatchSide = {
 const shortLineup: MatchSide = { team: { ...home.team, lineup: home.team.lineup.slice(0, 1) } };
 const emptyLineup: MatchSide = { team: { ...away.team, lineup: [] } };
 
-// Bölgeli ilerleme, şut kalitesi ve atak bölgeleri kayıtları değiştirdi.
+// Mevki uyumu, dizilişteki yere uzaklığa göre hesaplanır.
 it("500 seed için maç sonuçlarını ve olay sırasını birebir korur", async () => {
   const results = Array.from({ length: 500 }, (_, seed) => {
     const result = seed < 200

@@ -15,7 +15,7 @@ import { loadTactic, saveTactic } from "./lib/storage";
 const control = "min-h-11 rounded-lg border border-brand-green bg-brand-charcoal px-3 text-brand-silver";
 const panel = "min-w-0 space-y-3 rounded-xl border border-brand-green bg-brand-deep p-4";
 function fitColor(fit: number) {
-  return fit >= 90 ? "text-brand-lime" : fit >= 85 ? "text-brand-gold" : "text-brand-silver underline";
+  return fit >= 95 ? "text-brand-lime" : fit >= 75 ? "text-brand-gold" : "text-brand-silver underline";
 }
 
 function Pitch({ tactic, players, selected, onSelect, showCoverage }: {
@@ -39,17 +39,18 @@ function Pitch({ tactic, players, selected, onSelect, showCoverage }: {
         <circle cx="160" cy="200" r="38" />
         <circle cx="160" cy="200" r="2" fill="currentColor" />
       </svg>
-      {getSlots(tactic.formation).map(({ role, x, y }, index) => {
+      {getSlots(tactic.formation).map((slot, index) => {
+        const { role, x, y } = slot;
         const player = players.find((p) => p.id === tactic.startingEleven[index]);
-        const fit = player && Math.round(roleFit(naturalRole(player), role) * 100);
+        const fit = player && Math.round(roleFit(naturalRole(player), slot) * 100);
         return (
           <button key={index} type="button" onClick={() => onSelect(index)} aria-pressed={index === selected}
-            aria-label={`${index + 1}. yuva, ${ROLE_LABELS[role]}: ${player ? fullName(player) : "Boş"}${fit !== undefined && fit < 100 ? ", uyum %" + fit : ""}`}
+            aria-label={`${index + 1}. yuva, ${ROLE_LABELS[role]}: ${player ? fullName(player) : "Boş"}${fit !== undefined ? ", uyum %" + fit : ""}`}
             className={`absolute min-h-11 w-[19%] max-w-20 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-1 text-xs font-semibold ${index === selected ? "border-brand-lime bg-brand-lime text-brand-charcoal" : "border-brand-green bg-brand-charcoal text-brand-silver"}`}
             title={ROLE_LABELS[role]} style={{ left: `${x}%`, top: `${y}%` }}>
             <span className="block truncate">{ROLE_LABELS[role]}</span>
             <span className="block truncate">{player ? player.lastName : "Boş"}</span>
-            {fit !== undefined && fit < 100 && (
+            {fit !== undefined && (
               <span className={"rounded bg-brand-charcoal px-1 " + fitColor(fit)}>%{fit}</span>
             )}
           </button>
@@ -67,6 +68,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
   const toast = useToast();
   const slot = getSlots(tactic.formation)[selected];
   const starter = players.find((p) => p.id === tactic.startingEleven[selected]);
+  const starterFit = starter && Math.round(roleFit(naturalRole(starter), slot) * 100);
   const benchOptions = players.filter((p) => isAvailable(p) && !tactic.startingEleven.includes(p.id) && !tactic.substitutes.includes(p.id));
   function update(next: Tactic) {
     setTactic(next);
@@ -131,8 +133,8 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
               {players.filter((p) => p.id === starter?.id || (isAvailable(p) && canPlaySlot(p, slot.role))).map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]}</option>)}
             </select>
           </label>
-          {starter && naturalRole(starter) !== slot.role && (
-            <p role="status" className="text-sm font-semibold">{fullName(starter)} · Asıl rolü {ROLE_LABELS[naturalRole(starter)]} · Uyum %{Math.round(roleFit(naturalRole(starter), slot.role) * 100)}</p>
+          {starter && starterFit !== undefined && (
+            <p role="status" className="text-sm font-semibold">{fullName(starter)} · Asıl rolü {ROLE_LABELS[naturalRole(starter)]} · <span className={fitColor(starterFit)}>Uyum %{starterFit}</span></p>
           )}
         </div>
         <div className="space-y-4">

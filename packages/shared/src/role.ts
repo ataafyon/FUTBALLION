@@ -1,3 +1,4 @@
+import type { Zone } from "./zone";
 import type { Position } from "./player";
 
 export const ROLES = [
@@ -40,30 +41,31 @@ export function defaultRoleForPosition(position: Position): Role {
   return DEFAULT_ROLES[position];
 }
 
-const OPPOSITE_SIDE_ROLES: Partial<Record<Role, Role>> = {
-  LB: "RB", RB: "LB",
-  LWB: "RWB", RWB: "LWB",
-  LM: "RM", RM: "LM",
-  LW: "RW", RW: "LW",
+export const ROLE_HOME_ZONE: Readonly<Record<Role, Readonly<Zone>>> = {
+  GK: { band: 0, lane: 2 },
+  CB: { band: 1, lane: 2 }, LB: { band: 1, lane: 0 }, RB: { band: 1, lane: 4 },
+  LWB: { band: 2, lane: 0 }, RWB: { band: 2, lane: 4 }, DM: { band: 2, lane: 2 },
+  CM: { band: 3, lane: 2 }, LM: { band: 3, lane: 0 }, RM: { band: 3, lane: 4 },
+  AM: { band: 4, lane: 2 }, LW: { band: 4, lane: 0 }, RW: { band: 4, lane: 4 },
+  ST: { band: 5, lane: 2 },
 };
 
-const NEARBY_ROLE_PAIRS: readonly (readonly [Role, Role])[] = [
-  ["LB", "LWB"], ["RB", "RWB"], ["CM", "DM"], ["CM", "AM"],
-  ["LM", "LW"], ["RM", "RW"], ["AM", "ST"],
-];
+const ROLE_FIT = {
+  exact: 1,
+  goalkeeperMismatch: 0.30,
+  minimum: 0.35,
+  base: 0.97,
+  distancePenalty: 0.10,
+  laneWeight: 0.5,
+} as const;
 
 /** 0004 §4. İlk 11 için kaleci uygunluğu ayrıca doğrulanır. */
-export function roleFit(natural: Role, slot: Role): number {
-  if (natural === slot) return 1;
-  if (natural === "GK" || slot === "GK") return 0.3;
-  if (NEARBY_ROLE_PAIRS.some(([a, b]) =>
-    (natural === a && slot === b) || (natural === b && slot === a))) return 0.9;
-  if (OPPOSITE_SIDE_ROLES[natural] === slot) return 0.85;
+export function roleFit(natural: Role, slot: { role: Role; zone: Zone }): number {
+  if (natural === slot.role) return ROLE_FIT.exact;
+  if (natural === "GK" || slot.role === "GK") return ROLE_FIT.goalkeeperMismatch;
 
-  const naturalLine = roleLine(natural);
-  const slotLine = roleLine(slot);
-  const distant = (naturalLine === "DF" && slotLine === "FW") ||
-    (naturalLine === "FW" && slotLine === "DF");
-  // Tabloda ayrıca belirtilmeyen aynı hat eşleşmeleri de 0,70 alır.
-  return distant ? 0.5 : 0.7;
+  const home = ROLE_HOME_ZONE[natural];
+  const distance = Math.abs(home.band - slot.zone.band) +
+    ROLE_FIT.laneWeight * Math.abs(home.lane - slot.zone.lane);
+  return Math.max(ROLE_FIT.minimum, ROLE_FIT.base - ROLE_FIT.distancePenalty * distance);
 }

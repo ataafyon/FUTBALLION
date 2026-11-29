@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultRoleForPosition, FORMATIONS, FORMATION_SLOTS, mirrorZone, PITCH_BANDS,
-  PITCH_LANES, POSITIONS, roleFit, roleLine, ROLES, zoneDistance, type Role, type Zone,
+  PITCH_LANES, POSITIONS, roleFit, roleLine, ROLE_HOME_ZONE, ROLES, zoneDistance, type Role, type Zone,
 } from "./index";
 
 describe("diziliş yerleri", () => {
@@ -41,19 +41,37 @@ describe("rol uyumu", () => {
     expect(roles.map(roleLine)).toEqual(POSITIONS);
   });
 
-  it.each(ROLES)("%s kendi yerinde tam uyumludur", (role) => {
-    expect(roleFit(role, role)).toBe(1);
+  it.each(ROLES)("%s kendi rolünde tam uyumludur", (role) => {
+    expect(roleFit(role, { role, zone: ROLE_HOME_ZONE[role] })).toBe(1);
+  });
+
+  it("stoper sol iç koridordaki stoper yerinde tam uyumludur", () => {
+    expect(roleFit("CB", { role: "CB", zone: { band: 1, lane: 1 } })).toBe(1);
   });
 
   it.each<[Role, Role, number]>([
-    ["LB", "LWB", 0.9], ["RB", "RWB", 0.9], ["CM", "DM", 0.9],
-    ["CM", "AM", 0.9], ["LM", "LW", 0.9], ["RM", "RW", 0.9], ["AM", "ST", 0.9],
-    ["LB", "RB", 0.85], ["LWB", "RWB", 0.85], ["LM", "RM", 0.85], ["LW", "RW", 0.85],
-    ["CB", "DM", 0.7], ["CM", "ST", 0.7], ["CB", "LB", 0.7],
-    ["CB", "ST", 0.5], ["GK", "ST", 0.3],
-  ])("%s ile %s arasındaki uyum iki yönde de %s", (a, b, fit) => {
-    expect(roleFit(a, b)).toBe(fit);
-    expect(roleFit(b, a)).toBe(fit);
+    ["CM", "DM", 0.87], ["LB", "LWB", 0.87], ["LB", "RB", 0.77],
+    ["ST", "LW", 0.77], ["CB", "ST", 0.57], ["LB", "RW", 0.47],
+    ["GK", "ST", 0.30],
+  ])("%s rolünün %s ana bölgesindeki uyumu %s", (natural, role, fit) => {
+    expect(roleFit(natural, { role, zone: ROLE_HOME_ZONE[role] })).toBeCloseTo(fit);
+  });
+
+  it("farklı rolde dizilişteki yerin gerçek koridorunu kullanır", () => {
+    expect(roleFit("LB", { role: "CB", zone: { band: 1, lane: 1 } })).toBeCloseTo(0.92);
+    expect(roleFit("LB", { role: "CB", zone: { band: 1, lane: 3 } })).toBeCloseTo(0.82);
+  });
+
+  it("uzaklık arttıkça uyum artmaz ve 0,35'in altına inmez", () => {
+    const zones: Zone[] = [
+      { band: 4, lane: 0 }, { band: 4, lane: 1 }, { band: 3, lane: 1 },
+      { band: 2, lane: 0 }, { band: 0, lane: 2 }, { band: 0, lane: 4 },
+    ];
+    const fits = zones.map((zone) => roleFit("LW", { role: "CB", zone }));
+    expect(fits).toEqual([...fits].sort((a, b) => b - a));
+    expect(fits.every((fit) => fit >= 0.35)).toBe(true);
+    // Geçerli saha bölgelerinde en büyük uzaklık 6, dolayısıyla en düşük değer 0,37.
+    expect(fits.at(-1)).toBeCloseTo(0.37);
   });
 });
 
