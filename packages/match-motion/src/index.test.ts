@@ -42,18 +42,26 @@ describe("positionsAt", () => {
   it("keeps every demo player separated and within 8 m/s across frame and action boundaries", () => {
     let previous = positionsAt(DEMO_SCRIPT, 0);
     let maxStep = 0;
+    let maxAcceleration = 0;
+    let maxTurn = 0;
     let minimumSpacing = Infinity;
     for (let time = 17; time <= DEMO_SCRIPT.durationMs; time += 17) {
       const frame = positionsAt(DEMO_SCRIPT, time);
       const entries = Object.entries(frame.players);
       entries.forEach(([id, player], index) => {
-        maxStep = Math.max(maxStep, distance(player, previous.players[id]!));
+        const last = previous.players[id]!;
+        maxStep = Math.max(maxStep, distance(player, last));
+        maxAcceleration = Math.max(maxAcceleration, Math.abs(player.speed - last.speed) / 0.017);
+        maxTurn = Math.max(maxTurn, Math.abs(player.facing - last.facing));
+        expect(player.distance + 1e-8).toBeGreaterThanOrEqual(last.distance + distance(player, last));
         for (let other = 0; other < index; other++)
           minimumSpacing = Math.min(minimumSpacing, distance(player, entries[other]![1]));
       });
       previous = frame;
     }
     expect(maxStep).toBeLessThanOrEqual(8 * 0.017 + 1e-9);
+    expect(maxAcceleration).toBeLessThanOrEqual(4 + 1e-9);
+    expect(maxTurn).toBeLessThanOrEqual(3 * Math.PI * 0.017 + 1e-9);
     expect(minimumSpacing).toBeGreaterThanOrEqual(0.85 - 1e-8);
   });
 
@@ -98,6 +106,20 @@ describe("positionsAt", () => {
     expect(start[incoming!.id]!.y).toBeLessThan(0);
     expect(after[outgoing!.id]!.y).toBeLessThan(0);
     expect(after[incoming!.id]!.y).toBeGreaterThan(0);
+  });
+
+  it("keeps the last heading after a player has stopped", () => {
+    const player = DEMO_SCRIPT.players.find((item) => item.role !== "GK")!;
+    const action = DEMO_SCRIPT.actions.find((item) => item.kind === "half_time")!;
+    const script = {
+      ...DEMO_SCRIPT, players: [player], actions: [{ ...action, t: 0, duration: 16000 }], durationMs: 16000,
+    };
+    const moving = positionsAt(script, 400).players[player.id]!;
+    const stopped = positionsAt(script, 15000).players[player.id]!;
+    expect(moving.speed).toBeGreaterThan(0);
+    expect(stopped.speed).toBe(0);
+    expect(stopped.facing).toBeCloseTo(moving.facing);
+    expect(stopped).toEqual(positionsAt(script, 16000).players[player.id]);
   });
 
   it("samples a prepared 22-player script in under 1 ms per call on average", () => {
