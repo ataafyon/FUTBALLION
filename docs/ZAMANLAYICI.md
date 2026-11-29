@@ -1,6 +1,6 @@
 # Maç günü zamanlayıcısı
 
-GitHub Actions her gün Türkiye saatiyle 21.00'de (18.00 UTC) maç günü uç noktasını çağırır. Maçlar iki günde bir planlanır. Uygulama fikstüre bakar ve zamanı gelen, henüz oynanmamış maçları oynatır.
+GitHub Actions maç günü uç noktasını beş dakikada bir çağıracak şekilde planlanır. Her maçın başlama saati fikstürde ayrı tutulur. Uygulama fikstüre bakar ve zamanı gelen, henüz oynanmamış maçları oynatır.
 
 ## Kurulum
 
@@ -8,7 +8,7 @@ GitHub Actions her gün Türkiye saatiyle 21.00'de (18.00 UTC) maç günü uç n
 2. GitHub'da FUTBALLION deposunu açın. **Settings → Secrets and variables → Actions → Secrets** yolunu izleyin.
 3. **New repository secret** düğmesine tıklayın. Adı `MATCHDAY_URL`, değeri ise maç günü uç noktasının tam HTTPS adresi olsun. Örnek adres `https://ornek.example/api/cron/matchday`. **Add secret** ile kaydedin.
 4. Aynı şekilde `CRON_SECRET` adlı bir depo sırrı ekleyin. Uygulamanın yayın ortamındaki `CRON_SECRET` değerini aynen girin. Bu değeri koda veya PR'a yazmayın.
-5. İş akışı dosyası varsayılan dala alındığında günlük tetikleme devreye girer.
+5. İş akışı dosyası varsayılan dala alındığında beş dakikalık tetikleme devreye girer.
 
 ## Elle çalıştırma
 

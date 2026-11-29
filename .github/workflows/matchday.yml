@@ -2,7 +2,7 @@ name: Maç günü zamanlayıcısı
 
 on:
   schedule:
-    - cron: '0 18 * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions: {}
