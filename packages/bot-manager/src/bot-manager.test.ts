@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FORMATIONS, FORMATION_SLOTS, roleLine, defaultRoleForPosition, STARTING_ATTRIBUTES, type Player, type Position } from "@futballion/shared";
-import { arrangeSlots, chooseLineup, chooseTactic, selectFormation } from "./index";
+import { arrangeSlots, bestSlotPlayer, chooseLineup, chooseTactic, selectFormation } from "./index";
 
 function player(id: string, position: Position, overrides: Partial<Player> = {}): Player {
   return {
@@ -28,7 +28,7 @@ describe("chooseLineup", () => {
   });
 
   it("uyumu, gücü ve kondisyonu birlikte değerlendirir", () => {
-    const base = squad();
+    const base = squad().map((p) => ({ ...p, condition: 95 }));
     const candidates = [
       ...base,
       player("sol-bek", "DF", { role: "LB", condition: 85 }),
@@ -39,6 +39,14 @@ describe("chooseLineup", () => {
     expect(chooseLineup(candidates, "4-4-2")[1]).toMatchObject({
       id: "sol-kanat-bek", role: "LWB", position: "DF", condition: 100,
     });
+  });
+
+  it("stoper yerini doldururken koridora yakın beki seçer", () => {
+    const left = player("sol", "DF", { role: "LB" });
+    const right = player("sağ", "DF", { role: "RB" });
+    const slots = FORMATION_SLOTS["4-4-2"];
+    expect(bestSlotPlayer([left, right], slots[2]!)).toBe(left);
+    expect(bestSlotPlayer([left, right], slots[3]!)).toBe(right);
   });
 
   it("bot dizilişini kadroya göre seçer ve yerleri ortak kuralla doldurur", () => {
