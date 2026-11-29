@@ -196,6 +196,9 @@ importers:
       '@futballion/commentary':
         specifier: workspace:*
         version: link:../../packages/commentary
+      '@futballion/economy':
+        specifier: workspace:*
+        version: link:../../packages/economy
       '@futballion/engine':
         specifier: workspace:*
         version: link:../../packages/engine
