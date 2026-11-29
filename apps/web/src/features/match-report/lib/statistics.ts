@@ -7,7 +7,8 @@ function teamStatistics(events: readonly MatchEvent[], teamId: string) {
   for (const event of events) {
     if (event.teamId !== teamId) continue;
     if (event.type === "goal") goals++;
-    if (event.type === "chance") missedChances++;
+    // Motor kaçan penaltıyı "chance" değil "penalty_missed" olarak kaydeder.
+    if (event.type === "chance" || event.type === "penalty_missed") missedChances++;
   }
 
   // Motor her atağı gol veya kaçan fırsat olarak kaydeder.

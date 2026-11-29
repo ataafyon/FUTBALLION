@@ -19,6 +19,9 @@ export function buildMatchTeam(
       position: p.position,
       rating: Math.max(1, Math.min(100, ratingFromAttributes(p.position, p.attributes) * moraleRatingModifier(p.morale))),
       condition: p.condition,
+      // Motor yaşı deneyim kuralında (30+ daha az kart), özellikleri duran top ustasında kullanır.
+      age: p.age,
+      attributes: p.attributes,
     }))
     .sort((a, b) => b.rating - a.rating);
   const remaining = new Map(available.map((player) => [player.id, player]));
