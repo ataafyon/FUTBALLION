@@ -4,6 +4,13 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { displaySeed, prepareMatchScript } from "./script";
 
+/** Yayın başlangıcı: maç başlama saatinden sonra oynandıysa oynandığı an, değilse başlama saati. */
+export function broadcastStartMs(kickoffAt: string, playedAt: string | null) {
+  const kickoff = Date.parse(kickoffAt);
+  const played = playedAt ? Date.parse(playedAt) : Number.NaN;
+  return Number.isFinite(played) && played > kickoff ? played : kickoff;
+}
+
 export async function loadLiveMatch(id: string, includeReport: boolean) {
   if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) return null;
   const supabase = await getSupabaseServerClient();
@@ -18,11 +25,14 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
 
   // Maç başladıysa (sonuç sunucuda zaten hesaplandı) canlı yayın için sonucu sunucuda oku.
   let result = fixture.result;
+  // Zamanlayıcı birkaç dakika gecikebilir. Yayın, maçın sunucuda oynandığı andan başlar ki seyirci baştan izlesin.
+  let playedAt: string | null = null;
   if (!result && Date.now() >= Date.parse(fixture.kickoff_at)) {
     try {
       const admin = getSupabaseAdminClient();
-      const saved = await admin.from("fixtures").select("result").eq("id", fixture.id).maybeSingle();
+      const saved = await admin.from("fixtures").select("result, played_at").eq("id", fixture.id).maybeSingle();
       result = saved.data?.result ?? null;
+      playedAt = saved.data?.played_at ?? null;
     } catch {
       result = null;
     }
@@ -53,7 +63,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
     },
   }, players.data);
 
-  const kickoffMs = Date.parse(fixture.kickoff_at);
+  const kickoffMs = broadcastStartMs(fixture.kickoff_at, playedAt);
   const serverNowMs = Date.now();
   const report = includeReport && result && serverNowMs >= kickoffMs + prepared.script.durationMs
     ? { result, homeClub: home, awayClub: away }
