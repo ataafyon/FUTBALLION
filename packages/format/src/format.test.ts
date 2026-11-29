@@ -42,17 +42,17 @@ describe("formatShortNumber", () => {
 
 describe("formatMoney", () => {
   it("tam gösterim", () => {
-    expect(formatMoney(1250000)).toBe("1.250.000 FC");
-    expect(formatMoney(99.6)).toBe("100 FC");
+    expect(formatMoney(1250000)).toBe("1.250.000 AS");
+    expect(formatMoney(99.6)).toBe("100 AS");
   });
 
   it("kısa gösterim", () => {
-    expect(formatMoney(1250000, { short: true })).toBe("1,25 Mn FC");
-    expect(formatMoney(45000, { short: true })).toBe("45 Bn FC");
+    expect(formatMoney(1250000, { short: true })).toBe("1,25 Mn AS");
+    expect(formatMoney(45000, { short: true })).toBe("45 Bn AS");
   });
 
   it("para birimi tek sabitten gelir", () => {
-    expect(CURRENCY.code).toBe("FC");
+    expect(CURRENCY).toEqual({ code: "AS", name: "Aslan" });
     expect(formatMoney(5).endsWith(` ${CURRENCY.code}`)).toBe(true);
   });
 });

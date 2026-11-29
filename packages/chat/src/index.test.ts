@@ -7,6 +7,15 @@ describe("validateMessage", () => {
     expect(validateMessage(" \t\n").ok).toBe(false);
   });
 
+  it("yalnızca görünmez karakterlerden oluşan mesajı reddeder, emojileri bozmaz", () => {
+    for (const invisible of ["​​", "⁠", "﻿ ", "‍‌", "ㅤ", "⠀"]) {
+      expect(validateMessage(invisible)).toEqual({ ok: false, message: "Mesaj boş olamaz." });
+    }
+    expect(validateMessage("​gol!").ok).toBe(true);
+    expect(validateMessage("Cup").ok).toBe(true);
+    expect(validateMessage("👨‍👩‍👧").ok).toBe(true);
+  });
+
   it("1 ve 280 karakteri kabul eder, 281 karakteri reddeder", () => {
     expect(validateMessage("!").ok).toBe(true);
     expect(validateMessage("⚽🙂".repeat(140)).ok).toBe(true);

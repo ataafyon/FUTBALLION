@@ -70,6 +70,15 @@ describe("chooseLineup", () => {
   it("uygun oyuncu sayısı 11'in altındaysa hata verir", () => {
     expect(() => chooseLineup(squad().slice(0, 10), "4-4-2")).toThrow("en az 11");
   });
+
+  it("kondisyon, yaş ve özellikleri motora aktarır (insan kadrosuyla aynı kurallar)", () => {
+    const players = squad().map((p, index) => ({ ...p, condition: 45 + index, age: 18 + index }));
+    const lineup = chooseLineup(players, "4-4-2");
+    for (const selected of lineup) {
+      const source = players.find(({ id }) => id === selected.id)!;
+      expect(selected).toMatchObject({ condition: source.condition, age: source.age, attributes: source.attributes });
+    }
+  });
 });
 
 describe("chooseTactic", () => {

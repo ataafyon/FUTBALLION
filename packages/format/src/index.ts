@@ -4,10 +4,10 @@
 const LOCALE = "tr-TR";
 
 /**
- * Oyunun para birimi. Finans kararı (#40) gelince sadece burası değişir.
- * Şimdilik: FC = Futballion Coin.
+ * Oyunun para birimi (GAME_DESIGN §12, finans kararı #40). `ECONOMY_BALANCE` ile aynı olmalı.
+ * AS = Aslan.
  */
-export const CURRENCY = { code: "FC", name: "Futballion Coin" } as const;
+export const CURRENCY = { code: "AS", name: "Aslan" } as const;
 
 /** Kısaltmalar: bin (Bn), milyon (Mn), milyar (Mr). */
 const SHORT_UNITS = [

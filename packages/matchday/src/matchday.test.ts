@@ -74,6 +74,20 @@ describe("maç kadrosu", () => {
     expect(ids).not.toContain(banned!.id);
   });
 
+  it("motora yaşı ve özellikleri de aktarır (deneyim ve duran top kuralları için)", () => {
+    const players = userPlayers.map((p, index) => index === 0
+      ? { ...p, age: 33, attributes: { ...p.attributes, crossing: 88 } }
+      : p);
+    const lineup = buildMatchTeam(userClub, players).team.lineup;
+    for (const player of lineup) {
+      const source = players.find(({ id }) => id === player.id)!;
+      expect(player.age).toBe(source.age);
+      expect(player.attributes).toEqual(source.attributes);
+    }
+    const veteran = lineup.find(({ id }) => id === players[0]!.id);
+    if (veteran) expect(veteran).toMatchObject({ age: 33, attributes: { crossing: 88 } });
+  });
+
   it("eski cezaları ve sakatlıkları azaltır, yeni maç olaylarını uygular", () => {
     const [first, second, third] = userPlayers;
     const players = [
