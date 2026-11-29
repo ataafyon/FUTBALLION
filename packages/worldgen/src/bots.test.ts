@@ -5,11 +5,16 @@ import {
   PLAYER_MIN_AGE,
   SQUAD_SIZE_AT_CREATION,
   STARTING_ATTRIBUTES,
+  type Role,
 } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
 import { CLUB_NAME_BLOCKLIST, CLUB_WORDS, generateBotClub, generateWorldBots } from "./index";
 
 const options = { id: "club", worldId: "world", leagueId: "league-1", seed: 42, startingBudget: 500 };
+const expectedRoles: Record<Role, number> = {
+  GK: 2, CB: 4, LB: 2, RB: 2, LWB: 0, RWB: 0, DM: 2,
+  CM: 3, LM: 1, RM: 1, AM: 2, LW: 1, RW: 1, ST: 4,
+};
 const worldOptions = {
   worldId: options.worldId,
   leagueIds: ["league-1", "league-2", "league-3"],
@@ -21,9 +26,6 @@ describe("generateBotClub", () => {
   it("creates a complete squad with equal starting attributes", () => {
     const { players } = generateBotClub(options);
     expect(players).toHaveLength(SQUAD_SIZE_AT_CREATION);
-    for (const [position, count] of Object.entries({ GK: 3, DF: 8, MF: 8, FW: 6 })) {
-      expect(players.filter((player) => player.position === position)).toHaveLength(count);
-    }
 
     expect(new Set(players.map(({ firstName, lastName }) => `${firstName} ${lastName}`)).size)
       .toBe(SQUAD_SIZE_AT_CREATION);
@@ -97,7 +99,11 @@ describe("generateWorldBots", () => {
     const blocked = CLUB_NAME_BLOCKLIST.map((name) => name.toLocaleUpperCase("tr-TR"));
     for (const club of clubs) {
       expect(blocked.some((name) => club.name.toLocaleUpperCase("tr-TR").includes(name))).toBe(false);
-      expect(players.filter(({ clubId }) => clubId === club.id)).toHaveLength(SQUAD_SIZE_AT_CREATION);
+      const squad = players.filter(({ clubId }) => clubId === club.id);
+      expect(squad).toHaveLength(SQUAD_SIZE_AT_CREATION);
+      for (const [role, count] of Object.entries(expectedRoles)) {
+        expect(squad.filter((player) => player.role === role)).toHaveLength(count);
+      }
     }
     // Her kulüp farklı bir kelimeyle başlar ("Poyraz SK" ve "Poyrazspor" aynı dünyada olmaz)
     // ve logosunda simge her zaman görünür bir renktedir.
