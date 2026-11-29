@@ -40,9 +40,9 @@ export function playerPose(
     const impact = impactAt(action.kind);
     const time = strikeTime(action);
     const start = time === undefined ? action.t : Math.max(action.t, time - WINDUP_MS);
-    const progress = time !== undefined && impact !== null && ms < time
-      ? impact * smoothWeight((ms - start) / (time - start))
-      : actionProgress(action, ms);
+    const progress = time === undefined || impact === null ? actionProgress(action, ms)
+      : ms < time ? impact * smoothWeight((ms - start) / (time - start))
+        : impact + (1 - impact) * smoothWeight((ms - time) / (action.t + action.duration - time));
     const entry = time === undefined ? BLEND_MS : Math.min(BLEND_MS, time - start);
     const exit = time === undefined ? BLEND_MS : Math.min(BLEND_MS, action.t + action.duration - time);
     const blend = smoothWeight((ms - start) / entry) * smoothWeight((action.t + action.duration - ms) / exit);
@@ -76,12 +76,11 @@ export function playerLift(action: ScriptAction | undefined, ms: number): number
 const groundPasses = new Set(["kickoff", "pass", "free_kick", "long_ball", "corner"]);
 
 export function ballRelease(script: MatchScript, action?: ScriptAction, withPlayerLift = false) {
-  if (action?.windupMs !== undefined) return;
   if (!action?.ball || !action.actor || (!isStrike(action.kind) && action.kind !== "tackle" && action.kind !== "interception")) return;
   const ms = strikeTime(action);
   if (ms === undefined) return;
   const player = positionsAt(script, ms).players[action.actor];
-  if (!player) return;
+  if (!player || (action.windupMs !== undefined && Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
   const pose = playerPose(action, ms, player);
   const facing = playerFacing(player, action);
   const header = action.kind === "header";
@@ -111,7 +110,9 @@ export function stagedBallAt(
   void _script;
   if (!action?.ball || !release || ms < action.t || ms >= action.t + action.duration) return original;
   if (ms <= release.ms) {
-    const reach = smoothWeight((ms - action.t) / Math.max(1, release.ms - action.t - 25));
+    const start = action.windupMs === undefined ? action.t : Math.max(action.t, release.ms - 150);
+    const approach = release.ms - start - (action.windupMs === undefined ? 25 : 0);
+    const reach = smoothWeight((ms - start) / Math.max(1, approach));
     if (reach === 1) return release.contact;
     return {
       x: action.ball.from.x + (release.contact.x - action.ball.from.x) * reach,
