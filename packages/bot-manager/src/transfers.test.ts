@@ -1,4 +1,4 @@
-import { STARTING_ATTRIBUTES, type Player, type Position } from "@futballion/shared";
+import { defaultRoleForPosition, STARTING_ATTRIBUTES, type Player, type Position } from "@futballion/shared";
 import type { Auction } from "@futballion/transfer";
 import { marketValue, suggestedStartPrice } from "@futballion/valuation";
 import { describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ const now = new Date("2026-11-28T12:00:00Z");
 
 function player(id: string, position: Position, clubId = club.id): Player {
   return {
-    id, position, clubId, firstName: "Aydın", lastName: "Yelova",
+    id, position, role: defaultRoleForPosition(position), clubId, firstName: "Aydın", lastName: "Yelova",
     age: 24, shirtNumber: 1, appearance: { skinTone: 0, hairStyle: 0, hairColor: 0, face: 0 },
     attributes: { ...STARTING_ATTRIBUTES }, condition: 100, morale: 70,
     injury: null, suspensionMatches: 0, yellowCards: 0, salary: 0, contractYears: 1,

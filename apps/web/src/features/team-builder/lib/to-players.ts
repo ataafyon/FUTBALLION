@@ -1,4 +1,4 @@
-import { STARTING_ATTRIBUTES, type Player } from "@futballion/shared";
+import { defaultRoleForPosition, roleLine, STARTING_ATTRIBUTES, type Player, type Role } from "@futballion/shared";
 import type { PlayerDraft } from "./types";
 
 /**
@@ -6,13 +6,14 @@ import type { PlayerDraft } from "./types";
  * Herkes eşit başlar: tüm özellikler 50, kondisyon 100. (GAME_DESIGN §2)
  * Veritabanı (#3) gelince sunucu da aynı fonksiyonu kullanacak.
  */
-export function draftToPlayers(players: PlayerDraft[], clubId: string): Player[] {
+export function draftToPlayers(players: (PlayerDraft & { role?: Role })[], clubId: string): Player[] {
   return players.map((p, i) => ({
     id: `${clubId}-p${i + 1}`,
     clubId,
     firstName: p.firstName.trim(),
     lastName: p.lastName.trim(),
-    position: p.position,
+    position: p.role ? roleLine(p.role) : p.position,
+    role: p.role ?? defaultRoleForPosition(p.position),
     age: p.age,
     shirtNumber: p.shirtNumber,
     appearance: { ...p.appearance },

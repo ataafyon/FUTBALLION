@@ -30,6 +30,7 @@ describe("veritabanı oyuncusunu kadroya aktarma", () => {
       firstName: "Aras",
       lastName: "Yelkıran",
       position: "DF",
+      role: "CB",
       age: 24,
       shirtNumber: 5,
       appearance: row.appearance,

@@ -1,4 +1,5 @@
 import { STARTING_ATTRIBUTE } from "./constants";
+import type { Role } from "./role";
 
 export type Position = "GK" | "DF" | "MF" | "FW";
 
@@ -119,6 +120,7 @@ export interface Player {
   firstName: string;
   lastName: string;
   position: Position;
+  role: Role;
   /** 17–34 arası. Kuruluştan sonra kilitlenir. */
   age: number;
   shirtNumber: number;
