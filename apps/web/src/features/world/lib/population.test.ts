@@ -49,8 +49,8 @@ describe("dünya doldurma", () => {
     const plan = planWorldPopulation("world", leagueIds, 126, now);
     expect(planWorldPopulation("world", leagueIds, 126, now)).toEqual(plan);
     expect(planWorldPopulation("world", leagueIds, 127, now)).not.toEqual(plan);
-    expect(plan.fixtures[0]?.kickoffAt).toBe("2026-11-30T18:00:00.000Z");
-    expect(plan.fixtures[8]?.kickoffAt).toBe("2026-12-02T18:00:00.000Z");
+    expect(plan.fixtures[0]?.kickoffAt).toBe("2026-11-30T07:00:00.000Z");
+    expect(plan.fixtures[8]?.kickoffAt).toBe("2026-12-02T07:00:00.000Z");
     expect(plan.fixtures.at(-1)?.round).toBe(30);
   });
 

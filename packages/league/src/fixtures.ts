@@ -1,11 +1,9 @@
 import {
-  CLUBS_PER_LEAGUE,
   MATCH_INTERVAL_DAYS,
-  MATCH_KICKOFF_TIME,
   MATCH_TIMEZONE,
-  ROUNDS_PER_SEASON,
   type Fixture,
 } from "@futballion/shared";
+import { selectKickoffSlots } from "./kickoff-slots";
 import { createRng } from "./rng";
 
 interface FixtureOptions {
@@ -16,6 +14,8 @@ interface FixtureOptions {
   seed: number;
 }
 
+const MINUTE_MS = 60_000;
+const MINUTES_PER_DAY = 24 * 60;
 const kickoffOffsets = { "Europe/Istanbul": "+03:00" } as const;
 
 export function generateFixtures({
@@ -25,13 +25,15 @@ export function generateFixtures({
   startDate,
   seed,
 }: FixtureOptions): Fixture[] {
-  if (clubIds.length !== CLUBS_PER_LEAGUE) {
-    throw new Error(`Expected exactly ${CLUBS_PER_LEAGUE} club IDs.`);
+  if (clubIds.length < 4 || clubIds.length % 2 !== 0) {
+    throw new Error("Expected an even number of club IDs (at least four).");
   }
-  if (new Set(clubIds).size !== CLUBS_PER_LEAGUE) {
+  if (new Set(clubIds).size !== clubIds.length) {
     throw new Error("Duplicate club IDs are not allowed.");
   }
 
+  const matchesPerRound = clubIds.length / 2;
+  const { periods, capacity } = selectKickoffSlots(matchesPerRound);
   const rng = createRng(seed);
   const clubs = [...clubIds];
   for (let index = clubs.length - 1; index > 0; index--) {
@@ -40,14 +42,14 @@ export function generateFixtures({
   }
 
   const fixed = clubs.pop()!;
-  const roundsPerHalf = ROUNDS_PER_SEASON / 2;
+  const roundsPerHalf = clubIds.length - 1;
   const firstHalf: [string, string][][] = [];
   for (let round = 0; round < roundsPerHalf; round++) {
     const opponent = clubs[0]!;
     // This pattern also caps venue streaks at two across the mirrored halves.
     const fixedAtHome = round === 1 || round % 3 === 2;
     const pairs: [string, string][] = [fixedAtHome ? [fixed, opponent] : [opponent, fixed]];
-    for (let slot = 1; slot < CLUBS_PER_LEAGUE / 2; slot++) {
+    for (let slot = 1; slot < matchesPerRound; slot++) {
       const left = clubs[slot]!;
       const right = clubs[clubs.length - slot]!;
       pairs.push(slot % 2 === 0 ? [left, right] : [right, left]);
@@ -56,15 +58,31 @@ export function generateFixtures({
     clubs.unshift(clubs.pop()!);
   }
 
-  const kickoff = new Date(`${startDate}T${MATCH_KICKOFF_TIME}:00${kickoffOffsets[MATCH_TIMEZONE]}`);
+  const seasonStart = Date.parse(`${startDate}T00:00:00${kickoffOffsets[MATCH_TIMEZONE]}`);
+  const lateClubs = new Set<string>();
   const fixtures: Fixture[] = [];
-  for (let index = 0; index < ROUNDS_PER_SEASON; index++) {
+  for (let index = 0; index < roundsPerHalf * 2; index++) {
     const round = index + 1;
-    const kickoffAt = kickoff.toISOString();
-    for (const [firstHome, firstAway] of firstHalf[index % roundsPerHalf]!) {
-      const [homeClubId, awayClubId] = index < roundsPerHalf
-        ? [firstHome, firstAway]
-        : [firstAway, firstHome];
+    const isReturn = index >= roundsPerHalf;
+    const windowCounts = [0, 0, 0, 0];
+    const pairs = firstHalf[index % roundsPerHalf]!;
+    for (const [position, [firstHome, firstAway]] of pairs.entries()) {
+      const [homeClubId, awayClubId] = isReturn ? [firstAway, firstHome] : [firstHome, firstAway];
+      // İkinci güne geçen kulüp ilk güne dönemez. Geçiş iki orta turda başlar.
+      const late = index > roundsPerHalf
+        || (index === roundsPerHalf - 1 && position < Math.floor(matchesPerRound / 2))
+        || (index === roundsPerHalf && (lateClubs.has(homeClubId) || lateClubs.has(awayClubId)));
+      if (index === roundsPerHalf - 1 && late) {
+        lateClubs.add(homeClubId);
+        lateClubs.add(awayClubId);
+      }
+      const period = (position + Number(isReturn)) % 2;
+      const window = Number(late) * 2 + period;
+      const used = windowCounts[window]!;
+      windowCounts[window] = used + 1;
+      const minute = periods[period]![Math.floor(used / capacity)]!;
+      const days = index * MATCH_INTERVAL_DAYS + Number(late);
+      const kickoffAt = new Date(seasonStart + (days * MINUTES_PER_DAY + minute) * MINUTE_MS).toISOString();
       fixtures.push({
         id: `${leagueId}-s${season}-r${round}-${homeClubId}-${awayClubId}`,
         leagueId,
@@ -77,7 +95,6 @@ export function generateFixtures({
         result: null,
       });
     }
-    kickoff.setUTCDate(kickoff.getUTCDate() + MATCH_INTERVAL_DAYS);
   }
   return fixtures;
 }

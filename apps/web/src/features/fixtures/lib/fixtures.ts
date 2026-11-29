@@ -31,18 +31,4 @@ export function outcomeFor(fixture: Fixture, clubId: string): Outcome | null {
   return scored > conceded ? "G" : scored === conceded ? "B" : "M";
 }
 
-const ISTANBUL_OFFSET_MS = 3 * 60 * 60 * 1000;
-const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
-const WEEKDAYS = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
-
-/**
- * İstanbul saatiyle (sabit UTC+3): "1 Ara Sal, 21:00".
- * Not: packages/schedule'daki formatKickoffTr ile aynı; web paketine yeni bağımlılık
- * eklememek için (package.json ortak dosya) burada küçük bir kopya duruyor.
- */
-export function formatKickoffTr(iso: string): string {
-  const local = new Date(new Date(iso).getTime() + ISTANBUL_OFFSET_MS);
-  const hh = String(local.getUTCHours()).padStart(2, "0");
-  const mm = String(local.getUTCMinutes()).padStart(2, "0");
-  return `${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]} ${WEEKDAYS[local.getUTCDay()]}, ${hh}:${mm}`;
-}
+export { formatKickoffTr } from "@futballion/schedule";

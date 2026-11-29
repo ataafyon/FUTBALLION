@@ -1,14 +1,16 @@
 import { ageSquad, generateFixtures } from "@futballion/league";
-import { MATCH_INTERVAL_DAYS, ROUNDS_PER_SEASON } from "@futballion/shared";
+import { MATCH_INTERVAL_DAYS, MATCH_TIMEZONE, ROUNDS_PER_SEASON } from "@futballion/shared";
 import type { LocalSeason } from "./index";
 
 export function startNextLocalSeason(season: LocalSeason, seed: number): LocalSeason {
-  const finalFixture = season.fixtures.find((fixture) => fixture.round === ROUNDS_PER_SEASON);
-  if (!finalFixture || season.nextRound <= ROUNDS_PER_SEASON || season.fixtures.some((fixture) => !fixture.result)) {
+  const finalKickoff = Math.max(...season.fixtures.filter(({ round }) => round === ROUNDS_PER_SEASON)
+    .map(({ kickoffAt }) => Date.parse(kickoffAt)));
+  if (!Number.isFinite(finalKickoff) || season.nextRound <= ROUNDS_PER_SEASON || season.fixtures.some((fixture) => !fixture.result)) {
     return season;
   }
 
-  const kickoff = new Date(finalFixture.kickoffAt);
+  const startDate = new Intl.DateTimeFormat("sv-SE", { timeZone: MATCH_TIMEZONE }).format(new Date(finalKickoff));
+  const kickoff = new Date(startDate);
   kickoff.setUTCDate(kickoff.getUTCDate() + MATCH_INTERVAL_DAYS);
   const seasonNumber = season.season + 1;
 

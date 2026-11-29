@@ -25,6 +25,15 @@ export const CLUBS_PER_LEAGUE = 16;
 /** Çift devre: (16 - 1) × 2 */
 export const ROUNDS_PER_SEASON = (CLUBS_PER_LEAGUE - 1) * 2;
 export const MATCH_INTERVAL_DAYS = 2;
+/** İstanbul saatiyle gün başlangıcından itibaren dakika, bitiş hariç. */
+export const MATCH_WINDOWS = [[600, 720], [900, 1020]] as const;
+export const MATCH_FALLBACK_WINDOWS = [
+  [[540, 780], [840, 1080]],
+  [[540, 1320]],
+] as const;
+export const MATCH_SLOT_MINUTES = 15;
+export const MAX_CONCURRENT_LEAGUE_MATCHES = 2;
+/** @deprecated Kapsam dışındaki rehber ekranı için eski saat. */
 export const MATCH_KICKOFF_TIME = "21:00";
 export const MATCH_TIMEZONE = "Europe/Istanbul";
 /** Her lig arasında düşen ve çıkan takım sayısı. */
