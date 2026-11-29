@@ -1,7 +1,8 @@
+import { buildMatchTeam } from "@futballion/matchday";
 import { generateBotClub } from "@futballion/worldgen";
-import type { Fixture } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, type Fixture, type Tactic } from "@futballion/shared";
 import { describe, expect, it, vi } from "vitest";
-import { playFixture, runMatchday, type MatchdayStore } from "./run";
+import { botInstructions, botTacticSeed, playFixture, publicStrength, runMatchday, type MatchdayStore } from "./run";
 
 const now = new Date("2026-12-01T18:00:00Z");
 const fixture: Fixture = {
@@ -57,6 +58,33 @@ describe("Sunucu maç günü", () => {
     expect(await runMatchday(store, now)).toBe(0);
     expect(store.loadClub).not.toHaveBeenCalled();
     expect(store.saveMatch).not.toHaveBeenCalled();
+  });
+
+  it("bot taktiği rakibin gizli taktiğine ve maç seed'ine bakmaz (adil oyun)", () => {
+    const botTeam = buildMatchTeam(away, away.players).team;
+    const base = botInstructions(fixture, away, botTeam, home);
+    const secretTactic: Tactic = {
+      clubId: home.id, formation: "3-4-3",
+      startingEleven: [...home.players].reverse().slice(0, 11).map(({ id }) => id),
+      substitutes: [], instructions: { ...DEFAULT_TEAM_INSTRUCTIONS, style: "attacking" },
+    };
+    expect(botInstructions(fixture, away, botTeam, { ...home, tactic: secretTactic })).toEqual(base);
+    const reseeded: Fixture = { ...fixture, seed: 999 };
+    expect(botInstructions(reseeded, away, botTeam, home)).toEqual(base);
+    expect(botTacticSeed(fixture.id, away.id)).toBe(botTacticSeed(fixture.id, away.id));
+    expect(botTacticSeed(fixture.id, away.id)).not.toBe(botTacticSeed(fixture.id, home.id));
+    expect(botTacticSeed(fixture.id, away.id)).not.toBe(botTacticSeed("second", away.id));
+  });
+
+  it("rakip gücü kadrodaki sakat oyuncuları hesaba katar (herkes görebilir)", () => {
+    // Forvetler gelişmiş olsun; hepsi sakatlanınca görünür güç düşmeli.
+    const strong = { ...home, players: home.players.map((player) => player.position === "FW"
+      ? { ...player, attributes: { ...player.attributes, finishing: 90, shotPower: 90, pace: 90 } }
+      : player) };
+    const injured = { ...strong, players: strong.players.map((player) => player.position === "FW"
+      ? { ...player, injury: { matchesRemaining: 3 } }
+      : player) };
+    expect(publicStrength(injured)).toBeLessThan(publicStrength(strong));
   });
 
   it("aynı seed ile aynı sonucu ve oyuncu durumlarını üretir", () => {
