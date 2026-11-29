@@ -39,7 +39,8 @@ const TRAINING_BALANCE = {
     high: { growthMultiplier: 1.25, conditionCost: 10, injuryRisk: 0.03 },
   },
   focusMultiplier: 1.25,
-  growthPerFacilityLevel: 0.04,
+  // Tesis ekranındaki değerle aynı olmalı: @futballion/facilities trainingGround.growthPerLevel.
+  growthPerFacilityLevel: 0.05,
   fullMatchMinutes: 90,
   fullMatchGrowthBonus: 0.25,
   growthVariation: 0.1,
