@@ -1,7 +1,8 @@
 "use client";
 
 import { ratingFromAttributes } from "@futballion/engine";
-import { POSITION_LABELS, type Player } from "@futballion/shared";
+import { ROLE_LABELS, type Player } from "@futballion/shared";
+import { getPlayerRole } from "../squad/lib/squad";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { loadClub } from "@/features/team-builder/lib/storage";
@@ -64,7 +65,7 @@ export function PlayerScreen({ id }: { id: string }) {
               <h1 className="font-display text-3xl font-extrabold break-words italic sm:text-5xl">
                 {player.firstName} {player.lastName}
               </h1>
-              <p className="mt-1 text-sm">{POSITION_LABELS[player.position]} · {player.age} yaş</p>
+              <p className="mt-1 text-sm">{ROLE_LABELS[getPlayerRole(player)]} · {player.age} yaş</p>
               <p className="mt-3 inline-block rounded-full border border-brand-green bg-brand-charcoal px-3 py-1 text-sm">
                 Gelişim beklentisi: <strong>{developmentExpectation(player.age)}</strong>
               </p>
