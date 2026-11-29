@@ -36,8 +36,8 @@ const P = (x: number, y: number): PitchPoint => ({ x, y });
 let clock = 0;
 let n = 0;
 let score = { home: 0, away: 0 };
-function act(a: Omit<ScriptAction, "id" | "t" | "score">, gap = 400): ScriptAction {
-  const action: ScriptAction = { ...a, id: `a${++n}`, t: clock, score: { ...score } };
+function act(a: Omit<ScriptAction, "id" | "t" | "score" | "highlight">, gap = 400): ScriptAction {
+  const action: ScriptAction = { ...a, highlight: true, id: `a${++n}`, t: clock, score: { ...score } };
   clock += a.duration + gap;
   return action;
 }

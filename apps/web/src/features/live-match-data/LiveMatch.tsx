@@ -1,10 +1,11 @@
 "use client";
 
-import { actionAt, type MatchScript } from "@futballion/match-script";
+import type { MatchScript } from "@futballion/match-script";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getMatchTiming } from "./timing";
+import { matchFrame, matchTimeLabel } from "../live-match/lib/clock";
 
 type Props = {
   script: MatchScript;
@@ -19,7 +20,7 @@ export function LiveMatch({ script, kickoffMs, serverNowMs, isDemo, hasResult }:
   const [clock, setClock] = useState({ serverNowMs, elapsedMs: 0 });
   const [replayStartMs, setReplayStartMs] = useState<number | null>(null);
   const nowMs = serverNowMs + (clock.serverNowMs === serverNowMs ? clock.elapsedMs : 0);
-  const matchDurationMs = hasResult ? script.durationMs : 90 * 60_000;
+  const matchDurationMs = hasResult ? script.durationMs : Infinity;
   const match = getMatchTiming(kickoffMs, matchDurationMs, nowMs);
   const replay = replayStartMs === null ? null : getMatchTiming(replayStartMs, script.durationMs, nowMs);
   const playingReplay = replay?.phase === "live";
@@ -44,9 +45,8 @@ export function LiveMatch({ script, kickoffMs, serverNowMs, isDemo, hasResult }:
   }, [router, waitingForResult]);
 
   const playbackMs = playingReplay ? replay.playbackMs : match.playbackMs;
-  const current = match.phase === "scheduled" ? undefined : actionAt(script, playbackMs);
-  const lastIndex = current ? script.actions.indexOf(current) : -1;
-  const recent = script.actions.slice(Math.max(0, lastIndex - 4), lastIndex + 1).reverse();
+  const frame = matchFrame(script, match.phase === "scheduled" || !hasResult ? -1 : playbackMs, 5);
+  const recent = frame.subtitles.reverse();
   const seconds = Math.ceil(match.countdownMs / 1000);
   const countdown = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((part) => String(part).padStart(2, "0")).join(":");
@@ -63,12 +63,13 @@ export function LiveMatch({ script, kickoffMs, serverNowMs, isDemo, hasResult }:
           <>
             <p className="text-sm font-semibold">
               {playingReplay ? "Tekrar" : match.phase === "live" ? "Canlı" : "Maç sona erdi"}
-              {current && (playingReplay || match.phase === "live") ? ` · ${current.minute}. dakika` : ""}
+              {frame.action && (playingReplay || match.phase === "live") ? ` · ${matchTimeLabel(frame)}` : ""}
             </p>
             <p className="font-display text-4xl font-extrabold tabular-nums">
-              {current?.score.home ?? 0} – {current?.score.away ?? 0}
+              {frame.score.home} – {frame.score.away}
             </p>
-            {isDemo && <p className="text-sm">Örnek maç senaryosu gösteriliyor.</p>}
+            {waitingForResult && <p className="text-sm">Maç sonucu bekleniyor.</p>}
+            {isDemo && hasResult && <p className="text-sm">Örnek maç senaryosu gösteriliyor.</p>}
           </>
         )}
         {match.phase === "finished" && !playingReplay && (

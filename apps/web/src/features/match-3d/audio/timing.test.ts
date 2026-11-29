@@ -17,6 +17,13 @@ describe("match audio timing", () => {
     expect(audioActionAt(DEMO_SCRIPT, Number.NaN)).toBeUndefined();
   });
 
+  it("sessiz pas sırasında spiker ve efekt başlatmaz", () => {
+    const actions = DEMO_SCRIPT.actions.map((action) =>
+      action.kind === "pass" ? { ...action, highlight: false, commentary: "" } : action);
+    const pass = actions.find((action) => action.kind === "pass")!;
+    expect(audioActionAt({ ...DEMO_SCRIPT, actions }, pass.t)).toBeUndefined();
+  });
+
   it("assigns sound effects to the demo events", () => {
     expect(soundEffects("kickoff")).toEqual(["whistle", "kick"]);
     expect(soundEffects("goal")).toEqual(["cheer"]);

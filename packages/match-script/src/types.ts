@@ -72,9 +72,12 @@ export interface ScriptAction {
   t: number;
   /** Eylemin süresi, milisaniye (hareket + topun yolu bu sürede tamamlanır). */
   duration: number;
+  /** Vuruş hazırlığı, milisaniye. Top bu süreden sonra yola çıkar. */
+  windupMs?: number;
   /** Ekranda gösterilen maç dakikası (1–90+). */
   minute: number;
   kind: ActionKind;
+  highlight: boolean;
   side: Side | null;
   /** Eylemi yapan oyuncu (ScriptPlayer.id). */
   actor?: string;
@@ -96,4 +99,6 @@ export interface MatchScript {
   actions: ScriptAction[];
   /** Senaryonun toplam süresi, milisaniye (canlı maç gerçek zamanda bu kadar sürer). */
   durationMs: number;
+  /** Senaryoya uygulanan oynatma çarpanı. */
+  speed?: number;
 }
