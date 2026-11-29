@@ -57,3 +57,10 @@ export function ballAt(script: MatchScript, action: ScriptAction | undefined, po
   }
   return { x: 52.5, y: 34 };
 }
+
+/** Skor ve kontroller için saniyede en fazla dört düzenli yayın. */
+export function subscribeToClock(publish: () => void) {
+  publish();
+  const timer = setInterval(publish, 250);
+  return () => clearInterval(timer);
+}
