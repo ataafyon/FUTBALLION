@@ -1,24 +1,35 @@
+import { arrangeSlots, canPlaySlot, isAvailable } from "@futballion/bot-manager";
 import {
-  ATTRIBUTE_GROUPS, DEFAULT_TEAM_INSTRUCTIONS, LEGACY_FORMATIONS,
-  type Formation, type Player, type Position, type Tactic,
+  DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, FORMATION_SLOTS, PITCH_BANDS, PITCH_LANES,
+  roleLine, zoneDistance, type Formation, type Player, type Tactic, type Zone,
 } from "@futballion/shared";
 import { instructionKeys, isInstructionValue } from "./instructions";
 
 export const MAX_SUBSTITUTES = 7;
 
 export function getSlots(formation: Formation) {
-  const rows = [1, ...formation.split("-").map(Number)];
-  return rows.flatMap((count, row) => {
-    const position: Position = row === 0 ? "GK" : row === 1 ? "DF" :
-      row === rows.length - 1 ? "FW" : "MF";
-    return Array.from({ length: count }, (_, column) => ({
-      position, x: (column + 0.5) * 100 / count, y: 88 - row * 76 / (rows.length - 1),
-    }));
+  return FORMATION_SLOTS[formation].map(({ role, zone }) => ({
+    role, zone, position: roleLine(role),
+    x: (zone.lane + 0.5) * 100 / PITCH_LANES,
+    y: (PITCH_BANDS - zone.band - 0.5) * 100 / PITCH_BANDS,
+  }));
+}
+
+export function pitchCoverage(tactic: Tactic) {
+  const occupied = FORMATION_SLOTS[tactic.formation].filter((_, index) => tactic.startingEleven[index]);
+  const influence = [1, 0.5, 0.2];
+  return Array.from({ length: PITCH_BANDS * PITCH_LANES }, (_, index) => {
+    const zone = {
+      band: (PITCH_BANDS - 1 - Math.floor(index / PITCH_LANES)) as Zone["band"],
+      lane: (index % PITCH_LANES) as Zone["lane"],
+    };
+    const coverage = occupied.reduce((sum, slot) => sum + (influence[zoneDistance(slot.zone, zone)] ?? 0), 0);
+    return { zone, coverage };
   });
 }
 
 export function createTactic(clubId: string): Tactic {
-  const formation = LEGACY_FORMATIONS[0];
+  const formation = FORMATIONS[0];
   return {
     clubId, formation, startingEleven: getSlots(formation).map(() => ""),
     substitutes: [], instructions: { ...DEFAULT_TEAM_INSTRUCTIONS },
@@ -28,18 +39,28 @@ export function createTactic(clubId: string): Tactic {
 export function validateTactic(value: unknown, clubId: string, players: readonly Player[]): value is Tactic {
   if (!value || typeof value !== "object") return false;
   const { clubId: savedId, formation, startingEleven, substitutes, instructions } = value as Partial<Tactic>;
-  if (savedId !== clubId || !formation || !LEGACY_FORMATIONS.some((supported) => supported === formation) ||
+  if (savedId !== clubId || !formation || !FORMATIONS.some((supported) => supported === formation) ||
     !Array.isArray(startingEleven) || startingEleven.length !== getSlots(formation).length ||
     !Array.isArray(substitutes) || substitutes.length > MAX_SUBSTITUTES ||
     !instructions || !instructionKeys.every((key) => isInstructionValue(key, instructions[key]))) return false;
 
   const ids = [...startingEleven.filter((id) => id !== ""), ...substitutes];
-  return new Set(ids).size === ids.length && ids.every((id) => players.some((player) => player.id === id));
+  const squad = new Map(players.filter((player) => player.clubId === clubId).map((player) => [player.id, player]));
+  return new Set(ids).size === ids.length && ids.every((id) => squad.has(id)) &&
+    FORMATION_SLOTS[formation].every(({ role }, index) => {
+      const id = startingEleven[index];
+      const player = squad.get(id);
+      return id === "" || (!!player && canPlaySlot(player, role));
+    });
 }
 
-export function assignStarter(tactic: Tactic, slot: number, playerId: string): Tactic {
+export function assignStarter(tactic: Tactic, slot: number, playerId: string, players: readonly Player[]): Tactic {
   const previous = tactic.startingEleven[slot];
   if (previous === undefined || previous === playerId) return tactic;
+  const player = players.find((candidate) => candidate.id === playerId && candidate.clubId === tactic.clubId);
+  if (playerId && (!player || !isAvailable(player) || !canPlaySlot(player, FORMATION_SLOTS[tactic.formation][slot]!.role))) {
+    return tactic;
+  }
   const startingEleven = tactic.startingEleven.map((id, index) =>
     index === slot ? playerId : playerId && id === playerId ? previous : id);
   return { ...tactic, startingEleven, substitutes: tactic.substitutes.filter((id) => id !== playerId) };
@@ -53,31 +74,17 @@ export function toggleSubstitute(tactic: Tactic, playerId: string): Tactic {
   return { ...tactic, substitutes: [...tactic.substitutes, playerId] };
 }
 
-const groups = { GK: "goalkeeping", DF: "defense", MF: "mental", FW: "attack" } as const;
-
-function score(player: Player, position: Position) {
-  const keys = ATTRIBUTE_GROUPS[groups[position]].attributes;
-  return keys.reduce((total, key) => total + player.attributes[key], 0) / keys.length * player.condition;
-}
-
-function arrange(formation: Formation, players: readonly Player[]) {
-  const slots = getSlots(formation);
-  const remaining = [...players];
-  function pick(position: Position, exact: boolean) {
-    const best = remaining.filter((p) => !exact || p.position === position)
-      .sort((a, b) => score(b, position) - score(a, position) || a.shirtNumber - b.shirtNumber)[0];
-    return best ? remaining.splice(remaining.indexOf(best), 1)[0].id : "";
-  }
-  const starters = slots.map(({ position }) => pick(position, true));
-  return starters.map((id, index) => id || pick(slots[index].position, false));
+function arrange(formation: Formation, clubId: string, players: readonly Player[]) {
+  return arrangeSlots(players.filter((player) => player.clubId === clubId), formation)
+    .map((player) => player?.id ?? "");
 }
 
 export function changeFormation(tactic: Tactic, formation: Formation, players: readonly Player[]): Tactic {
   return { ...tactic, formation,
-    startingEleven: arrange(formation, players.filter((p) => tactic.startingEleven.includes(p.id))) };
+    startingEleven: arrange(formation, tactic.clubId, players.filter((p) => tactic.startingEleven.includes(p.id))) };
 }
 
 export function autoLineup(tactic: Tactic, players: readonly Player[]): Tactic {
-  const startingEleven = arrange(tactic.formation, players.filter((p) => !p.injury?.matchesRemaining && !p.suspensionMatches));
+  const startingEleven = arrange(tactic.formation, tactic.clubId, players);
   return { ...tactic, startingEleven, substitutes: tactic.substitutes.filter((id) => !startingEleven.includes(id)) };
 }

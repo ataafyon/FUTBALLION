@@ -44,7 +44,7 @@ describe("veritabanı taktiği", () => {
   it("kaleci sadece yedeklerdeyse taktiği reddeder", () => {
     const startingEleven = players.slice(1, 12).map((player) => player.id);
     expect(validateRemoteTactic({ ...tactic, startingEleven, substitutes: [players[0].id] }, clubId, players))
-      .toEqual({ error: "İlk 11'de en az bir kaleci olmalı." });
+      .toEqual({ error: "Dizilişi ve oyuncu seçimlerini kontrol et. Kaleci sadece ilk yere konabilir." });
   });
 
   it("başka kulübün oyuncusunu ve yinelenen seçimi reddeder", () => {

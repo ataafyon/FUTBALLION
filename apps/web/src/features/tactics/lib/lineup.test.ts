@@ -1,7 +1,7 @@
-import { FORMATIONS, type Player } from "@futballion/shared";
+import { FORMATIONS, FORMATION_SLOTS, type Player } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
 import { draftToPlayers } from "../../team-builder/lib/to-players";
-import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, toggleSubstitute, validateTactic } from "./lineup";
+import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, pitchCoverage, toggleSubstitute, validateTactic } from "./lineup";
 
 const clubId = "test-club";
 const players = draftToPlayers(
@@ -16,6 +16,7 @@ describe("taktik dizilimi", () => {
   it.each(FORMATIONS)("her dizilişte 11 ayrı yuva oluşturur (%s)", (formation) => {
     const slots = getSlots(formation);
     expect(slots).toHaveLength(11);
+    expect(slots.map(({ role, zone }) => ({ role, zone }))).toEqual(FORMATION_SLOTS[formation]);
     expect(slots[0].position).toBe("GK");
     expect(new Set(slots.map(({ x, y }) => `${x},${y}`)).size).toBe(11);
     expect(slots.every(({ x, y }) => x > 0 && x < 100 && y > 0 && y < 100)).toBe(true);
@@ -28,11 +29,25 @@ describe("taktik dizilimi", () => {
 
   it("iki dolu yuvayı takas eder ve yedeği sahaya alınca listeden çıkarır", () => {
     const tactic = autoLineup(createTactic(clubId), players);
-    const [first, second] = tactic.startingEleven;
-    expect(assignStarter(tactic, 0, second).startingEleven.slice(0, 2)).toEqual([second, first]);
+    const [first, second, third] = tactic.startingEleven;
+    expect(assignStarter(tactic, 0, second, players)).toBe(tactic);
+    expect(assignStarter(tactic, 1, first, players)).toBe(tactic);
+    expect(assignStarter(tactic, 1, third, players).startingEleven.slice(1, 3)).toEqual([third, second]);
     const bench = toggleSubstitute(tactic, players[11].id);
-    expect(assignStarter(bench, 0, players[11].id).substitutes).toEqual([]);
-    expect(assignStarter(tactic, 0, "").startingEleven[0]).toBe("");
+    expect(assignStarter(bench, 0, players[11].id, players).substitutes).toEqual([]);
+    expect(assignStarter(tactic, 0, "", players).startingEleven[0]).toBe("");
+  });
+
+  it("30 bölgeyi ve sadece dolu yerlerin kapsamasını gösterir", () => {
+    const draft = createTactic(clubId);
+    const withKeeper = assignStarter(draft, 0, players[0].id, players);
+    expect(pitchCoverage(draft)).toHaveLength(30);
+    expect(pitchCoverage(draft).every(({ coverage }) => coverage === 0)).toBe(true);
+    const zones = pitchCoverage(withKeeper);
+    expect(zones.find(({ zone }) => zone.band === 0 && zone.lane === 2)?.coverage).toBe(1);
+    expect(zones.find(({ zone }) => zone.band === 1 && zone.lane === 1)?.coverage).toBe(0.5);
+    expect(zones.find(({ zone }) => zone.band === 2 && zone.lane === 0)?.coverage).toBe(0.2);
+    expect(zones.find(({ zone }) => zone.band === 3 && zone.lane === 2)?.coverage).toBe(0);
   });
 
   it("en fazla yedi yedek alır ve bir oyuncuyu iki kez seçtirmez", () => {
@@ -54,8 +69,9 @@ describe("taktik dizilimi", () => {
     expect(tactic.startingEleven).not.toContain(squad[1].id);
     expect(tactic.startingEleven).not.toContain(squad[2].id);
     expect(tactic.substitutes).toEqual([]);
-    expect(tactic.startingEleven.map((id) => squad.find((p) => p.id === id)?.position))
-      .toEqual(getSlots(tactic.formation).map(({ position }) => position));
+    expect(tactic.startingEleven).not.toContain(squad[0].id);
+    expect(new Set(tactic.startingEleven).size).toBe(11);
+    expect(validateTactic(tactic, clubId, squad)).toBe(true);
     const changed = changeFormation(tactic, "4-3-3", squad);
     expect(new Set(changed.startingEleven)).toEqual(new Set(tactic.startingEleven));
     expect(autoLineup(draft, []).startingEleven).toEqual(Array(11).fill(""));

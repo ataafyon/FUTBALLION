@@ -7,11 +7,14 @@ import { defaultRoleForPosition, STARTING_ATTRIBUTES, type Club, type Formation,
 import type { Auction, Bid } from "@futballion/transfer";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as botManager from "./index";
-import { botBids, botListings, chooseLineup, chooseTactic } from "./index";
+import { botBids, botListings, chooseLineup, chooseTactic, selectFormation } from "./index";
 
 describe("bot fonksiyonlarının girdileri", () => {
   it("dışa açılan bot kararları sadece bunlar (yenisi eklenirse bu listeyi ve girdilerini gözden geçir)", () => {
-    expect(Object.keys(botManager).sort()).toEqual(["botBids", "botListings", "chooseLineup", "chooseTactic"]);
+    expect(Object.keys(botManager).sort()).toEqual([
+      "arrangeSlots", "bestSlotPlayer", "botBids", "botListings", "canPlaySlot", "chooseLineup", "chooseTactic",
+      "isAvailable", "naturalRole", "selectFormation", "toSimulationLineup",
+    ]);
   });
 
   it("imzalar gizli bilgi (rakip taktiği, maç seed'i, başka kulübün bütçesi) almaz", () => {
@@ -19,6 +22,7 @@ describe("bot fonksiyonlarının girdileri", () => {
     expectTypeOf(chooseTactic).parameters.toEqualTypeOf<[number, number, number]>();
     // İlk 11: sadece kendi oyuncuları ve diziliş.
     expectTypeOf(chooseLineup).parameters.toEqualTypeOf<[readonly Player[], Formation]>();
+    expectTypeOf(selectFormation).parameters.toEqualTypeOf<[readonly Player[]]>();
     // Transfer: kulübün sadece kimliği, görünür oyuncular, KENDİ bütçesi, açık artırmalar.
     expectTypeOf(botListings).parameters.toEqualTypeOf<[Pick<Club, "id">, readonly Player[], number]>();
     expectTypeOf(botBids).parameters
@@ -32,7 +36,7 @@ describe("bot fonksiyonlarının girdileri", () => {
 const HIDDEN = { opponentTactic: { formation: "4-4-2" }, matchSeed: 123_456, trainingPlan: "attack" };
 
 const PLAYER_FIELDS: readonly (keyof Player)[] = [
-  "id", "clubId", "firstName", "lastName", "position", "age", "shirtNumber", "appearance", "attributes",
+  "id", "clubId", "firstName", "lastName", "position", "role", "age", "shirtNumber", "appearance", "attributes",
   "condition", "morale", "injury", "suspensionMatches", "yellowCards", "salary", "contractYears",
 ];
 const AUCTION_FIELDS: readonly (keyof Auction)[] = ["id", "playerId", "sellerClubId", "startPrice", "endsAt", "bids"];
@@ -87,6 +91,7 @@ describe("bot sadece görünür alanları okur", () => {
     const reads = newReads();
     const players = squad("bot", { GK: 3, DF: 8, MF: 8, FW: 6 }).map((p) => tracked(p, "player", reads));
     expect(chooseLineup(players, "4-4-2")).toHaveLength(11);
+    expect(selectFormation(players).slots).toHaveLength(11);
     expectOnly(reads.player, PLAYER_FIELDS);
   });
 
