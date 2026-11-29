@@ -1,58 +1,73 @@
-import { ratingFromAttributes, TACTIC_EFFECTS, type SimulationPlayer } from "@futballion/engine";
-import type { Formation, Player, Position } from "@futballion/shared";
+import { ratingFromAttributes, type SimulationPlayer } from "@futballion/engine";
+import {
+  FORMATIONS, FORMATION_SLOTS, defaultRoleForPosition, roleFit, roleLine,
+  type Formation, type Player, type Role,
+} from "@futballion/shared";
 
-/**
- * Diziliş sırasına göre maç kadrosu. Uygun 11 farklı oyuncu yoksa hata verir.
- * Motor; kondisyonu (yorgunluk riski), yaşı (deneyim) ve özellikleri (duran top) insan kadrosundaki
- * gibi alır. Eksik kondisyon motorda 100 sayılırdı ve bot oyuncusu yorgunluk cezası almazdı.
- */
-export function chooseLineup(players: readonly Player[], formation: Formation): SimulationPlayer[] {
-  const available = new Map(players
-    .filter((player) => !player.injury && player.suspensionMatches === 0 && player.condition >= 40)
-    .map((player) => [player.id, player] as const));
-  if (available.size < 11) {
-    throw new Error("İlk 11 için en az 11 uygun oyuncu gerekli.");
-  }
+export function naturalRole(player: Player): Role {
+  return player.role ?? defaultRoleForPosition(player.position);
+}
 
-  const counts = TACTIC_EFFECTS.formation[formation];
-  const slots: Position[] = ["GK"];
-  for (const position of ["DF", "MF", "FW"] as const) {
-    for (let index = 0; index < counts[position]; index++) slots.push(position);
-  }
+export function canPlaySlot(player: Player, role: Role): boolean {
+  return (naturalRole(player) === "GK") === (role === "GK");
+}
 
-  const lineup = slots.map((position) => select(position, true));
-  return lineup.map((player, index) => {
-    if (player) return player;
-    const replacement = select(slots[index]!, false);
-    // Her seçim bir oyuncuyu çıkarır ve başta en az 11 uygun oyuncu vardır.
-    return replacement!;
+export function isAvailable(player: Player): boolean {
+  return !player.injury && player.suspensionMatches === 0;
+}
+
+export function slotScore(player: Player, role: Role): number {
+  return roleFit(naturalRole(player), role) *
+    ratingFromAttributes(player.position, player.attributes) * player.condition / 100;
+}
+
+export function bestSlotPlayer(players: readonly Player[], role: Role): Player | undefined {
+  return players.filter((player) => canPlaySlot(player, role))
+    .sort((a, b) => slotScore(b, role) - slotScore(a, role) ||
+      a.shirtNumber - b.shirtNumber || a.id.localeCompare(b.id))[0];
+}
+
+export function arrangeSlots(players: readonly Player[], formation: Formation) {
+  const remaining = new Map(players.filter(isAvailable).map((player) => [player.id, player]));
+  return FORMATION_SLOTS[formation].map(({ role }) => {
+    const player = bestSlotPlayer([...remaining.values()], role);
+    if (player) remaining.delete(player.id);
+    return player;
   });
+}
 
-  function select(position: Position, naturalOnly: boolean): SimulationPlayer | undefined {
-    let best: Player | undefined;
-    let bestRating = 0;
-    for (const player of available.values()) {
-      if (naturalOnly && player.position !== position) continue;
-      const rating = ratingFromAttributes(position, player.attributes);
-      // Saha oyuncusu varken yedek kaleciyi saha mevkisine kaydırma.
-      const isReserveKeeper = position !== "GK" && player.position === "GK";
-      const bestIsReserveKeeper = position !== "GK" && best?.position === "GK";
-      if (best && (isReserveKeeper === bestIsReserveKeeper
-        ? rating <= bestRating
-        : isReserveKeeper)) continue;
-      best = player;
-      bestRating = rating;
-    }
-    if (!best) return undefined;
-    available.delete(best.id);
-    return {
-      id: best.id,
-      name: `${best.firstName} ${best.lastName}`,
-      position,
-      rating: bestRating,
-      condition: best.condition,
-      age: best.age,
-      attributes: best.attributes,
+export function selectFormation(players: readonly Player[]) {
+  const options = FORMATIONS.map((formation) => {
+    const slots = arrangeSlots(players, formation);
+    const score = slots.reduce((sum, player, index) =>
+      sum + (player ? slotScore(player, FORMATION_SLOTS[formation][index]!.role) : 0), 0);
+    return { formation, slots, score };
+  });
+  return options.reduce((best, option) => option.score > best.score ? option : best);
+}
+
+export function toSimulationLineup(slots: readonly (Player | undefined)[], formation: Formation): SimulationPlayer[] {
+  // Motor saha bölgesini dizi sırasından bulur. Boş yerlerin sırasını koru.
+  const lineup: SimulationPlayer[] = new Array(slots.length);
+  slots.forEach((player, index) => {
+    if (!player) return;
+    lineup[index] = {
+      id: player.id,
+      name: player.firstName + " " + player.lastName,
+      position: roleLine(FORMATION_SLOTS[formation][index]!.role),
+      role: naturalRole(player),
+      rating: ratingFromAttributes(player.position, player.attributes),
+      condition: player.condition,
+      age: player.age,
+      attributes: player.attributes,
     };
-  }
+  });
+  return lineup;
+}
+
+export function chooseLineup(players: readonly Player[], formation: Formation): SimulationPlayer[] {
+  const slots = arrangeSlots(players, formation);
+  if (!slots[0]) throw new Error("İlk 11 için uygun bir kaleci gerekli.");
+  if (slots.includes(undefined)) throw new Error("İlk 11 için en az 11 uygun oyuncu gerekli.");
+  return toSimulationLineup(slots, formation);
 }

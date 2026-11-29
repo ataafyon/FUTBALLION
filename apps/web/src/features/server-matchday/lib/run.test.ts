@@ -1,9 +1,9 @@
 import { buildMatchTeam } from "@futballion/matchday";
 import { generateBotClub } from "@futballion/worldgen";
-import { DEFAULT_TEAM_INSTRUCTIONS, type Fixture, type Tactic } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, FORMATION_SLOTS, roleLine, type Fixture, type Tactic } from "@futballion/shared";
 import { describe, expect, it, vi } from "vitest";
 import { resolveMatchTactic } from "./lineup";
-import { botInstructions, botTacticSeed, playFixture, publicStrength, runMatchday, type MatchdayStore } from "./run";
+import { botInstructions, botTacticSeed, playFixture, prepareSide, publicStrength, runMatchday, type MatchdayStore } from "./run";
 
 const now = new Date("2026-12-01T18:00:00Z");
 const fixture: Fixture = {
@@ -20,11 +20,13 @@ function makeClub(id: string, isBot: boolean) {
 
 const home = makeClub("home", false);
 const away = makeClub("away", true);
+const [keeper, reserveKeeper] = home.players.filter(({ role }) => role === "GK");
+const outfield = home.players.filter(({ role }) => role !== "GK");
 const savedTactic: Tactic = {
   clubId: home.id,
   formation: "4-3-3",
-  startingEleven: home.players.slice(0, 11).map(({ id }) => id),
-  substitutes: home.players.slice(11, 15).map(({ id }) => id),
+  startingEleven: [keeper, ...outfield.slice(0, 10)].map(({ id }) => id),
+  substitutes: [outfield[10], reserveKeeper, outfield[11], outfield[12]].map(({ id }) => id),
   instructions: { ...DEFAULT_TEAM_INSTRUCTIONS, style: "attacking" },
 };
 
@@ -59,7 +61,7 @@ describe("Sunucu maç günü", () => {
     expect(resolveMatchTactic(home.id, home.players, tactic)).toBeUndefined();
   });
 
-  it("sakat ve cezalı oyuncuları sıradaki uygun yedeklerle değiştirir", () => {
+  it("sakat ve cezalı oyuncuları yerine en uygun yedeklerle değiştirir", () => {
     const [injured, suspended] = savedTactic.startingEleven;
     const [injuredReserve, firstReserve, secondReserve, unusedReserve] = savedTactic.substitutes;
     const players = home.players.map((player) => {
@@ -67,6 +69,8 @@ describe("Sunucu maç günü", () => {
         return { ...player, injury: { matchesRemaining: 2 } };
       }
       if (player.id === suspended) return { ...player, suspensionMatches: 1 };
+      if (player.id === secondReserve) return { ...player, position: "DF" as const, role: "LB" as const };
+      if (player.id === unusedReserve) return { ...player, condition: 5 };
       return player;
     });
 
@@ -75,6 +79,10 @@ describe("Sunucu maç günü", () => {
       startingEleven: [firstReserve, secondReserve, ...savedTactic.startingEleven.slice(2)],
       substitutes: [unusedReserve],
     });
+    const { side } = prepareSide({ ...home, players, tactic: savedTactic });
+    expect(side.team.lineup.map(({ position }) => position))
+      .toEqual(FORMATION_SLOTS[savedTactic.formation].map(({ role }) => roleLine(role)));
+    expect(side.team.lineup[1]).toMatchObject({ id: secondReserve, role: "LB" });
     const { players: states } = playFixture(fixture, { ...home, players, tactic: savedTactic }, away);
     const starters = states.filter(({ condition }) => condition === 92).map(({ id }) => id);
     expect(starters).toEqual(expect.arrayContaining([firstReserve, secondReserve]));
