@@ -6,7 +6,7 @@ import { Field, type SceneColors } from "./Field";
 import { CENTER, MIDFIELD } from "./geometry";
 import { Stadium } from "./Stadium";
 
-const MOBILE_QUERY = "(max-width: 767px)";
+const MOBILE_QUERY = "(max-width: 767px), (orientation: landscape) and (max-height: 540px)";
 
 function subscribeToMobile(onChange: () => void) {
   const query = window.matchMedia(MOBILE_QUERY);
@@ -20,7 +20,11 @@ function isMobile() {
 
 const getServerQuality = () => true;
 
-export function PitchScene({ children, lowQuality }: { children?: ReactNode; lowQuality?: boolean }) {
+export function PitchScene({ children, lowQuality, className = "aspect-[16/10] w-full" }: {
+  children?: ReactNode | ((colors: SceneColors) => ReactNode);
+  lowQuality?: boolean;
+  className?: string;
+}) {
   const mobile = useSyncExternalStore(subscribeToMobile, isMobile, getServerQuality);
   const simplified = lowQuality ?? mobile;
   const container = useRef<HTMLDivElement>(null);
@@ -40,7 +44,7 @@ export function PitchScene({ children, lowQuality }: { children?: ReactNode; low
 
   return (
     <div ref={container} role="img" aria-label="Gece ışıkları altında üç boyutlu futbol sahası"
-      className="aspect-[16/10] w-full overflow-hidden rounded-xl bg-brand-charcoal">
+      className={className + " overflow-hidden rounded-xl bg-brand-charcoal"}>
       {colors && (
         <Canvas camera={{ position: [62, 112, 138], fov: 38, near: 1, far: 450 }}
           dpr={simplified ? 1 : [1, 1.5]}
@@ -60,7 +64,7 @@ export function PitchScene({ children, lowQuality }: { children?: ReactNode; low
           <group position={[-MIDFIELD, 0, -CENTER]}>
             <Stadium colors={colors} lowQuality={simplified} />
             <Field colors={colors} lowQuality={simplified} />
-            {children}
+            {typeof children === "function" ? children(colors) : children}
           </group>
         </Canvas>
       )}

@@ -11,6 +11,7 @@ export type { MechPose, MechRole } from "./model";
 /** Ayak tabanı Y=0, ön yüz +Z. Poz açıları radyan cinsinden, yerel X eksenindedir. */
 export interface MechPlayerProps {
   color: string;
+  goalkeeperColor?: string;
   secondary: string;
   number?: number;
   pose?: Readonly<Partial<MechPose>>;
@@ -21,16 +22,17 @@ const geometry = new BoxGeometry();
 const material = new MeshLambertMaterial();
 const restPose = {};
 
-function getFinishes(role: MechRole, color: string, secondary: string) {
+function getFinishes(role: MechRole, color: string, secondary: string, goalkeeperColor?: string) {
   const tokens = getComputedStyle(document.documentElement);
   const brand = (name: string) => tokens.getPropertyValue(`--color-brand-${name}`).trim();
 
   const teamColor = new Color(color);
   const green = new Color(brand("green"));
-  const goalkeeperColor = teamColor.equals(green) ? new Color(brand("lime")) : green;
+  const keeper = goalkeeperColor ? new Color(goalkeeperColor)
+    : teamColor.equals(green) ? new Color(brand("lime")) : green;
 
   return {
-    primary: role === "referee" ? new Color(brand("charcoal")) : role === "goalkeeper" ? goalkeeperColor : teamColor,
+    primary: role === "referee" ? new Color(brand("charcoal")) : role === "goalkeeper" ? keeper : teamColor,
     secondary: new Color(role === "player" ? secondary : brand(role === "referee" ? "charcoal" : "deep")),
     metal: new Color(brand("silver")),
     dark: new Color(brand("charcoal")),
@@ -38,7 +40,7 @@ function getFinishes(role: MechRole, color: string, secondary: string) {
   };
 }
 
-export function MechPlayer({ color, secondary, number, pose = restPose, role = "player" }: MechPlayerProps) {
+export function MechPlayer({ color, secondary, number, pose = restPose, role = "player", goalkeeperColor }: MechPlayerProps) {
   const meshRef = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
   const figure = useMemo(() => {
@@ -52,14 +54,14 @@ export function MechPlayer({ color, secondary, number, pose = restPose, role = "
     const mesh = meshRef.current;
     if (!mesh) return;
 
-    const finishes = getFinishes(role, color, secondary);
+    const finishes = getFinishes(role, color, secondary, goalkeeperColor);
     let index = 0;
     visitFigure(figure.root, restPose, (joint) => {
       for (const part of joint.parts) mesh.setColorAt(index++, finishes[part.finish]);
     });
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     invalidate();
-  }, [figure, role, color, secondary, invalidate]);
+  }, [figure, role, color, secondary, goalkeeperColor, invalidate]);
 
   useLayoutEffect(() => {
     const mesh = meshRef.current;
