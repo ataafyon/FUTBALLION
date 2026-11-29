@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useThree } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshLambertMaterial, Object3D } from "three";
 import { createFigure, visitFigure, type MechPose, type MechRole } from "./model";
 
@@ -15,6 +15,7 @@ export interface MechPlayerProps {
   secondary: string;
   number?: number;
   pose?: Readonly<Partial<MechPose>>;
+  readPose?: () => Readonly<Partial<MechPose>> | undefined;
   role?: MechRole;
 }
 
@@ -40,7 +41,7 @@ function getFinishes(role: MechRole, color: string, secondary: string, goalkeepe
   };
 }
 
-export function MechPlayer({ color, secondary, number, pose = restPose, role = "player", goalkeeperColor }: MechPlayerProps) {
+export const MechPlayer = memo(function MechPlayer({ color, secondary, number, pose = restPose, readPose, role = "player", goalkeeperColor }: MechPlayerProps) {
   const meshRef = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
   const figure = useMemo(() => {
@@ -63,39 +64,63 @@ export function MechPlayer({ color, secondary, number, pose = restPose, role = "
     invalidate();
   }, [figure, role, color, secondary, goalkeeperColor, invalidate]);
 
+  const writePose = useMemo(() => {
+    const local = new Matrix4();
+    const world = new Matrix4();
+    const transform = new Object3D();
+    const joints: { angle: keyof MechPose | undefined; at: Parameters<Matrix4["setPosition"]>; matrix: Matrix4; parent?: Matrix4; parts: Matrix4[] }[] = [];
+    const parents: Matrix4[] = [];
+    visitFigure(figure.root, restPose, (joint, _, depth) => {
+      const matrix = new Matrix4();
+      parents[depth] = matrix;
+      const parts = joint.parts.map((part) => {
+        transform.position.set(...part.at);
+        transform.scale.set(...part.size);
+        transform.updateMatrix();
+        return transform.matrix.clone();
+      });
+      joints.push({ angle: joint.angle, at: [...joint.at], matrix, parent: parents[depth - 1], parts });
+    });
+
+    let previous: Readonly<Partial<MechPose>> | undefined;
+    let previousMesh: InstancedMesh | undefined;
+    return (mesh: InstancedMesh, next: Readonly<Partial<MechPose>>) => {
+      if (previous === next && previousMesh === mesh) return false;
+      previous = next;
+      previousMesh = mesh;
+      let index = 0;
+      for (const { angle, at, matrix, parent, parts } of joints) {
+        const radians = angle ? next[angle] : undefined;
+        local.makeRotationX(radians !== undefined && Number.isFinite(radians) ? radians : 0);
+        local.setPosition(...at);
+        if (parent) matrix.multiplyMatrices(parent, local);
+        else matrix.copy(local);
+        for (const part of parts) mesh.setMatrixAt(index++, world.multiplyMatrices(matrix, part));
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      return true;
+    };
+  }, [figure]);
+
   useLayoutEffect(() => {
     const mesh = meshRef.current;
     if (!mesh) return;
-
-    const jointLocal = new Matrix4();
-    const partLocal = new Object3D();
-    const partWorld = new Matrix4();
-    const joints: Matrix4[] = [];
-    let index = 0;
-
-    visitFigure(figure.root, pose, (joint, angle, depth) => {
-      const world = (joints[depth] ??= new Matrix4());
-      jointLocal.makeRotationX(angle).setPosition(...joint.at);
-      if (depth === 0) world.copy(jointLocal);
-      else world.multiplyMatrices(joints[depth - 1], jointLocal);
-
-      for (const part of joint.parts) {
-        partLocal.position.set(...part.at);
-        partLocal.scale.set(...part.size);
-        partLocal.updateMatrix();
-        mesh.setMatrixAt(index++, partWorld.multiplyMatrices(world, partLocal.matrix));
-      }
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
+    writePose(mesh, pose);
+    if (!readPose) mesh.computeBoundingSphere();
     invalidate();
-  }, [figure, pose, invalidate]);
+  }, [writePose, pose, readPose, invalidate]);
+
+  useFrame(() => {
+    const mesh = meshRef.current;
+    if (mesh && readPose) writePose(mesh, readPose() ?? pose);
+  }, -1);
 
   return (
     <instancedMesh
       ref={meshRef}
       args={[geometry, material, figure.count]}
+      frustumCulled={!readPose}
       instanceMatrix-usage={DynamicDrawUsage}
     />
   );
-}
+});
