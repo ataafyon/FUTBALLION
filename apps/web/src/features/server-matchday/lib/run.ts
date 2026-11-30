@@ -33,6 +33,8 @@ export interface DueMatch extends Fixture {
 
 export interface MatchdayStore {
   nextDue(now: string): Promise<DueMatch | null>;
+  /** Maç gününün antrenmanını uygular (GAME_DESIGN §7). Kadrolar bundan SONRA yüklenir. */
+  train?(fixture: DueMatch): Promise<void>;
   loadClub(id: string): Promise<MatchClub>;
   saveSegment(id: string, segment: number, state: Checkpoint, events: SimulationEvent[]): Promise<boolean>;
   saveMatch(id: string, result: MatchResult, players: PlayerState[]): Promise<boolean>;
@@ -181,6 +183,8 @@ export async function runMatchday(store: MatchdayStore, now: Date): Promise<numb
     if (!fixture || fixture.result !== null || Date.parse(fixture.kickoffAt) > now.getTime()) return played;
     let checkpoint = fixture.previous;
     if (!checkpoint) {
+      // Antrenman kulüp başına günde bir kez, ilk parçadan önce uygulanır; tekrar denemede çift sayılmaz.
+      await store.train?.(fixture);
       const [home, away] = await Promise.all([store.loadClub(fixture.homeClubId), store.loadClub(fixture.awayClubId)]);
       checkpoint = startFixture(fixture, home, away);
     }

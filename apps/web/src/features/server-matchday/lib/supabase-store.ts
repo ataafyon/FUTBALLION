@@ -3,6 +3,7 @@ import "server-only";
 import type { SegmentIntervention } from "@futballion/engine";
 import type { Tactic } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { runMatchdayTraining } from "../../server-training/lib/run";
 import { toTacticPlayer } from "../../tactics/lib/remote-tactic";
 import type { Checkpoint, MatchdayStore } from "./run";
 
@@ -37,6 +38,9 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         homeChange: data.home_change ?? undefined,
         awayChange: data.away_change ?? undefined,
       };
+    },
+    async train(fixture) {
+      await runMatchdayTraining(client, fixture);
     },
     async loadClub(id) {
       const [club, squad, tactics] = await Promise.all([
