@@ -102,7 +102,10 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - Özellikler antrenman ve maç süresiyle gelişir (yaş tablosuna göre), yaşlılıkta düşer.
 - Antrenman yoğunluğu (düşük/orta/yüksek): yükseldikçe gelişim artar, ama kondisyon düşer ve sakatlık riski artar.
 - **Antrenman sahası** seviyesi gelişim hızını artırır (bkz. Tesisler).
-- Öneri: antrenmanda odak seçilebilir (hücum/savunma/fizik/zihinsel/kaleci).
+- Odak seçilebilir (hücum/savunma/fizik/zihinsel/kaleci).
+- Türkiye saatiyle 15 dakikalık adımlarda 60, 90 veya 120 dakikalık seanslar planlanır. Tüm kadro ya da seçili oyuncular katılabilir. Tek seferlik seanslar ve haftalık şablon birlikte günde en fazla iki seans oluşturur.
+- Isınma veya yayın aralığıyla kesişen seansta bulunan oyuncu maç kadrosundan düşer. Uygun yedek girer, yedek yoksa takım eksik oynar. Maç raporu bu oyuncuları gösterir.
+- Seans etkileri bitişte sunucuda bir kez işlenir. Varsayılan program günde bir orta yoğunluklu 90 dakikalık seansla önceki sezonluk gelişim düzeyini korur. İkinci seansın getirisi daha düşüktür. Ayrıntılar [karar 0008'de](decisions/0008-saatli-antrenman.md).
 
 ## 8. Sakatlık ve kartlar — Kesin
 - Maçta sakatlık olabilir; sakat oyuncu belli sayıda maç oynayamaz.

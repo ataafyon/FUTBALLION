@@ -3,7 +3,7 @@ import "server-only";
 import type { SegmentIntervention } from "@futballion/engine";
 import type { Tactic } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { runMatchdayTraining } from "../../server-training/lib/run";
+import { runCompletedTraining, runLegacyTraining } from "../../server-training/lib/run";
 import { toTacticPlayer } from "../../tactics/lib/remote-tactic";
 import type { Checkpoint, MatchdayStore } from "./run";
 
@@ -23,6 +23,7 @@ type DueFixtureRow = {
 };
 
 export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
+  let usesSessions = true;
   return {
     async nextDue(now) {
       const { data, error } = await client.rpc("next_due_matchday_segment", { cutoff: now })
@@ -39,8 +40,17 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         awayChange: data.away_change ?? undefined,
       };
     },
-    async train(fixture) {
-      await runMatchdayTraining(client, fixture);
+    async train(cutoff) {
+      usesSessions = await runCompletedTraining(client, cutoff);
+    },
+    async lockTraining(fixture) {
+      if (!usesSessions) {
+        await runLegacyTraining(client, fixture);
+        return undefined;
+      }
+      const { data, error } = await client.rpc("lock_fixture_training", { target_fixture: fixture.id });
+      if (error) throw error;
+      return data as Record<string, string>;
     },
     async loadClub(id) {
       const [club, squad, tactics] = await Promise.all([
@@ -72,7 +82,7 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       const { data, error } = await client.rpc("finish_segmented_matchday", {
         target_fixture: id, match_result: result,
         player_states: players.map((player) => ({
-          id: player.id, condition: player.condition, injury: player.injury,
+          id: player.id, condition: player.condition, condition_change: player.conditionChange, injury: player.injury,
           suspension_matches: player.suspensionMatches, yellow_cards: player.yellowCards,
         })),
       });
