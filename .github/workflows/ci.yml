@@ -36,3 +36,8 @@ jobs:
         working-directory: .
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: canli-mac-ekran-goruntuleri
+          path: apps/web/test-results/live-match-visual*/*.png
