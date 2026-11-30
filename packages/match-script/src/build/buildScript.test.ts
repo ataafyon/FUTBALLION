@@ -39,7 +39,7 @@ describe("buildScript", () => {
       expect(validateScript(script)).toEqual([]);
       expect(script.actions.at(-1)?.score).toEqual({ home: simulated.homeGoals, away: simulated.awayGoals });
       expect(script.durationMs).toBeGreaterThanOrEqual(180_000);
-      expect(script.durationMs).toBeLessThanOrEqual(540_000);
+      expect(script.durationMs).toBeLessThanOrEqual(600_000);  // Sakin dakika 2 sn kuralı korunur; maç en çok ~10 dk.
     }
   });
 

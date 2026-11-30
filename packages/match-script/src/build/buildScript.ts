@@ -369,21 +369,8 @@ export function buildScript(
     drafts.length = 0;
   }
 
-  // Santraya dönüş süresinin bir bölümünü sakin oyundan karşıla.
-  const quiet = actions.filter((action) => !action.highlight && !action.restart);
-  const quietDuration = quiet.reduce((total, action) => total + action.duration, 0);
-  const goalRestarts = actions.filter((action) => action.restart === "goal").length;
-  const reclaimed = Math.min(quietDuration / 2, goalRestarts * 8000 / speed);
-  if (reclaimed > 0) {
-    const ratio = 1 - reclaimed / quietDuration;
-    let time = 0;
-    for (const action of actions) {
-      action.t = time;
-      if (!action.highlight && !action.restart) action.duration = Math.round(action.duration * speed * ratio) / speed;
-      time += action.duration;
-    }
-    elapsed = time * speed;
-  }
+  // Not: Sakin dakikalar hep ~2 sn kalır (kullanıcı kararı, #267). Santraya dönüş süresi
+  // sakin oyundan kısılarak telafi edilmez; maç toplamda biraz uzayabilir.
 
   const durationMs = elapsed / speed;
   if (!Number.isFinite(durationMs) || durationMs <= 0) throw new RangeError("Oynatma süresi geçersiz.");
