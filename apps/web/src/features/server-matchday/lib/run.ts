@@ -15,6 +15,8 @@ export type PlayerState = Pick<Player, "id" | "condition" | "injury" | "suspensi
 
 export interface MatchdayStore {
   nextDue(now: string): Promise<Fixture | null>;
+  /** Maç gününün antrenmanını uygular (GAME_DESIGN §7). Kadrolar bundan SONRA yüklenir. */
+  train?(fixture: Fixture): Promise<void>;
   loadClub(id: string): Promise<MatchClub>;
   saveMatch(id: string, result: MatchResult, players: PlayerState[]): Promise<boolean>;
 }
@@ -137,6 +139,8 @@ export async function runMatchday(store: MatchdayStore, now: Date): Promise<numb
   for (;;) {
     const fixture = await store.nextDue(cutoff);
     if (!fixture || fixture.result !== null || Date.parse(fixture.kickoffAt) > now.getTime()) return played;
+    // Antrenman kulüp başına günde bir kez uygulanır; tekrar denemede çift sayılmaz.
+    await store.train?.(fixture);
     const [home, away] = await Promise.all([
       store.loadClub(fixture.homeClubId),
       store.loadClub(fixture.awayClubId),

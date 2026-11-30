@@ -45,6 +45,34 @@ function makeStore(fixtures: Fixture[]) {
   } satisfies MatchdayStore;
 }
 
+describe("Sunucu maç günü antrenmanı", () => {
+  it("kadroları yüklemeden önce antrenmanı uygular (antrenman → kadro → kayıt)", async () => {
+    const order: string[] = [];
+    const base = makeStore([{ ...fixture }]);
+    const store: MatchdayStore = {
+      nextDue: base.nextDue,
+      train: async (due) => { order.push(`train:${due.id}`); },
+      loadClub: async (id) => { order.push(`load:${id}`); return base.loadClub(id); },
+      saveMatch: async (...args) => { order.push("save"); return base.saveMatch(...args); },
+    };
+    expect(await runMatchday(store, now)).toBe(1);
+    expect(order[0]).toBe(`train:${fixture.id}`);
+    expect(order.slice(1, 3).sort()).toEqual([`load:${away.id}`, `load:${home.id}`]);
+    expect(order[3]).toBe("save");
+  });
+
+  it("antrenman kaydedilemezse maç oynatılmaz (cron sonra tekrar dener)", async () => {
+    const base = makeStore([{ ...fixture }]);
+    const store: MatchdayStore = {
+      ...base,
+      train: async () => { throw new Error("Antrenman bilgileri alınamadı."); },
+    };
+    await expect(runMatchday(store, now)).rejects.toThrow("Antrenman");
+    expect(base.loadClub).not.toHaveBeenCalled();
+    expect(base.saveMatch).not.toHaveBeenCalled();
+  });
+});
+
 describe("Sunucu maç günü", () => {
   it.each([
     ["başka kulübün oyuncusu", [away.players[0]!.id, ...savedTactic.startingEleven.slice(1)]],
