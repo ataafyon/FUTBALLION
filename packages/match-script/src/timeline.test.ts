@@ -18,4 +18,15 @@ describe("maç senaryosu", () => {
     const broken = { ...DEMO_SCRIPT, actions: [{ ...DEMO_SCRIPT.actions[0]!, actor: "yok", commentary: " " }] };
     expect(validateScript(broken)).toHaveLength(2);
   });
+
+  it("aynı anda başlayan eylemlerden sonuncusunu döndürür", () => {
+    const first = { ...DEMO_SCRIPT.actions[0]!, t: 100 };
+    const last = { ...first, id: "last" };
+    const next = { ...first, id: "next", t: 300 };
+    const script = { ...DEMO_SCRIPT, actions: [first, last, next] };
+    expect(actionAt(script, 99)).toBeUndefined();
+    expect(actionAt(script, 100)).toBe(last);
+    expect(actionAt(script, 299)).toBe(last);
+    expect(actionAt(script, 300)).toBe(next);
+  });
 });
