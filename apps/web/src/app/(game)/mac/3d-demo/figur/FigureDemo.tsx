@@ -1,19 +1,25 @@
 "use client";
 
-import { kitColors } from "@futballion/kits";
+import { kitColors, numberColor } from "@futballion/kits";
 import { DEMO_SCRIPT } from "@futballion/match-script";
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { headerLift, poseFor, type AnimationKind } from "@/features/match-3d/animation";
-import { CharacterBatch } from "@/features/match-3d/character/CharacterBatch";
-import type { FigureActor, FigurePlacement } from "@/features/match-3d/figure/batches";
-import type { MechRole } from "@/features/match-3d/figure/model";
+import { CharacterBatch, type CharacterActor } from "@/features/match-3d/character/CharacterBatch";
+import type { CharacterRole } from "@/features/match-3d/character/config";
+import { DEFAULT_KIT_DESIGN, KIT_PATTERNS, PATTERN_LABELS, type KitPattern } from "@/features/match-3d/character/kit";
+import type { FigurePlacement } from "@/features/match-3d/figure/batches";
 
-const roles: { value: MechRole; label: string }[] = [
+const roles: { value: CharacterRole; label: string }[] = [
   { value: "player", label: "Oyuncu" },
   { value: "goalkeeper", label: "Kaleci" },
+  { value: "captain", label: "Kaptan" },
   { value: "referee", label: "Hakem" },
+  { value: "assistantReferee", label: "Yan hakem" },
+  { value: "coach", label: "Teknik direktör" },
+  { value: "substitute", label: "Yedek" },
+  { value: "training", label: "Antrenman" },
 ];
 const animations = [
   ["idle", "Duruş"], ["walk", "Yürüyüş"], ["run", "Koşu"], ["shot", "Şut"],
@@ -22,11 +28,7 @@ const animations = [
 const selectClass = "rounded-lg border border-brand-green bg-brand-charcoal px-2 py-1.5 text-brand-silver";
 
 const demoKits = kitColors(DEMO_SCRIPT.home, DEMO_SCRIPT.away);
-const fixtures = {
-  player: DEMO_SCRIPT.players.find(({ side, role }) => side === "home" && role === "FW"),
-  goalkeeper: DEMO_SCRIPT.players.find(({ side, role }) => side === "home" && role === "GK"),
-  referee: undefined,
-};
+const forward = DEMO_SCRIPT.players.find(({ side, role }) => side === "home" && role === "FW");
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function subscribeToMotion(listener: () => void) {
@@ -36,7 +38,7 @@ function subscribeToMotion(listener: () => void) {
 }
 const readReducedMotion = () => window.matchMedia(motionQuery).matches;
 
-function Preview({ actors, animation }: { actors: readonly FigureActor[]; animation: AnimationKind }) {
+function Preview({ actors, animation }: { actors: readonly CharacterActor[]; animation: AnimationKind }) {
   const placements = useRef<FigurePlacement[]>([{ x: 0, y: 0, z: 0, yaw: 0 }]);
   const previous = useRef<{ animation: AnimationKind; started: number }>(null);
   useFrame(({ clock }) => {
@@ -54,18 +56,23 @@ function Preview({ actors, animation }: { actors: readonly FigureActor[]; animat
 }
 
 export function FigureDemo() {
-  const [role, setRole] = useState<MechRole>("player");
+  const [role, setRole] = useState<CharacterRole>("player");
   const [animation, setAnimation] = useState<AnimationKind>("idle");
-  const [colorOverride, setColor] = useState<string>();
-  const color = colorOverride ?? (role === "goalkeeper" ? demoKits.homeGoalkeeper.color : DEMO_SCRIPT.home.primaryColor);
-  const [secondary, setSecondary] = useState(DEMO_SCRIPT.home.secondaryColor);
+  const [pattern, setPattern] = useState<KitPattern>(DEFAULT_KIT_DESIGN.pattern);
+  const [primaryOverride, setPrimary] = useState<string>();
+  const primary = primaryOverride ?? (role === "goalkeeper" ? demoKits.homeGoalkeeper.color : DEFAULT_KIT_DESIGN.primary);
+  const [secondary, setSecondary] = useState(DEFAULT_KIT_DESIGN.secondary);
+  const [number, setNumber] = useState(forward?.number ?? 9);
   const [rotationOverride, setRotationOverride] = useState<boolean>();
   const prefersReducedMotion = useSyncExternalStore(subscribeToMotion, readReducedMotion, () => true);
   const rotating = rotationOverride ?? !prefersReducedMotion;
-  const actors = useMemo<FigureActor[]>(() => [{
-    id: fixtures[role]?.id ?? "assistant-referee", role, color, secondary,
-    name: fixtures[role]?.name, number: fixtures[role]?.number,
-  }], [role, color, secondary]);
+  const referee = role === "referee" || role === "assistantReferee";
+  const actors = useMemo<CharacterActor[]>(() => [{
+    id: forward?.id ?? "onizleme", name: forward?.name, number,
+    role: referee ? "referee" : role === "goalkeeper" ? "goalkeeper" : "player",
+    characterRole: role, color: primary, secondary,
+    kit: { pattern, numberColor: numberColor(primary), crest: { primary: secondary, secondary: primary } },
+  }], [role, referee, primary, secondary, pattern, number]);
 
   return (
     <>
@@ -84,10 +91,16 @@ export function FigureDemo() {
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <label className="inline-flex items-center gap-1">Forma <input type="color" value={color} disabled={role === "referee"}
-          onChange={(e) => setColor(e.target.value)} /></label>
-        <label className="inline-flex items-center gap-1">Şort <input type="color" value={secondary} disabled={role === "referee"}
+        <div className="flex items-center gap-1"><label htmlFor="figure-pattern">Desen</label> <select id="figure-pattern" className={selectClass} value={pattern} disabled={referee}
+          onChange={(e) => setPattern(KIT_PATTERNS.find((p) => p === e.target.value) ?? "solid")}>
+          {KIT_PATTERNS.map((p) => <option key={p} value={p}>{PATTERN_LABELS[p]}</option>)}
+        </select></div>
+        <label className="inline-flex items-center gap-1">1. renk <input type="color" value={primary} disabled={referee}
+          onChange={(e) => setPrimary(e.target.value)} /></label>
+        <label className="inline-flex items-center gap-1">2. renk <input type="color" value={secondary} disabled={referee}
           onChange={(e) => setSecondary(e.target.value)} /></label>
+        <label className="inline-flex items-center gap-1">Numara <input type="number" min={1} max={99} value={number}
+          className={`${selectClass} w-16`} onChange={(e) => setNumber(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} /></label>
         <div className="flex items-center gap-1"><label htmlFor="figure-animation">Animasyon</label> <select id="figure-animation" className={selectClass} value={animation} onChange={(e) =>
           setAnimation(animations.find(([value]) => value === e.target.value)?.[0] ?? "idle")}>
           {animations.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

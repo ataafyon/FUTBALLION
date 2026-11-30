@@ -2,6 +2,7 @@
 // Belirlenimli: aynı kimlik + seed her zaman aynı karakteri verir. Math.random kullanılmaz.
 // Adil oyun: görsel parametreler maç sonucunu etkilemez; maç motoru bu dosyayı kullanmaz.
 import { createRng } from "@futballion/engine";
+import { DEFAULT_KIT_DESIGN, type KitPattern } from "./kit";
 
 export type CharacterRole =
   | "player" | "goalkeeper" | "captain" | "referee" | "assistantReferee" | "coach" | "substitute" | "training";
@@ -20,10 +21,18 @@ export interface BodyParams {
   bodyColor: string;
 }
 
-/** Forma: K-2 (#353) desen, numara ve armayı ekleyecek. Şimdilik iki renk. */
+/** Forma (K-2): iki renk, desen, numara rengi ve göğüs arması. */
 export interface KitConfig {
   primary: string;
   secondary: string;
+  /** Yoksa düz forma. */
+  pattern?: KitPattern;
+  /** Özel doku tohumu. */
+  patternSeed?: number;
+  /** Numara rengi; yoksa forma rengine göre okunur renk (kits → numberColor). */
+  numberColor?: string;
+  /** Göğüs rozeti renkleri; null ise arma basılmaz. */
+  crest?: { primary: string; secondary: string } | null;
 }
 
 export interface CharacterConfiguration {
@@ -39,7 +48,10 @@ export interface CharacterConfiguration {
 export const BODY_RANGE = 0.06;
 /** Mat kırık beyaz vinil (docs/KARAKTER.md §4). */
 export const DEFAULT_BODY_COLOR = "#ece8df";
-export const DEFAULT_KIT: KitConfig = { primary: "#1f7a4e", secondary: "#0e0f14" };
+/** Referanstaki yeşil-siyah dikey çizgili FUTBALLION forması. */
+export const DEFAULT_KIT: KitConfig = {
+  primary: DEFAULT_KIT_DESIGN.primary, secondary: DEFAULT_KIT_DESIGN.secondary, pattern: DEFAULT_KIT_DESIGN.pattern,
+};
 
 export const NEUTRAL_BODY: BodyParams = {
   height: 1, torsoWidth: 1, weight: 1, shoulderWidth: 1, torsoLength: 1, armLength: 1, legLength: 1, headSize: 1,
