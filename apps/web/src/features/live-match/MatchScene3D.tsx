@@ -133,7 +133,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
         const animation = playerAnimation(action, time, player.id);
         group.position.set(location.x, 0, location.y);
         group.rotation.y = Math.PI / 2 - playerFacing(location, animation);
-        poses.current[i] = playerPose(animation, time, location.speed);
+        poses.current[i] = playerPose(animation, time, location, action);
       }
     }
     if ((!changed && mode === current.mode) || !current.ball) return;
