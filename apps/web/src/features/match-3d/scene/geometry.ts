@@ -1,19 +1,20 @@
-import type { PitchPoint } from "@futballion/match-script";
+import { PITCH_CENTER, type PitchPoint } from "@futballion/match-script";
 
-export const PITCH_LENGTH = 105;
-export const PITCH_WIDTH = 68;
-export const MIDFIELD = PITCH_LENGTH / 2;
-export const CENTER = PITCH_WIDTH / 2;
+export const MIDFIELD = PITCH_CENTER.x;
+export const CENTER = PITCH_CENTER.y;
+export const PITCH_LENGTH = MIDFIELD * 2;
+export const PITCH_WIDTH = CENTER * 2;
 export const GOAL_WIDTH = 7.32;
 export const GOAL_HEIGHT = 2.44;
 export const GOAL_DEPTH = 2;
-export const STRIPE_COUNT = 12;
 
 type Position = [number, number, number];
 
 export function toScenePosition(point: PitchPoint, height = 0): Position {
-  return [point.x, height, point.y];
+  return [point.x - MIDFIELD, height, point.y - CENTER];
 }
+
+export const pitchOrigin = toScenePosition({ x: 0, y: 0 });
 
 export function createGoalNet(segmentsAcross: number, segmentsHigh: number) {
   // Kale yerel koordinatlarında derinlik pozitif x yönündedir.
