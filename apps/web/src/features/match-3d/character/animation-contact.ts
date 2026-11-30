@@ -1,10 +1,10 @@
 import { Vector3 } from "three";
 import { applyCharacterAnimation, type CharacterAnimation } from "./animation-controller";
 import type { BodyParams } from "./config";
-import { ANKLE_Y, A_POSE_ANGLE, BIND, DIM } from "./dims";
+import { ANKLE_Y, A_POSE_ANGLE, BIND, BOOT_CENTER_Y, BOOT_CENTER_Z, DIM, HAND_CENTER_OFFSET } from "./dims";
 import { createRig } from "./rig";
 
-const BOOT_TIP = [0, 0.062 - ANKLE_Y, DIM.footLength * 0.7] as const;
+const BOOT_TIP = [0, BOOT_CENTER_Y - ANKLE_Y, BOOT_CENTER_Z + DIM.footLength / 2] as const;
 const HEAD_CENTER = [0, DIM.headCenterY - BIND.head[1], 0] as const;
 let probe: ReturnType<typeof createRig> | undefined;
 
@@ -13,7 +13,7 @@ export function animationContact(part: "foot" | "head" | "hands", body: BodyPara
   applyCharacterAnimation(bones, body, { ...animation, gait: 0 });
   const forward = new Vector3(0, 0, 1);
   if (part === "hands") {
-    const reach = DIM.handRadius * 0.55;
+    const reach = HAND_CENTER_OFFSET;
     const side = Math.sin(A_POSE_ANGLE) * reach;
     const down = -Math.cos(A_POSE_ANGLE) * reach;
     const left = bones.hand_l.localToWorld(new Vector3(side, down, 0));

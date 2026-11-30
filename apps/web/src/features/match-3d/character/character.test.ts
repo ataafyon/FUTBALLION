@@ -9,7 +9,7 @@ import { animationContact } from "./animation-contact";
 import { neutralAnimation } from "./animation-controller";
 import { createRig } from "./rig";
 
-const within = (actual: number, ratio: number, tolerance = 0.1) => {
+const within = (actual: number, ratio: number, tolerance = 0.05) => {
   const target = ratio * H;
   expect(Math.abs(actual - target) / target, `${actual.toFixed(3)} ≈ ${target.toFixed(3)}`).toBeLessThanOrEqual(tolerance);
 };
@@ -36,7 +36,7 @@ function maxDistanceToAxis(points: Vector3[], a: Vector3, b: Vector3) {
 }
 const bind = (name: keyof typeof BIND) => new Vector3(...BIND[name]);
 
-describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%10)", () => {
+describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%5)", () => {
   const g = buildBaseGeometry(0);
 
   it("toplam boy H, pivot zeminde iki ayağın arasında", () => {
@@ -47,19 +47,25 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%10)", () => {
   });
 
   it("kafa yüksekliği ve genişliği", () => {
-    const head = regionPoints(g, "head", (p) => p.y > BIND.head[1] + 0.02);
+    const head = regionPoints(g, "head", (p) => p.y >= H * (1 - RATIO.headHeight) - 1e-5);
     within(extent(head, "y"), RATIO.headHeight);
     within(extent(head, "x"), RATIO.headWidth);
   });
 
   it("omuz genişliği", () => {
-    const shoulders = regionPoints(g, "torso", (p) => Math.abs(p.y - BIND.upperarm_l[1]) < 0.06);
+    const shoulders = regionPoints(g, "sleeve", (p) => Math.abs(p.y - BIND.upperarm_l[1]) < 0.035);
     within(extent(shoulders, "x"), RATIO.shoulderWidth);
   });
 
   it("kol ve bacak çapları", () => {
-    const arm = regionPoints(g, "arm", (p) => p.x > 0);
-    within(2 * maxDistanceToAxis(arm, bind("upperarm_l"), bind("hand_l")), RATIO.armDiameter);
+    const shoulder = bind("upperarm_l");
+    const wrist = bind("hand_l");
+    const axis = wrist.clone().sub(shoulder).normalize();
+    const arm = regionPoints(g, "arm", (p) => {
+      const along = p.clone().sub(shoulder).dot(axis);
+      return p.x > 0 && along > 0.25 && along < 0.39;
+    });
+    within(2 * maxDistanceToAxis(arm, shoulder, wrist), RATIO.armDiameter);
     const leg = regionPoints(g, "leg", (p) => p.x > 0);
     within(2 * maxDistanceToAxis(leg, bind("thigh_l"), bind("foot_l")), RATIO.legDiameter);
   });
@@ -77,6 +83,64 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%10)", () => {
     for (let i = 0; i < reg.count; i++) seen.add(reg.getX(i));
     expect([...seen].sort()).toEqual(Object.values(REGION).sort());
   });
+
+  const positions = g.getAttribute("position");
+  const regions = g.getAttribute("region");
+  const index = g.index!;
+  const pointKey = (p: Vector3) => p.toArray().map((value) => Math.round(value * 100_000)).join(",");
+
+  it("komşu kafa yüzlerinin normalleri en fazla 8° ayrılır", () => {
+    const edges = new Map<string, Vector3>();
+    let maxAngle = 0;
+    let neighbors = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (regions.getX(ids[0]!) !== REGION.head) continue;
+      const [a, b, c] = ids.map((id) => new Vector3().fromBufferAttribute(positions, id)) as [Vector3, Vector3, Vector3];
+      if (Math.min(a.y, b.y, c.y) < H * (1 - RATIO.headHeight) - 1e-5) continue;
+      const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      const keys = [a, b, c].map(pointKey);
+      for (let edge = 0; edge < 3; edge++) {
+        const key = [keys[edge], keys[(edge + 1) % 3]].sort().join(":");
+        const previous = edges.get(key);
+        if (previous) {
+          neighbors++;
+          maxAngle = Math.max(maxAngle, previous.angleTo(normal));
+        } else edges.set(key, normal);
+      }
+    }
+    expect(neighbors).toBeGreaterThan(4_000);
+    expect(maxAngle * 180 / Math.PI).toBeLessThanOrEqual(8);
+  });
+
+  it.each([{ parts: ["sleeve", "arm", "hand"] }, { parts: ["shortLeg", "leg", "sock"] }] as const)(
+    "$parts renk bölgeleri tek kesintisiz ağa aittir", ({ parts }) => {
+      const selected = new Set<number>(parts.map((region) => REGION[region]));
+      const graph = new Map<string, Set<string>>();
+      for (let i = 0; i < index.count; i += 3) {
+        const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+        if (!selected.has(regions.getX(ids[0]!))) continue;
+        const points = ids.map((id) => new Vector3().fromBufferAttribute(positions, id));
+        if (points[0]!.x <= 0) continue;
+        const keys = points.map(pointKey);
+        for (const key of keys) {
+          const linked = graph.get(key) ?? new Set<string>();
+          keys.forEach((next) => linked.add(next));
+          graph.set(key, linked);
+        }
+      }
+      expect(graph.size).toBeGreaterThan(0);
+      const pending = [graph.keys().next().value!];
+      while (pending.length) {
+        const key = pending.pop()!;
+        const linked = graph.get(key);
+        if (!linked) continue;
+        graph.delete(key);
+        pending.push(...linked);
+      }
+      expect(graph.size).toBe(0);
+    },
+  );
 });
 
 describe("LOD üçgen bütçeleri", () => {

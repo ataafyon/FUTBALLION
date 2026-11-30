@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { matchTimeAt } from "@futballion/match-script";
+import { writeFile } from "node:fs/promises";
 import { sampleMatchScript } from "../src/app/(game)/mac/sample-script";
 
 test.use({
   launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+  storageState: process.env.FUTBALLION_FIGURE_E2E_STORAGE_STATE,
 });
 
 async function pixelHealth(page: Page, png: Buffer) {
@@ -38,6 +40,32 @@ async function pixelHealth(page: Page, png: Buffer) {
     return { blackRatio: black / sampled, varied };
   }, png.toString("base64"));
 }
+
+test("Figürün altı dönüş açısı", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const shaderErrors: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (message.type() === "error" && text.includes("Shader Error")) shaderErrors.push(text);
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/mac/3d-demo/figur");
+  test.skip(new URL(page.url()).pathname === "/giris", "Figür önizlemesi onaylı oturum gerektiriyor.");
+  const preview = page.getByTestId("figure-preview");
+  const angles = page.getByRole("group", { name: "Kamera açısı" });
+  const images: Buffer[] = [];
+  for (const [file, label] of [["on", "Ön"], ["on-uc-ceyrek", "3/4 ön"], ["sag", "Sağ"],
+    ["arka-uc-ceyrek", "3/4 arka"], ["arka", "Arka"], ["sol", "Sol"]]) {
+    await angles.getByRole("button", { name: label, exact: true }).click();
+    await preview.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const png = await preview.screenshot({ path: info.outputPath(`figur-${file}.png`) });
+    expect((await pixelHealth(page, png)).varied).toBe(true);
+    images.push(png);
+    await info.attach(`Figür – ${label}`, { body: png, contentType: "image/png" });
+  }
+  expect(images[0]!.equals(images[4]!)).toBe(false);
+  expect(shaderErrors).toEqual([]);
+});
 
 for (const mode of ["yayin", "2d"] as const) {
   test(`${mode === "yayin" ? "Yayın" : "2D"} sahası dört maç anında görüntü verir`, async ({ page }, info) => {
@@ -83,6 +111,30 @@ for (const mode of ["yayin", "2d"] as const) {
         const { blackRatio, varied } = await pixelHealth(page, png);
         expect.soft(blackRatio, `${name}: saf siyah piksel oranı`).toBeLessThanOrEqual(0.5);
         expect.soft(varied, `${name}: saha boş veya tek renk`).toBe(true);
+        if (mode === "yayin" && name === "01-ilk-sut") {
+          const broadcastCalls = Number(await field.getAttribute("data-character-draw-calls"));
+          expect(broadcastCalls).toBeGreaterThan(0);
+          await info.attach("Maç – Yayın", { body: png, contentType: "image/png" });
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+          await player.getByRole("button", { name: "Oyuncu arkası" }).click();
+          await expect(player).toHaveAttribute("data-camera-mode", "behind-player");
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+          await field.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          const behind = await field.screenshot({ path: info.outputPath("oyuncu-arkasi.png") });
+          expect((await pixelHealth(page, behind)).varied).toBe(true);
+          await info.attach("Maç – Oyuncu arkası", { body: behind, contentType: "image/png" });
+          const behindCalls = Number(await field.getAttribute("data-character-draw-calls"));
+          expect(behindCalls).toBeGreaterThan(0);
+          const callsPath = info.outputPath("karakter-cizim-cagrilari.json");
+          await writeFile(callsPath, JSON.stringify({ yayin: broadcastCalls, oyuncuArkasi: behindCalls }, null, 2) + "\n");
+          await info.attach("Karakter çizim çağrıları", {
+            path: callsPath,
+            contentType: "application/json",
+          });
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+          await player.getByRole("button", { name: "Yayın", exact: true }).click();
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+        }
       });
     }
   });

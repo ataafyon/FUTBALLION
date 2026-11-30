@@ -20,10 +20,11 @@ export interface BodyParams {
   bodyColor: string;
 }
 
-/** Forma: K-2 (#353) desen, numara ve armayı ekleyecek. Şimdilik iki renk. */
+/** Forma renkleri ve iste?e ba?l? desen. */
 export interface KitConfig {
   primary: string;
   secondary: string;
+  pattern?: "solid" | "vertical_stripes";
 }
 
 export interface CharacterConfiguration {
@@ -38,8 +39,8 @@ export interface CharacterConfiguration {
 
 export const BODY_RANGE = 0.06;
 /** Mat kırık beyaz vinil (docs/KARAKTER.md §4). */
-export const DEFAULT_BODY_COLOR = "#ece8df";
-export const DEFAULT_KIT: KitConfig = { primary: "#1f7a4e", secondary: "#0e0f14" };
+export const DEFAULT_BODY_COLOR = "#f3f1eb";
+export const DEFAULT_KIT: KitConfig = { primary: "#328d24", secondary: "#0e0f14", pattern: "vertical_stripes" };
 
 export const NEUTRAL_BODY: BodyParams = {
   height: 1, torsoWidth: 1, weight: 1, shoulderWidth: 1, torsoLength: 1, armLength: 1, legLength: 1, headSize: 1,

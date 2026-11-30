@@ -6,16 +6,16 @@ import {
   SphereGeometry, Vector2, Vector3,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { BIND, DIM, REGION, type BoneName, type Region } from "./dims";
+import { BIND, BOOT_CENTER_Y, BOOT_CENTER_Z, DIM, HAND_CENTER_OFFSET, REGION, type BoneName, type Region } from "./dims";
 
 export type Lod = 0 | 1 | 2;
 
 /** Bölüm sayıları: LOD 0 / 1 / 2 aynı üreteçle, farklı sıklıkla (üçgen bütçesi docs/KARAKTER.md §9). */
 const DETAIL: Record<Lod, { radial: number; rings: number; cap: number; length: number }> = {
   // Çift bölüm sayısı: sol ve sağ birebir simetrik kalır.
-  0: { radial: 14, rings: 10, cap: 4, length: 4 },
-  1: { radial: 10, rings: 6, cap: 2, length: 3 },
-  2: { radial: 6, rings: 4, cap: 1, length: 2 },
+  0: { radial: 12, rings: 6, cap: 3, length: 4 },
+  1: { radial: 10, rings: 8, cap: 2, length: 4 },
+  2: { radial: 6, rings: 4, cap: 1, length: 4 },
 };
 
 const v = (name: BoneName) => new Vector3(...BIND[name]);
@@ -34,7 +34,7 @@ interface Split {
  * İki bölgeli parçada ölçü, üçgenin en küçük ve en büyük köşe değerinin ortasıdır: halkalar arasındaki
  * dörtgenin iki üçgeni aynı sonucu verir, sınır düz bir halka çizgisi olur.
  */
-function tag(geometry: BufferGeometry, region: Region | Split): BufferGeometry {
+function tag(geometry: BufferGeometry, region: Region | Split | ((value: number) => Region)): BufferGeometry {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
   const pos = g.getAttribute("position");
   const data = new Float32Array(pos.count);
@@ -43,6 +43,10 @@ function tag(geometry: BufferGeometry, region: Region | Split): BufferGeometry {
     let value: number;
     if (typeof region === "string") {
       value = REGION[region];
+    } else if (typeof region === "function") {
+      const uv = g.getAttribute("uv");
+      const ys = [uv.getY(i), uv.getY(i + 1), uv.getY(i + 2)];
+      value = REGION[region((Math.min(...ys) + Math.max(...ys)) / 2)];
     } else {
       const m = [0, 1, 2].map((k) => region.metric(p.fromBufferAttribute(pos, i + k)));
       value = REGION[(Math.min(...m) + Math.max(...m)) / 2 < region.split ? region.below : region.above];
@@ -53,21 +57,30 @@ function tag(geometry: BufferGeometry, region: Region | Split): BufferGeometry {
   return g;
 }
 
-/** a→b arasında, yarıçapı r olan kapsül. `split`: üzerinde bölge sınırı var, ara halka gerekir. */
-function capsule(a: Vector3, b: Vector3, r: number, lod: Lod, split = false): BufferGeometry {
-  const { radial, cap } = DETAIL[lod];
-  const segments = split ? DETAIL[lod].length : 1;
+/** Uçtaki hafif genişleme yuvarlak elin kol ağına kesintisiz bağlanmasını sağlar. */
+function capsule(a: Vector3, b: Vector3, r: number, lod: Lod, mitten = false): BufferGeometry {
+  const { radial, cap, length: segments } = DETAIL[lod];
   const dir = b.clone().sub(a);
   const length = dir.length();
   // Boyuna ara halkalar: forma/kol, şort/bacak ve çorap sınırları bir halka çizgisine denk gelsin.
-  const g = new CapsuleGeometry(r, Math.max(0.001, length), cap, radial, segments);
+  const g = new CapsuleGeometry(r, length, cap, radial, segments);
+  if (mitten) {
+    const pos = g.getAttribute("position");
+    const uv = g.getAttribute("uv");
+    for (let i = 0; i < pos.count; i++) {
+      const t = Math.min(1, Math.max(0, (uv.getY(i) - 0.79) / 0.14));
+      const width = 1 + (DIM.handRadius / r - 1) * t * t * (3 - 2 * t);
+      pos.setX(i, pos.getX(i) * width);
+      pos.setZ(i, pos.getZ(i) * width);
+    }
+  }
   g.applyQuaternion(new Quaternion().setFromUnitVectors(UP, dir.normalize()));
   g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   return g;
 }
 
-function ellipsoid(center: Vector3, rx: number, ry: number, rz: number, lod: Lod): BufferGeometry {
-  const { radial, rings } = DETAIL[lod];
+function ellipsoid(center: Vector3, rx: number, ry: number, rz: number, lod: Lod, head = false): BufferGeometry {
+  const { radial, rings } = head && lod === 0 ? { radial: 52, rings: 32 } : DETAIL[lod];
   const g = new SphereGeometry(1, radial, rings);
   g.scale(rx, ry, rz);
   g.translate(center.x, center.y, center.z);
@@ -77,24 +90,23 @@ function ellipsoid(center: Vector3, rx: number, ry: number, rz: number, lod: Lod
 function torso(lod: Lod): BufferGeometry {
   const { radial } = DETAIL[lod];
   const bottom = DIM.hipY - 0.06;
-  const top = DIM.neckY + 0.01;
+  const top = DIM.neckY + 0.024;
   // Konik gövde: kalçada geniş, belde hafif dar, göğüste dolgun, omuzda yuvarlak kapanış.
   const profile: [number, number][] = [
-    [0.0, bottom - 0.02], [0.17, bottom], [0.235, bottom + 0.06], [0.225, bottom + 0.2], [0.245, bottom + 0.38],
-    [0.27, bottom + 0.52], [0.25, top - 0.09], [0.18, top - 0.035], [0.09, top - 0.005], [0.0, top],
+    [0.0, bottom - 0.02], [0.19, bottom], [0.25, bottom + 0.11], [0.238, bottom + 0.2], [0.25, bottom + 0.38],
+    [0.27, bottom + 0.52], [0.268, top - 0.075], [0.195, top - 0.038], [0.09, top - 0.005], [0.0, top],
   ];
   const steps = lod === 2 ? profile.filter((_, i) => i % 2 === 0 || i === profile.length - 1) : profile;
   const g = new LatheGeometry(steps.map(([r, y]) => new Vector2(r, y)), radial);
-  g.scale(1, 1, 0.62); // önden arkaya basık
+  g.scale(1, 1, 0.69); // önden arkaya basık
   return g;
 }
 
 function parts(lod: Lod): BufferGeometry[] {
   const list: BufferGeometry[] = [];
-  const kneeY = (side: "l" | "r") => BIND[`calf_${side}`][1];
 
   // Kafa: büyük, pürüzsüz, hafif küresel; yüzde detay yok.
-  list.push(tag(ellipsoid(new Vector3(0, DIM.headCenterY, 0), DIM.headWidth / 2, DIM.headHeight / 2, DIM.headWidth * 0.46, lod), "head"));
+  list.push(tag(ellipsoid(new Vector3(0, DIM.headCenterY, 0), DIM.headWidth / 2, DIM.headHeight / 2, DIM.headWidth * 0.46, lod, true), "head"));
   // Kısa boyun (LOD 2'de uzaktan görünmez, bütçe için atlanır)
   if (lod < 2) {
     const neck = new CylinderGeometry(0.068, 0.078, 0.14, DETAIL[lod].radial, 1, true);
@@ -104,37 +116,24 @@ function parts(lod: Lod): BufferGeometry[] {
 
   // Gövde: alt kısmı şort.
   const byY = (p: Vector3) => p.y;
-  list.push(tag(torso(lod), { metric: byY, split: DIM.hipY + 0.05, below: "shorts", above: "torso" }));
+  list.push(tag(torso(lod), { metric: byY, split: DIM.hipY + 0.06, below: "shorts", above: "torso" }));
 
   for (const side of ["l", "r"] as const) {
     const shoulder = v(`upperarm_${side}`);
-    const elbow = v(`forearm_${side}`);
     const wrist = v(`hand_${side}`);
-    // Yuvarlak omuz (forma); LOD 2'de gövde profili omzu zaten yuvarlatır.
-    if (lod < 2) list.push(tag(ellipsoid(shoulder, DIM.armRadius * 1.3, DIM.armRadius * 1.2, DIM.armRadius * 1.25, lod), "torso"));
-    // Üst kol: üst yarısı kısa kollu forma, alt yarısı çıplak kol.
-    const sleeveEnd = shoulder.clone().lerp(elbow, 0.5);
-    const alongArm = elbow.clone().sub(shoulder).normalize();
-    list.push(tag(capsule(shoulder, elbow, DIM.armRadius, lod, true), {
-      metric: (p) => p.clone().sub(shoulder).dot(alongArm), split: shoulder.distanceTo(sleeveEnd), below: "torso", above: "arm",
-    }));
-    list.push(tag(capsule(elbow, wrist, DIM.armRadius * 0.93, lod), "arm"));
-    // Parmaksız yuvarlak el
-    const dir = wrist.clone().sub(elbow).normalize();
-    list.push(tag(ellipsoid(wrist.clone().addScaledVector(dir, DIM.handRadius * 0.55), DIM.handRadius, DIM.handRadius * 1.05, DIM.handRadius * 0.82, lod), "hand"));
+    const armAxis = wrist.clone().sub(shoulder).normalize();
+    const palm = wrist.addScaledVector(armAxis, HAND_CENTER_OFFSET);
+    list.push(tag(capsule(shoulder, palm, DIM.armRadius, lod, true),
+      (t) => t < 0.44 ? "sleeve" : t < 0.83 ? "arm" : "hand"));
 
     const hip = v(`thigh_${side}`);
-    const knee = v(`calf_${side}`);
-    const ankle = v(`foot_${side}`);
-    // Uyluk: üst kısmı şort, altı çıplak bacak. Tepesi gövdenin içinde kalsın, formanın dışına taşmasın.
-    const thighTop = hip.clone().setY(DIM.hipY - 0.06);
-    list.push(tag(capsule(thighTop, knee, DIM.legRadius, lod, true), { metric: byY, split: DIM.hipY - 0.17, below: "leg", above: "shorts" }));
-    // Baldır: diz bölgesi çıplak, altı diz boyu çorap.
-    // Kapsülün alt ucu krampona gömülür ama zeminin altına inmez.
-    const shin = new Vector3(ankle.x, DIM.legRadius * 0.9 + 0.005, ankle.z);
-    list.push(tag(capsule(knee, shin, DIM.legRadius * 0.9, lod, true), { metric: byY, split: kneeY(side) - 0.05, below: "sock", above: "leg" }));
+    const top = hip.clone().setY(DIM.hipY - 0.065);
+    const bottom = hip.clone().setY(DIM.legRadius + 0.009);
+    list.push(tag(capsule(bottom, top, DIM.legRadius, lod),
+      (t) => t > 0.5 ? "shortLeg" : t > 0.39 ? "leg" : "sock"));
     // Sade krampon: tabanı zeminde.
-    const boot = ellipsoid(new Vector3(hip.x, 0.062, DIM.footLength * 0.2), DIM.footWidth / 2, 0.062, DIM.footLength / 2, lod);
+    const boot = ellipsoid(new Vector3(hip.x, BOOT_CENTER_Y, BOOT_CENTER_Z),
+      DIM.footWidth / 2, BOOT_CENTER_Y, DIM.footLength / 2, lod);
     list.push(tag(boot, "boot"));
   }
   return list;
@@ -152,7 +151,7 @@ export function buildBaseGeometry(lod: Lod): BufferGeometry {
   for (const g of pieces) g.dispose();
   const welded = mergeVertices(merged, 1e-5);
   merged.dispose();
-  welded.computeVertexNormals();
+
   welded.computeBoundingBox();
   welded.computeBoundingSphere();
   return welded;

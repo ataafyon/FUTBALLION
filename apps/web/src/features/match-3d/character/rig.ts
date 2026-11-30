@@ -64,11 +64,11 @@ function candidates(region: number, side: "l" | "r"): BoneName[] {
   switch (region) {
     case REGION.head: return ["head", "neck"];
     case REGION.torso: return ["pelvis", "spine", "chest", "neck", `clavicle_${side}`, `upperarm_${side}`];
-    case REGION.arm: return [`upperarm_${side}`, `forearm_${side}`];
-    case REGION.hand: return [`hand_${side}`, `forearm_${side}`];
+    case REGION.sleeve: case REGION.arm: case REGION.hand:
+      return [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
     case REGION.shorts: return ["pelvis", "spine", "thigh_l", "thigh_r"];
-    case REGION.leg: return [`thigh_${side}`, `calf_${side}`];
-    case REGION.sock: return [`calf_${side}`, `foot_${side}`];
+    case REGION.shortLeg: case REGION.leg: case REGION.sock:
+      return [`thigh_${side}`, `calf_${side}`, `foot_${side}`];
     case REGION.boot: return [`foot_${side}`, `toe_${side}`];
     default: return ["pelvis"];
   }
@@ -85,7 +85,7 @@ export function computeSkinWeights(geometry: BufferGeometry): void {
   const p = new Vector3();
   for (let i = 0; i < pos.count; i++) {
     p.fromBufferAttribute(pos, i);
-    const names = candidates(region.getX(i), p.x >= 0 ? "l" : "r");
+    const names = region.getX(i) === REGION.head && p.y >= BIND.head[1] - 0.02 ? ["head" as const] : candidates(region.getX(i), p.x >= 0 ? "l" : "r");
     const scored = names
       .map((name) => ({ index: BONE_NAMES.indexOf(name), w: 1 / (distanceToSegment(p, SEGMENTS[name]) ** FALLOFF + 1e-7) }))
       .sort((a, b) => b.w - a.w)

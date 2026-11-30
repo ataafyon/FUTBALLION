@@ -42,9 +42,11 @@ export const REGION = {
   leg: 5,
   sock: 6,
   boot: 7,
+  sleeve: 8,
+  shortLeg: 9,
 } as const;
 export type Region = keyof typeof REGION;
-export const REGION_COUNT = 8;
+export const REGION_COUNT = Object.keys(REGION).length;
 
 /** Bağlama (A-poz) kemik konumları, dünya koordinatında. Sol = +X (figürün solu). */
 export type BoneName =
@@ -74,14 +76,18 @@ type V3 = readonly [number, number, number];
 
 const SHOULDER_X = DIM.shoulderWidth / 2 - DIM.armRadius;
 const SHOULDER_Y = DIM.neckY - 0.1;
-const HIP_X = 0.12;
+const HIP_X = 0.156;
 /** A-poz: kollar dikeyden bu açıyla dışa açık. */
-export const A_POSE_ANGLE = (32 * Math.PI) / 180;
-export const UPPER_ARM = 0.27;
-export const FOREARM = 0.24;
+export const A_POSE_ANGLE = (17 * Math.PI) / 180;
+export const UPPER_ARM = 0.235;
+export const FOREARM = 0.205;
 export const THIGH = 0.29;
 export const CALF = 0.29;
 export const ANKLE_Y = DIM.hipY - THIGH - CALF;
+export const BOOT_CENTER_Y = 0.062;
+export const BOOT_CENTER_Z = DIM.footLength * 0.2;
+export const HAND_CENTER_OFFSET = DIM.handRadius * 0.55;
+export const IDLE_ELBOW = -0.13;
 
 const armPoint = (side: 1 | -1, length: number): V3 => [
   side * (SHOULDER_X + Math.sin(A_POSE_ANGLE) * length),
