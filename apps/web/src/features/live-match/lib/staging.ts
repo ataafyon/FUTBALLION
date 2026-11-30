@@ -1,17 +1,12 @@
 import { isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
 import { PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { blendPose, headerLift, impactAt, keeperPose, locomotionPose, poseFor, smoothWeight } from "../../match-3d/animation";
-import { createFigure, figureAppearance, type MechPose } from "../../match-3d/figure/model";
+import { bodyFor } from "../../match-3d/character/config";
+import { contactPoint } from "../../match-3d/character/pose";
+import type { MechPose } from "../../match-3d/figure/model";
 import { actionProgress } from "./clock";
 
 export const BALL_RADIUS = 0.28;
-const figure = createFigure("player");
-const rightLeg = figure.children!.find((joint) => joint.angle === "hipR")!;
-const rightKnee = rightLeg.children![0];
-const boot = rightKnee.parts.find((part) => part.kind === "boot")!;
-const torso = figure.children!.find((joint) => joint.angle === "torsoLean")!;
-const head = torso.children!.find((joint) => joint.angle === "head")!;
-const face = head.parts.find((part) => part.kind === "head")!;
 
 export function playerAnimation(action: ScriptAction | undefined, ms: number, playerId: string) {
   return action?.actor === playerId && ms >= action.t && ms < action.t + action.duration
@@ -86,25 +81,17 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withPlay
   if (!player || (action.windupMs !== undefined && Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
   const pose = playerPose(action, ms, player);
   const facing = playerFacing(player, action);
-  const header = action.kind === "header";
-  const [upper, lower, part] = header ? [torso, head, face] : [rightLeg, rightKnee, boot];
-  const upperAngle = header ? pose.torsoLean : pose.hipR;
-  const lowerAngle = upperAngle + (header ? pose.head : pose.kneeR);
-  const { heightScale } = figureAppearance(action.actor);
-  const front = part.at[2] + part.size[2] / 2;
-  // Boy ölçeği yüzey normalinin yönünü de değiştirir.
-  const normalY = -Math.sin(lowerAngle) / heightScale;
-  const normalZ = Math.cos(lowerAngle);
-  const radius = BALL_RADIUS / Math.hypot(normalY, normalZ);
-  const forward = upper.at[2] + lower.at[1] * Math.sin(upperAngle) + lower.at[2] * Math.cos(upperAngle)
-    + part.at[1] * Math.sin(lowerAngle) + front * Math.cos(lowerAngle) + radius * normalZ;
-  const height = heightScale * (figure.at[1] + upper.at[1] + lower.at[1] * Math.cos(upperAngle) - lower.at[2] * Math.sin(upperAngle)
-    + part.at[1] * Math.cos(lowerAngle) - front * Math.sin(lowerAngle)) + radius * normalY;
+  // Temas noktası yeni karakterin iskeletinden (K-1): sağ krampon ucu ya da alın; gövde ölçüleri oyuncuya göre.
+  const { point, forward: normal } = contactPoint(action.kind === "header" ? "head" : "foot", bodyFor(action.actor), pose);
+  // Topun merkezi, temas yüzeyinin önünde bir top yarıçapı kadar.
+  const forward = point.z + normal.z * BALL_RADIUS;
+  const lateral = point.x + normal.x * BALL_RADIUS;
+  const height = point.y + normal.y * BALL_RADIUS;
   return {
     ms,
     contact: {
-      x: player.x + forward * Math.cos(facing) + upper.at[0] * Math.sin(facing),
-      y: player.y + forward * Math.sin(facing) - upper.at[0] * Math.cos(facing),
+      x: player.x + forward * Math.cos(facing) + lateral * Math.sin(facing),
+      y: player.y + forward * Math.sin(facing) - lateral * Math.cos(facing),
       z: Math.max(0, height + (withPlayerLift ? playerLift(action, ms) : 0) - BALL_RADIUS),
     },
   };
