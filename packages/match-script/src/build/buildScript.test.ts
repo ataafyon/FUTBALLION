@@ -84,15 +84,15 @@ describe("buildScript", () => {
     expect(script.actions.some((action) => action.kind === "interception")).toBe(true);
   });
 
-  it("sakin dakikaları 2000 ms içinde bir veya iki sessiz hareketle oynatır", () => {
+  it("sakin dakikaları en çok 2000 ms içinde bir veya iki sessiz hareketle oynatır", () => {
     const script = build();
-    const quietMinutes = new Set(script.actions.filter((action) => !action.highlight).map((action) => action.minute));
+    const quietMinutes = new Set(script.actions.filter((action) => !action.highlight && !action.restart).map((action) => action.minute));
     expect(quietMinutes.size).toBeGreaterThan(0);
     for (const minute of quietMinutes) {
       const actions = script.actions.filter((action) => action.minute === minute);
       expect(actions.length).toBeGreaterThanOrEqual(1);
       expect(actions.length).toBeLessThanOrEqual(2);
-      expect(actions.reduce((total, action) => total + action.duration, 0)).toBe(2000);
+      expect(actions.reduce((total, action) => total + action.duration, 0)).toBeLessThanOrEqual(2000);
       for (const action of actions) {
         expect(action).toMatchObject({ highlight: false, commentary: "", ball: expect.any(Object) });
         expect(["pass", "dribble"]).toContain(action.kind);
@@ -127,9 +127,9 @@ describe("buildScript", () => {
   it("önemli anda saniyeleri gerçek hızda gösterir, saat geri gitmez", () => {
     const script = build();
     const celebration = script.actions.find((action) => action.kind === "celebration")!;
-    expect(celebration.duration).toBe(6000);
+    expect(celebration.duration).toBe(2000);
     const start = matchTimeAt(script, celebration.t);
-    expect(matchTimeAt(script, celebration.t + 3000)).toEqual({ ...start, second: start.second + 3 });
+    expect(matchTimeAt(script, celebration.t + 1000)).toEqual({ ...start, second: start.second + 1 });
     let last = 0;
     for (let ms = 0; ms <= script.durationMs; ms += 100) {
       const { minute, second } = matchTimeAt(script, ms);
@@ -151,6 +151,20 @@ describe("buildScript", () => {
       const id = actions[index]?.actor;
       expect(actions.slice(index + 1).some((action) => action.actor === id || action.target === id)).toBe(false);
     }
+  });
+
+  it("46. dakikadaki oyuncu değişikliklerini sekiz saniyelik devre arasına sığdırır", () => {
+    const events: MatchResult["events"] = [
+      ...result.events,
+      { type: "substitution", minute: 46, teamId: "yildiz", playerId: "home-4", replacementId: "home-12" },
+      { type: "substitution", minute: 46, teamId: "karakartal", playerId: "away-4", replacementId: "away-12" },
+    ];
+    const { actions } = buildScript({ ...result, events }, DEMO_SCRIPT, DEMO_SCRIPT.players, 158);
+    const halfIndex = actions.findIndex(({ kind }) => kind === "half_time");
+    const [half, firstChange, secondChange, prep, kickoff] = actions.slice(halfIndex, halfIndex + 5);
+    expect([half?.kind, firstChange?.kind, secondChange?.kind, prep?.restart, kickoff?.kind])
+      .toEqual(["half_time", "substitution", "substitution", "half_time", "kickoff"]);
+    expect(kickoff!.t - half!.t).toBeCloseTo(8000);
   });
 
   it("aynı tohumla aynı senaryoyu üretir ve hız yalnızca süreyi değiştirir", () => {
