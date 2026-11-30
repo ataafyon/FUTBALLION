@@ -2,11 +2,18 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CanvasTexture, Color, DoubleSide, Object3D, RepeatWrapping, SRGBColorSpace, type InstancedMesh } from "three";
 import { CENTER, createCrowdRow, MIDFIELD, PITCH_LENGTH, PITCH_WIDTH } from "./geometry";
 import type { SceneColors } from "./Field";
+import { Perimeter, type PerimeterConfig } from "../stadium/perimeter/Perimeter";
+import { TUNNEL_WIDTH } from "../stadium/perimeter/layout";
 
 const ROW_COUNT = 4;
+const TUNNEL_GAP = TUNNEL_WIDTH + 0.6;
+const FAR_STAND_LENGTH = (PITCH_LENGTH - TUNNEL_GAP) / 2;
 const STANDS = [
   { x: MIDFIELD, z: PITCH_WIDTH + 8, angle: 0, length: PITCH_LENGTH },
-  { x: MIDFIELD, z: -8, angle: Math.PI, length: PITCH_LENGTH },
+  ...[-1, 1].map((side) => ({
+    x: MIDFIELD + side * (TUNNEL_GAP + FAR_STAND_LENGTH) / 2,
+    z: -8, angle: Math.PI, length: FAR_STAND_LENGTH,
+  })),
   { x: PITCH_LENGTH + 8, z: CENTER, angle: Math.PI / 2, length: PITCH_WIDTH },
   { x: -8, z: CENTER, angle: -Math.PI / 2, length: PITCH_WIDTH },
 ];
@@ -59,7 +66,7 @@ function Stand({ length, colors, lowQuality, teamColors, banner }: {
         <capsuleGeometry args={[0.23, 0.44, lowQuality ? 2 : 3, lowQuality ? 5 : 7]} />
         <meshLambertMaterial />
       </instancedMesh>
-      <mesh position={[0, 0.59, -1.6]} rotation-y={Math.PI}>
+      <mesh position={[0, 0.59, -1.11]} rotation-y={Math.PI}>
         <planeGeometry args={[length, 1.1]} />
         <meshBasicMaterial color={banner ? undefined : colors.deep} map={banner} side={DoubleSide} />
       </mesh>
@@ -88,8 +95,9 @@ function createBanner(colors: SceneColors) {
   return texture;
 }
 
-export function Stadium({ colors, lowQuality, teamColors }: {
+export function Stadium({ colors, lowQuality, teamColors, perimeter }: {
   colors: SceneColors; lowQuality: boolean; teamColors?: readonly [string, string];
+  perimeter?: PerimeterConfig;
 }) {
   const banner = useMemo(() => createBanner(colors), [colors]);
   useEffect(() => () => banner?.dispose(), [banner]);
@@ -100,10 +108,11 @@ export function Stadium({ colors, lowQuality, teamColors }: {
         <meshStandardMaterial color={colors.charcoal} />
       </mesh>
       {STANDS.map(({ x, z, angle, length }) => (
-        <group key={angle} position={[x, 0, z]} rotation={[0, angle, 0]}>
+        <group key={`${angle}-${x}`} position={[x, 0, z]} rotation={[0, angle, 0]}>
           <Stand length={length} colors={colors} lowQuality={lowQuality} teamColors={teamColors} banner={banner} />
         </group>
       ))}
+      <Perimeter colors={colors} config={perimeter} />
       {[-12, PITCH_LENGTH + 12].flatMap((x) => [-12, PITCH_WIDTH + 12].map((z) => (
         <group key={`${x}-${z}`} position={[x, 0, z]}
           rotation={[0, Math.atan2(MIDFIELD - x, CENTER - z), 0]}>
