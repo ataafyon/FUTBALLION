@@ -1,27 +1,51 @@
 "use client";
 
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ACESFilmicToneMapping, PCFSoftShadowMap, SRGBColorSpace } from "three";
-import { BROADCAST_POSITION } from "../camera/camera-path";
+import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, SRGBColorSpace } from "three";
+import { BROADCAST_FOV, BROADCAST_POSITION, MOBILE_BROADCAST_FOV, mobileBroadcastPosition } from "../camera/camera-path";
 import { Field, type SceneColors } from "./Field";
 import { CENTER, MIDFIELD } from "./geometry";
 import { PlayerMeshes } from "./PlayerMeshes";
 import { Stadium } from "./Stadium";
 
 const MOBILE_QUERY = "(max-width: 767px), (orientation: landscape) and (max-height: 540px)";
+const PORTRAIT_PHONE_QUERY = "(orientation: portrait) and (max-width: 767px)";
 
-function subscribeToMobile(onChange: () => void) {
-  const query = window.matchMedia(MOBILE_QUERY);
+function subscribeToQuery(media: string, onChange: () => void) {
+  const query = window.matchMedia(media);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 }
 
-function isMobile() {
-  return window.matchMedia(MOBILE_QUERY).matches;
-}
-
+const subscribeToMobile = (onChange: () => void) => subscribeToQuery(MOBILE_QUERY, onChange);
+const subscribeToPortrait = (onChange: () => void) => subscribeToQuery(PORTRAIT_PHONE_QUERY, onChange);
+const isMobile = () => window.matchMedia(MOBILE_QUERY).matches;
+const isPortraitPhone = () => window.matchMedia(PORTRAIT_PHONE_QUERY).matches;
 const getServerQuality = () => true;
+const getServerPortrait = () => false;
+
+function CameraLens({ portrait }: { portrait: boolean }) {
+  const player = useRef<HTMLElement | null>(null);
+  useFrame(({ camera, gl }) => {
+    if (!(camera instanceof PerspectiveCamera)) return;
+    if (portrait) player.current ??= gl.domElement.closest<HTMLElement>("[data-camera-mode]");
+    const broadcast = portrait && player.current?.dataset.cameraMode === "broadcast";
+    const fov = broadcast ? MOBILE_BROADCAST_FOV : BROADCAST_FOV;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    // Canlı sahne önce karedeki konumu yazar, telefon açısı ardından uygulanır.
+    if (broadcast) {
+      const { x, y, z } = camera.position;
+      const pose = mobileBroadcastPosition([x, y, z]);
+      camera.position.set(...pose.position);
+      camera.lookAt(...pose.target);
+    }
+  }, -1);
+  return null;
+}
 
 const FLOODLIGHTS = [[-64, 18, -45], [64, 18, 45], [-64, 18, 45], [64, 18, -45]] as const;
 
@@ -32,6 +56,7 @@ export function PitchScene({ children, lowQuality, teamColors, className = "aspe
   className?: string;
 }) {
   const mobile = useSyncExternalStore(subscribeToMobile, isMobile, getServerQuality);
+  const portrait = useSyncExternalStore(subscribeToPortrait, isPortraitPhone, getServerPortrait);
   const simplified = lowQuality ?? mobile;
   const container = useRef<HTMLDivElement>(null);
   const [colors, setColors] = useState<SceneColors>();
@@ -52,7 +77,7 @@ export function PitchScene({ children, lowQuality, teamColors, className = "aspe
     <div ref={container} role="img" aria-label="Gece ışıkları altında üç boyutlu futbol sahası"
       className={className + " overflow-hidden rounded-xl bg-brand-charcoal"}>
       {colors && (
-        <Canvas camera={{ position: [...BROADCAST_POSITION], fov: 38, near: 1, far: 300 }}
+        <Canvas camera={{ position: [...BROADCAST_POSITION], fov: BROADCAST_FOV, near: 1, far: 300 }}
           dpr={simplified ? 1 : [1, 1.5]}
           shadows={simplified ? false : { type: PCFSoftShadowMap }}
           frameloop={children == null ? "demand" : "always"}
@@ -62,7 +87,12 @@ export function PitchScene({ children, lowQuality, teamColors, className = "aspe
             gl.outputColorSpace = SRGBColorSpace;
           }}
           fallback={<p className="p-4 text-brand-silver">Cihazınız üç boyutlu sahayı desteklemiyor.</p>}>
+          <CameraLens portrait={portrait} />
           <color attach="background" args={[colors.charcoal]} />
+          <mesh position={[0, -0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[600, 600]} />
+            <meshBasicMaterial color={colors.deep} />
+          </mesh>
           <hemisphereLight args={[colors.silver, colors.deep, 1.65]} />
           {FLOODLIGHTS.slice(0, simplified ? 2 : 4).map((position, index) => (
             <directionalLight key={index} position={[...position]} color={colors.silver}
