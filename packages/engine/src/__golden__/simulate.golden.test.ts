@@ -1,6 +1,6 @@
 import { DEFAULT_TEAM_INSTRUCTIONS, type Position } from "@futballion/shared";
 import { expect, it } from "vitest";
-import { createMatchState, finishMatch, simulateMatchWithTactics, simulateSegment, type MatchState } from "../simulate";
+import { createMatchState, finishMatch, simulateHalf, simulateMatchWithTactics, simulateSegment, type MatchState } from "../simulate";
 import type { SimulationEvent } from "../set-pieces";
 import type { MatchSide } from "../tactics";
 
@@ -52,10 +52,30 @@ it("500 seed için maç sonuçlarını ve olay sırasını birebir korur", async
       state = JSON.parse(JSON.stringify(part.nextState)) as MatchState;
     }
     expect(finishMatch(state, events)).toEqual(result);
+    const firstHalf = simulateHalf(createMatchState(first, second, seed));
+    const restored = JSON.parse(JSON.stringify(firstHalf.nextState)) as MatchState;
+    const secondHalf = simulateHalf(restored);
+    expect(finishMatch(secondHalf.nextState, [...firstHalf.events, ...secondHalf.events])).toEqual(result);
     const { playerMinutes: _minutes, substitutes: _bench, ...legacyResult } = result;
     return JSON.stringify(legacyResult, (_, value: unknown) => value === undefined ? { undefined: true } : value);
   });
   await expect(results.join("\n") + "\n").toMatchFileSnapshot("./match-results.jsonl");
+});
+
+it("devre arası talimatı ve değişikliği yalnız ikinci yarıyı etkiler", () => {
+  const replacement = { ...home.team.lineup[1]!, id: "yedek" };
+  const side = { ...home, team: { ...home.team, substitutes: [replacement] } };
+  const first = simulateHalf(createMatchState(side, away, 42));
+  const baseline = simulateHalf(first.nextState);
+  const changed = simulateHalf(first.nextState, {
+    instructions: attacking.instructions,
+    substitutions: [{ outgoingId: home.team.lineup[1]!.id, incomingId: replacement.id }],
+  });
+  expect(first.events).toEqual(simulateMatchWithTactics(side, away, 42).events.filter(({ minute }) => minute <= 45));
+  expect(changed.events).not.toEqual(baseline.events);
+  expect(changed.events.every(({ minute }) => minute > 45)).toBe(true);
+  expect(changed.events[0]).toMatchObject({ type: "substitution", minute: 46, replacementId: replacement.id });
+  expect(changed.nextState.homeState.windows).not.toContain(46);
 });
 
 it("üçüncü parçadaki taktik değişikliği önceki olaylara dokunmaz", () => {
