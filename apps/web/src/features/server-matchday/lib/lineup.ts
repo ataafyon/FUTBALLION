@@ -18,7 +18,8 @@ export function resolveMatchTactic(
   });
   const startingEleven = tactic.startingEleven.map((id, index) => {
     if (available.has(id)) return id;
-    const replacement = bestSlotPlayer(reserves, FORMATION_SLOTS[tactic.formation][index]!.role);
+    // Yerin tamamı (rol + bölge): sol stoperin yerine sol taraftaki yedek daha uygundur (Z-7).
+    const replacement = bestSlotPlayer(reserves, FORMATION_SLOTS[tactic.formation][index]!);
     if (replacement) reserves = reserves.filter((player) => player.id !== replacement.id);
     return replacement?.id;
   });
