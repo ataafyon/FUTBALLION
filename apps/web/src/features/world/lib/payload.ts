@@ -17,6 +17,7 @@ export function buildJoinPayload(club: SavedClub) {
       first_name: player.firstName,
       last_name: player.lastName,
       position: player.position,
+      role: player.role,
       age: player.age,
       shirt_number: player.shirtNumber,
       appearance: player.appearance,
