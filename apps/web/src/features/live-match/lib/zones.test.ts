@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { eventZone, zonePoint } from "./zones";
 
 describe("saha bölgeleri", () => {
-  it("30 bölgenin köşelerini ve merkez koridorunu metreye çevirir", () => {
-    expect(zonePoint({ band: 0, lane: 0 }, "home")).toEqual({ x: 8.75, y: 6.8 });
-    expect(zonePoint({ band: 5, lane: 4 }, "home")).toEqual({ x: 96.25, y: 61.2 });
-    expect(zonePoint({ band: 2, lane: 2 }, "home")).toEqual({ x: 43.75, y: 34 });
+  it("kaleciyi kale önüne, saha oyuncularını kompakt bir dizilişe yerleştirir", () => {
+    expect(zonePoint({ band: 0, lane: 2 }, "home")).toEqual({ x: 2, y: 34 });
+    expect(zonePoint({ band: 1, lane: 0 }, "home")).toEqual({ x: 23, y: 10 });
+    expect(zonePoint({ band: 5, lane: 4 }, "home")).toEqual({ x: 57, y: 58 });
   });
 
   it.each(FORMATIONS)("%s dizilişinin iki eksenini aynalar", (formation) => {
