@@ -61,12 +61,13 @@ describe("görüntü ayarları", () => {
     expect(getQualityProfile("auto", "high")).toEqual(high);
     expect(getQualityProfile("auto", "low")).toEqual(low);
     expect(getQualityProfile("high", "low")).toEqual(high);
+    expect(getQualityProfile("ultra", "low")).toEqual(high);
     expect(getQualityProfile("low", "high")).toEqual(low);
     expect(getQualityProfile("2d", "high")).toEqual({ mode: "2d" });
   });
 
   it("kayıtlı seçimleri okur ve geçersiz değerleri otomatik seçime döndürür", () => {
-    for (const preference of ["auto", "high", "low", "2d"]) {
+    for (const preference of ["auto", "high", "ultra", "low", "2d"]) {
       expect(parseQualityPreference(preference)).toBe(preference);
     }
     expect(parseQualityPreference(null)).toBe("auto");
