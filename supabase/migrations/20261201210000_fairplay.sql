@@ -66,10 +66,10 @@ $$;
 create trigger guard_fairplay_club before insert or update of manager_id, world_id on public.clubs
   for each row execute function public.guard_fairplay_club();
 
-alter function public.join_world(text, jsonb, jsonb) rename to join_world_validated_draft;
-revoke all on function public.join_world_validated_draft(text, jsonb, jsonb) from public, anon, authenticated, service_role;
+-- Katılım kurallarını önceki migration dosyalarındaki join_world tanımı uygular.
+revoke all on function public.join_world(text, jsonb, jsonb) from public, anon, authenticated, service_role;
 
-create function public.join_world(p_invite_code text, p_club jsonb, p_players jsonb, p_manager uuid, p_device text)
+create function public.join_world_fairplay(p_invite_code text, p_club jsonb, p_players jsonb, p_manager uuid, p_device text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   v_world uuid;
@@ -86,13 +86,13 @@ begin
   -- Mevcut katılım doğrulayıcısı menajeri auth.uid() üzerinden alır.
   perform set_config('request.jwt.claim.sub', p_manager::text, true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', p_manager)::text, true);
-  return public.join_world_validated_draft(p_invite_code, p_club, p_players);
+  return public.join_world(p_invite_code, p_club, p_players);
 exception when sqlstate 'P2307' then
   raise exception '%', sqlerrm using errcode = 'P2001';
 end;
 $$;
-revoke all on function public.join_world(text, jsonb, jsonb, uuid, text) from public, anon, authenticated, service_role;
-grant execute on function public.join_world(text, jsonb, jsonb, uuid, text) to service_role;
+revoke all on function public.join_world_fairplay(text, jsonb, jsonb, uuid, text) from public, anon, authenticated, service_role;
+grant execute on function public.join_world_fairplay(text, jsonb, jsonb, uuid, text) to service_role;
 
 create view public.fairplay_account_links as
   select a.world_id, a.id as first_club, b.id as second_club,
