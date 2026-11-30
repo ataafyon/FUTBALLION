@@ -1,6 +1,6 @@
 import { ECONOMY_BALANCE } from "@futballion/economy";
 import { describe, expect, it, vi } from "vitest";
-import { planWorldPopulation, writeWorldPopulation, type WorldPopulationWriter } from "./population";
+import { planWorldPopulation, toPlayerRow, writeWorldPopulation, type WorldPopulationWriter } from "./population";
 
 const leagueIds = ["league-1", "league-2", "league-3"];
 const now = new Date("2026-11-28T21:30:00Z");
@@ -63,5 +63,15 @@ describe("dünya doldurma", () => {
       .rejects.toThrow("Kulüp kimliği bulunamadı");
     expect(insertPlayers).not.toHaveBeenCalled();
     expect(insertFixtures).not.toHaveBeenCalled();
+  });
+});
+
+describe("bot oyuncu satırı", () => {
+  it("ayrıntılı rolü de yazar (bekler, kanatlar ve ön liberolar korunur)", () => {
+    const { players } = planWorldPopulation("world", leagueIds, 126, now);
+    const rows = players.map(toPlayerRow);
+    expect(rows.every((row, index) => row.role === players[index]!.role)).toBe(true);
+    const roles = new Set(rows.map(({ role }) => role));
+    for (const role of ["LB", "RB", "DM", "AM"]) expect(roles.has(role as never)).toBe(true);
   });
 });
