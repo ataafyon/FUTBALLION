@@ -93,7 +93,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
         <input
           type="range"
           aria-label="Oynatma konumu"
-          aria-valuetext={`Maç saati ${matchTimeLabel(frame)}`}
+          aria-valuetext={`${frame.minute}. dakika, ${frame.second}. saniye`}
           className="min-w-20 flex-1 accent-brand-lime"
           min={0}
           max={clock.limit}
