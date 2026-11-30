@@ -8,7 +8,7 @@ import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Mesh } from "three";
 import { advanceCameraFrame, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import type { FigureActor, FigurePlacement } from "../match-3d/figure/batches";
-import { FigureBatch } from "../match-3d/figure/MechPlayer";
+import { CharacterBatch } from "../match-3d/character/CharacterBatch";
 import type { QualityPreference } from "../match-3d/quality/quality";
 import { pitchPixelRatio } from "../match-3d/quality/render-quality";
 import { MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
@@ -178,7 +178,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
 
   return (
     <>
-      <FigureBatch actors={actors} readPlacements={() => placements.current} />
+      <CharacterBatch actors={actors} readPlacements={() => placements.current} />
       <mesh ref={ballRef}>
         <sphereGeometry args={[BALL_RADIUS, 12, 8]} />
         <meshLambertMaterial color={ballColor} />
