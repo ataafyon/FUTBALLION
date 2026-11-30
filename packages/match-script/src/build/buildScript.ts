@@ -1,4 +1,4 @@
-import { approachMs, formationPosition, metresBetween, PITCH_CENTER as CENTER, withinPitch } from "../formation";
+import { approachMs, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, withinPitch } from "../formation";
 import { createRng } from "@futballion/engine";
 import { PITCH_BANDS, PITCH_LANES, type MatchEvent, type MatchResult, type Zone } from "@futballion/shared";
 import type { ActionKind, MatchScript, PitchPoint, ScriptAction, ScriptPlayer, Side, TeamInfo } from "../types";
@@ -55,7 +55,7 @@ export function buildScript(
     formationPosition(player, player.home, ball, side);
 
   function nearest(side: Side, point: PitchPoint, excluded?: ScriptPlayer, outfield = false) {
-    return active[side].filter((player) => player !== excluded && (!outfield || player.role !== "GK")).reduce<ScriptPlayer | undefined>(
+    return active[side].filter((player) => player !== excluded && (player.role !== "GK" || (!outfield && metresBetween(point, inPenaltyArea(point, side)) < 0.01))).reduce<ScriptPlayer | undefined>(
       (best, player) => !best || metresBetween(at(player), point) < metresBetween(at(best), point) ? player : best,
       undefined,
     );
@@ -111,6 +111,7 @@ export function buildScript(
         end = { x: CENTER.x + (player.home.x - CENTER.x) * 0.45, y: player.side === "home" ? 2 : 66 };
       else if (kind === "celebration" && player.side === side && actor)
         end = { x: side === "home" ? 102 : 3, y: at(actor).y < 34 ? 3 : 65 };
+      if (player.role === "GK") end = inPenaltyArea(end, player.side, 0.05);
       const estimate = player === actor ? duration + lead : duration;
       const fraction = Math.min(1, estimate * 0.005 / Math.max(0.01, metresBetween(start, end)));
       expected.set(player.id, { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction });
@@ -145,7 +146,8 @@ export function buildScript(
   }
 
   function carry(side: Side, to: PitchPoint, highlight = true) {
-    emit("dribble", side, highlight ? "Topla ilerliyor." : "", 2, holder, undefined, to, 0, highlight);
+    const destination = holder?.role === "GK" ? inPenaltyArea(to, side, 0.05) : to;
+    emit("dribble", side, highlight ? "Topla ilerliyor." : "", 2, holder, undefined, destination, 0, highlight);
   }
 
   function attack(side: Side, scorer: ScriptPlayer | undefined, event: MatchEvent, restart?: MatchEvent) {

@@ -114,6 +114,43 @@ describe("positionsAt", () => {
     }
   });
 
+  it("topa sahip olan bloğu ileri ve geniş, rakibi geri ve dar yerleştirir", () => {
+    const ball = { x: 60, y: 20 };
+    const shape = (side: "home" | "away") => {
+      const action = {
+        ...DEMO_SCRIPT.actions[0]!, kind: "dribble" as const, side, actor: undefined, target: undefined,
+        duration: 12000, ball: { from: ball, to: ball, height: 0 },
+      };
+      const script = { ...DEMO_SCRIPT, actions: [action], durationMs: action.duration };
+      return positionsAt(script, action.duration).players;
+    };
+    const attack = shape("home");
+    const defend = shape("away");
+    expect(attack["home-2"]!.x).toBeGreaterThan(defend["home-2"]!.x);
+    expect(attack["home-5"]!.y - attack["home-2"]!.y).toBeGreaterThan(defend["home-5"]!.y - defend["home-2"]!.y);
+    expect(defend["home-3"]!.y).toBeLessThan(DEMO_SCRIPT.players[2]!.home.y);
+    expect(Math.min(...DEMO_SCRIPT.players.filter(({ side, role }) => side === "home" && role === "DF")
+      .map(({ id }) => attack[id]!.x))).toBeLessThan(ball.x);
+  });
+
+  it("kaleciyi topun açısına yerleştirir ve top yaklaşınca çizgiye döndürür", () => {
+    const keeper = DEMO_SCRIPT.players[0]!;
+    const position = (x: number) => {
+      const ball = { x, y: 26 };
+      const action = {
+        ...DEMO_SCRIPT.actions[0]!, kind: "dribble" as const, actor: undefined, target: undefined,
+        duration: 10000, ball: { from: ball, to: ball, height: 0 },
+      };
+      const script = { ...DEMO_SCRIPT, players: [keeper], actions: [action], durationMs: action.duration };
+      return positionsAt(script, action.duration).players[keeper.id]!;
+    };
+    const mid = position(24);
+    expect(mid.x).toBeCloseTo(9);
+    expect(mid.y).toBeCloseTo(31);
+    expect(position(4).x).toBeLessThan(mid.x);
+    expect(position(70).x).toBeLessThanOrEqual(3);
+  });
+
   it("walks a substitute onto the pitch and the replaced player off it", () => {
     const [outgoing, incoming] = DEMO_SCRIPT.players.slice(0, 2);
     const script: MatchScript = {

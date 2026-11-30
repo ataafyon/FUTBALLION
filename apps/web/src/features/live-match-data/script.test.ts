@@ -2,6 +2,7 @@ import { DEMO_SCRIPT, validateScript } from "@futballion/match-script";
 import type { MatchResult } from "@futballion/shared";
 import { FORMATION_SLOTS } from "@futballion/shared";
 import { zonePoint } from "../live-match/lib/zones";
+import { AWAY_TEAM, HOME_TEAM } from "../demo-match/sample-teams";
 import { describe, expect, it } from "vitest";
 import { displaySeed, prepareMatchScript } from "./script";
 
@@ -59,7 +60,7 @@ it("aynı dakikadaki iki atağın şutunu kendi bölgesinden başlatır", () => 
   ] as const;
   const { script } = prepareMatchScript("maç", 169, { ...result, awayGoals: 1, events: [...events] }, teams, []);
   const shots = script.actions.filter((action) => action.kind === "shot");
-  expect(shots.map((shot) => shot.ball?.from)).toEqual([zonePoint(homeZone, "home"), zonePoint(awayZone, "away")]);
+  expect(shots.map((shot) => shot.ball?.from)).toEqual([{ x: 78.75, y: 6.8 }, { x: 8.75, y: 20.4 }]);
   for (const shot of shots) {
     const index = script.actions.indexOf(shot);
     expect(script.actions[index - 1].ball?.to).toEqual(shot.ball?.from);
@@ -79,16 +80,84 @@ it("korneri ve kaçan penaltıyı motorun verdiği bölgelerden oynatır", () =>
   ] as const;
   const { script } = prepareMatchScript("maç", 169, { ...result, events: [...events] }, teams, []);
   expect(script.actions.find((action) => action.kind === "corner")).toMatchObject({
-    actor: "kornerci", ball: { from: zonePoint(corner, "home"), to: zonePoint(penalty, "home") },
+    actor: "kornerci", ball: { from: { x: 96.25, y: 61.2 }, to: { x: 96.25, y: 34 } },
   });
   expect(script.actions.find((action) => action.kind === "penalty")).toMatchObject({
-    actor: "penaltıcı", ball: { from: zonePoint(penalty, "away") },
+    actor: "penaltıcı", ball: { from: { x: 8.75, y: 34 } },
   });
   expect(script.actions.find((action) => action.kind === "penalty_missed")).toMatchObject({
     side: "away", score: { home: 1, away: 0 },
   });
   expect(validateScript(script)).toEqual([]);
 });
+
+it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer", () => {
+  const rows = [HOME_TEAM, AWAY_TEAM].flatMap((team) => team.lineup.map((player, i) => ({
+    id: player.id, club_id: team.id, last_name: player.name, shirt_number: i + 1, position: player.position,
+  })));
+  const lengths: number[] = [];
+  const widths: number[] = [];
+  const keeperDepths: number[] = [];
+  let closePairs = 0;
+  const stopped = new Set(["goal", "celebration", "half_time", "full_time", "miss", "penalty_missed",
+    "foul", "yellow_card", "red_card", "injury", "offside", "substitution"]);
+
+  for (let seed = 1; seed <= 8; seed++) {
+    const simulated = simulateMatch(HOME_TEAM, AWAY_TEAM, seed);
+    const { script } = prepareMatchScript(`m${seed}`, seed, simulated, teams, rows);
+    expect(script.actions.filter(({ kind }) => kind === "goal").map(({ actor, minute }) => [actor, minute]))
+      .toEqual(simulated.events.filter(({ type }) => type === "goal").map(({ playerId, minute }) => [playerId, minute]));
+    expect(script.actions.at(-1)?.score).toEqual({ home: simulated.homeGoals, away: simulated.awayGoals });
+    const squads = {
+      home: script.players.filter(({ side }) => side === "home"),
+      away: script.players.filter(({ side }) => side === "away"),
+    };
+    const removed = new Set<string>();
+    let index = 0;
+    for (let ms = 0; ms <= script.durationMs; ms += 100) {
+      while (script.actions[index + 1]?.t <= ms) {
+        const previous = script.actions[index++];
+        if (previous.kind === "injury" && previous.actor) removed.add(previous.actor);
+      }
+      const action = script.actions[index];
+      if (action.kind === "red_card" && action.actor) removed.add(action.actor);
+      const { players } = positionsAt(script, ms);
+      const live = !stopped.has(action.kind);
+      const activeHome = squads.home.filter(({ id }) => !removed.has(id));
+      const activeAway = squads.away.filter(({ id }) => !removed.has(id));
+      for (const home of activeHome) {
+        for (const away of activeAway) {
+          if ((players[home.id].x - players[away.id].x) ** 2 + (players[home.id].y - players[away.id].y) ** 2 < 0.8 ** 2)
+            closePairs++;
+        }
+      }
+      for (const squad of [activeHome, activeAway]) {
+        const side = squad[0]?.side;
+        const keeper = squad.find(({ role }) => role === "GK");
+        if (keeper) keeperDepths.push(side === "home" ? players[keeper.id].x : 105 - players[keeper.id].x);
+        if (!live) continue;
+        const outfield = squad.filter(({ role }) => role !== "GK").map(({ id }) => players[id]).filter(({ y }) => y >= 0 && y <= 68);
+        const xs = outfield.map(({ x }) => x);
+        lengths.push(Math.max(...xs) - Math.min(...xs));
+        if (action.side && action.side !== side) {
+          const ys = outfield.map(({ y }) => y);
+          widths.push(Math.max(...ys) - Math.min(...ys));
+        }
+      }
+    }
+  }
+
+  const percentile = (values: number[], fraction: number) =>
+    values.sort((a, b) => a - b)[Math.ceil(values.length * fraction) - 1];
+  const medianLength = percentile(lengths, 0.5);
+  expect(medianLength).toBeGreaterThanOrEqual(28);
+  expect(medianLength).toBeLessThanOrEqual(45);
+  expect(percentile(lengths, 0.95)).toBeLessThanOrEqual(55);
+  expect(percentile(widths, 0.5)).toBeLessThanOrEqual(45);
+  expect(percentile(keeperDepths, 0.5)).toBeLessThanOrEqual(6);
+  expect(keeperDepths.at(-1)).toBeLessThanOrEqual(16.5);
+  expect(closePairs).toBe(0);
+}, 30_000);
 
 describe("görsel tohum", () => {
   it("maç kimliğinden kararlı ve 32 bit üretilir", () => {
@@ -97,3 +166,5 @@ describe("görsel tohum", () => {
     expect(displaySeed("abc")).toBeLessThan(2 ** 32);
   });
 });
+import { simulateMatch } from "@futballion/engine";
+import { positionsAt } from "@futballion/match-motion";
