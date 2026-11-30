@@ -161,7 +161,7 @@ export function buildScript(
     const distance = to ? metresBetween(to, position) : 0;
     const shot = shotKinds.has(kind);
     const kick = shot || timedKicks.has(kind);
-    const metresPerSecond = shot ? 28 : kick ? (height ? 20 : 15) : 6;
+    const metresPerSecond = shot ? 28 : kick ? (height ? 21.5 : 17) : 6;
     const crossing = path?.shot?.crossing;
     const stop = path?.shot?.stop;
     const flightDistance = crossing && stop
@@ -227,9 +227,9 @@ export function buildScript(
     const aim = pitch(side, 51, 36);
     const restart = secondHalfPending ? "half_time" : restartSide ? "goal" : undefined;
     if (restart) {
-      // Gol sonrası 17 saniye, yaklaşık 90 metrelik koşu ve duruş için pay bırakır.
+      // Oyuncular gol anonsu sırasında santra dizilişine dönmeye başlar.
       drafts.push({ kind: "dribble", restart, side, commentary: "", highlight: false,
-        duration: restart === "goal" ? 17_000 : 4000, score });
+        duration: restart === "goal" ? 11_500 : 4000, score });
     }
     const formation = kickoffFormation([...active.home, ...active.away], side, actor, receiver, aim);
     if (actor) expected.set(actor.id, CENTER);
@@ -315,7 +315,11 @@ export function buildScript(
       const kicker = keeper ?? nearest(receivingSide, position);
       const aim = pitch(receivingSide, 35, 34);
       const receiver = nearest(receivingSide, aim, kicker);
-      pass(receivingSide, receiver, receiver ? shape(receiver, position, receivingSide) : aim, "free_kick", kicker);
+      const outlet = receiver ? shape(receiver, position, receivingSide) : aim;
+      // Pası oyuncunun önüne bırak, dizilişteki noktaya kadar koşmasını bekleme.
+      const ready = receiver ? at(receiver) : outlet;
+      const lead = { x: (outlet.x + ready.x) / 2, y: (outlet.y + ready.y) / 2 };
+      pass(receivingSide, receiver, lead, "free_kick", kicker);
     }
   }
 

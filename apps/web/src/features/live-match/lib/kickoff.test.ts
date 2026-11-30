@@ -68,3 +68,19 @@ it.each([
   expect(script.actions.filter(({ kind }) => kind === "goal").map(({ minute, actor }) => [minute, actor]))
     .toEqual(result.events.filter(({ type }) => type === "goal").map(({ minute, playerId }) => [minute, playerId]));
 });
+
+it("oyuncular gol anonsunda santra dizilişine dönmeye başlar", () => {
+  const seed = 42;
+  const result = simulateMatch(kickoffTeam("home"), kickoffTeam("away"), seed);
+  const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+  const goalIndex = script.actions.findIndex(({ kind }) => kind === "goal");
+  const [goal, , prep, kickoff] = script.actions.slice(goalIndex, goalIndex + 4);
+  expect(prep.restart).toBe("goal");
+  const before = positionsAt(script, goal.t).players;
+  const after = positionsAt(script, prep.t).players;
+  const formation = Object.entries(kickoff.kickoffPositions!);
+  const distanceToFormation = (players: typeof before) => formation.reduce(
+    (total, [id, point]) => total + metresBetween(players[id], point), 0,
+  );
+  expect(distanceToFormation(after)).toBeLessThan(distanceToFormation(before));
+});
