@@ -178,6 +178,11 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     }
     const previousCamera = newScript || pausedPosition !== undefined ? undefined : current.camera;
     current.camera = advanceCameraFrame(previousCamera, mode, ball, position, delta, active, context);
+    if (mode === "broadcast" && (position <= 1_200 || action?.kind === "half_time" || action?.kind === "full_time")) {
+      camera.position.set(0, 61, 98);
+      camera.lookAt(0, 0, -5);
+      return;
+    }
     camera.position.set(...current.camera.pose.position);
     camera.lookAt(...current.camera.pose.target);
   }, -2);
@@ -195,8 +200,10 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
 
 export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
   const lowQuality = preference === "auto" ? undefined : preference === "low";
+  const perimeter = useMemo(() => ({ clubs: [props.script.home, props.script.away] as const }),
+    [props.script.home, props.script.away]);
   return (
-    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} animate={props.pausedPosition === undefined} className="h-full w-full">
+    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} animate={props.pausedPosition === undefined} className="h-full w-full">
       {(colors, mobile) => (
         <>
           <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
