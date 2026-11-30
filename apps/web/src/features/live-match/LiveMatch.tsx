@@ -30,10 +30,12 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
   const script = useMemo(() => source.matchId === "demo" ? placeDemoLineups(source) : source, [source]);
   const clock = useMatchClock(script, { startAt, serverNow });
   const elapsedMs = clock.waiting ? -1 : clock.position;
+  const pausedPosition = clock.playing && !clock.waiting ? undefined : elapsedMs;
   const frame = matchFrame(script, elapsedMs);
   const [mode, setMode] = useState<CameraMode>("broadcast");
   const quality = useQualityPreference();
   const using3D = quality.preference !== "2d";
+  const [showPhoneHint, setShowPhoneHint] = useState(true);
   const [showFps, setShowFps] = useState(false);
   const fpsOutput = useRef<HTMLOutputElement>(null);
   const scrubber = useRef<HTMLInputElement>(null);
@@ -42,7 +44,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
   }, [clock.position, clock.limit]);
 
   return (
-    <section aria-label="Canlı maç oynatıcısı" className="relative isolate mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-brand-green bg-brand-charcoal p-3 text-brand-silver [@media(orientation:landscape)_and_(max-height:540px)]:fixed [@media(orientation:landscape)_and_(max-height:540px)]:inset-0 [@media(orientation:landscape)_and_(max-height:540px)]:z-50 [@media(orientation:landscape)_and_(max-height:540px)]:max-w-none [@media(orientation:landscape)_and_(max-height:540px)]:rounded-none">
+    <section aria-label="Canlı maç oynatıcısı" data-camera-mode={mode} className="relative isolate mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-brand-green bg-brand-charcoal p-3 text-brand-silver [@media(orientation:landscape)_and_(max-height:540px)]:fixed [@media(orientation:landscape)_and_(max-height:540px)]:inset-0 [@media(orientation:landscape)_and_(max-height:540px)]:z-50 [@media(orientation:landscape)_and_(max-height:540px)]:max-w-none [@media(orientation:landscape)_and_(max-height:540px)]:rounded-none">
       <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-display font-extrabold">
         <h2 className="min-w-0 break-words">{script.home.name}</h2>
         <div>
@@ -52,8 +54,8 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
         <h2 className="min-w-0 break-words">{script.away.name}</h2>
       </header>
 
-      <div className="relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1">
-        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+      <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
+        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
@@ -65,6 +67,13 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
           </div>
         )}
       </div>
+
+      {using3D && showPhoneHint && (
+        <div className="hidden items-center justify-between gap-2 rounded-lg bg-brand-deep px-2 py-1 text-xs [@media(orientation:portrait)_and_(max-width:767px)]:flex">
+          <p>Yatay çevir / Tam ekran</p>
+          <button type="button" className={button} onClick={() => setShowPhoneHint(false)}>Kapat</button>
+        </div>
+      )}
 
       <div aria-label="Spiker altyazıları" className="flex h-28 shrink-0 flex-col justify-end overflow-auto rounded-lg bg-brand-deep/40 p-2 text-sm [@media(orientation:landscape)_and_(max-height:540px)]:h-20">
         <ul className="overflow-auto" aria-hidden="true">

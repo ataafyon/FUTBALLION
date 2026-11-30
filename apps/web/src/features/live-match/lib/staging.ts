@@ -1,17 +1,17 @@
 import { isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
 import { PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { blendPose, headerLift, impactAt, keeperPose, locomotionPose, poseFor, smoothWeight } from "../../match-3d/animation";
-import { createFigure, type MechPose } from "../../match-3d/figure/model";
+import { createFigure, figureAppearance, type MechPose } from "../../match-3d/figure/model";
 import { actionProgress } from "./clock";
 
 export const BALL_RADIUS = 0.28;
 const figure = createFigure("player");
 const rightLeg = figure.children!.find((joint) => joint.angle === "hipR")!;
 const rightKnee = rightLeg.children![0];
-const boot = rightKnee.parts.at(-1)!;
+const boot = rightKnee.parts.find((part) => part.kind === "boot")!;
 const torso = figure.children!.find((joint) => joint.angle === "torsoLean")!;
 const head = torso.children!.find((joint) => joint.angle === "head")!;
-const face = head.parts[2];
+const face = head.parts.find((part) => part.kind === "head")!;
 
 export function playerAnimation(action: ScriptAction | undefined, ms: number, playerId: string) {
   return action?.actor === playerId && ms >= action.t && ms < action.t + action.duration
@@ -90,9 +90,16 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withPlay
   const [upper, lower, part] = header ? [torso, head, face] : [rightLeg, rightKnee, boot];
   const upperAngle = header ? pose.torsoLean : pose.hipR;
   const lowerAngle = upperAngle + (header ? pose.head : pose.kneeR);
-  const front = part.at[2] + part.size[2] / 2 + BALL_RADIUS;
-  const forward = lower.at[1] * Math.sin(upperAngle) + part.at[1] * Math.sin(lowerAngle) + front * Math.cos(lowerAngle);
-  const height = upper.at[1] + lower.at[1] * Math.cos(upperAngle) + part.at[1] * Math.cos(lowerAngle) - front * Math.sin(lowerAngle);
+  const { heightScale } = figureAppearance(action.actor);
+  const front = part.at[2] + part.size[2] / 2;
+  // Boy ölçeği yüzey normalinin yönünü de değiştirir.
+  const normalY = -Math.sin(lowerAngle) / heightScale;
+  const normalZ = Math.cos(lowerAngle);
+  const radius = BALL_RADIUS / Math.hypot(normalY, normalZ);
+  const forward = upper.at[2] + lower.at[1] * Math.sin(upperAngle) + lower.at[2] * Math.cos(upperAngle)
+    + part.at[1] * Math.sin(lowerAngle) + front * Math.cos(lowerAngle) + radius * normalZ;
+  const height = heightScale * (figure.at[1] + upper.at[1] + lower.at[1] * Math.cos(upperAngle) - lower.at[2] * Math.sin(upperAngle)
+    + part.at[1] * Math.cos(lowerAngle) - front * Math.sin(lowerAngle)) + radius * normalY;
   return {
     ms,
     contact: {

@@ -3,7 +3,7 @@ import { generateBotClub } from "@futballion/worldgen";
 import { DEFAULT_TEAM_INSTRUCTIONS, FORMATION_SLOTS, roleLine, type Fixture, type Tactic } from "@futballion/shared";
 import { describe, expect, it, vi } from "vitest";
 import { resolveMatchTactic } from "./lineup";
-import { botInstructions, botTacticSeed, playFixture, prepareSide, publicStrength, runMatchday, type MatchdayStore } from "./run";
+import { botInstructions, botTacticSeed, playFixture, prepareSide, publicStrength, runMatchday, type Checkpoint, type MatchdayStore } from "./run";
 
 const now = new Date("2026-12-01T18:00:00Z");
 const fixture: Fixture = {
@@ -31,11 +31,20 @@ const savedTactic: Tactic = {
 };
 
 function makeStore(fixtures: Fixture[]) {
+  const saved = new Map<string, { checkpoint: Checkpoint; due: number }>();
+  let clock = 0;
   return {
     async nextDue(cutoff) {
-      return fixtures.find((match) => match.result === null && match.kickoffAt <= cutoff) ?? null;
+      clock = Date.parse(cutoff);
+      const match = fixtures.find(({ id, result, kickoffAt }) =>
+        result === null && (saved.get(id)?.due ?? Date.parse(kickoffAt)) <= clock);
+      return match ? { ...match, previous: saved.get(match.id)?.checkpoint } : null;
     },
     loadClub: vi.fn(async (id) => id === home.id ? home : away),
+    saveSegment: vi.fn<MatchdayStore["saveSegment"]>(async (id, _segment, checkpoint) => {
+      saved.set(id, { checkpoint: JSON.parse(JSON.stringify(checkpoint)) as Checkpoint, due: clock + 240_000 });
+      return true;
+    }),
     saveMatch: vi.fn<MatchdayStore["saveMatch"]>(async (id, result) => {
       const match = fixtures.find((candidate) => candidate.id === id);
       if (!match || match.result !== null) return false;
@@ -95,27 +104,52 @@ describe("Sunucu maç günü", () => {
     expect(playFixture(fixture, shortBench, away)).toEqual(playFixture(fixture, { ...home, players }, away));
   });
 
-  it("saati gelen fikstürü oynatır ve sonraki maça dokunmaz", async () => {
+  it("sakat sol stoperin yerine yerin bölgesine en yakın yedeği (sol bek) seçer", () => {
+    const tactic: Tactic = { ...savedTactic, formation: "4-4-2" };
+    const leftCentreBack = FORMATION_SLOTS["4-4-2"].findIndex(({ role, zone }) => role === "CB" && zone.lane === 1);
+    const injured = tactic.startingEleven[leftCentreBack]!;
+    const [rightBack, leftBack] = tactic.substitutes.filter((id) => id !== reserveKeeper!.id);
+    const players = home.players.map((player) => {
+      if (player.id === injured) return { ...player, injury: { matchesRemaining: 2 } };
+      // Sağ bek daha küçük forma numaralı: yalnız role bakılsaydı eşitlikte o seçilirdi.
+      if (player.id === rightBack) return { ...player, position: "DF" as const, role: "RB" as const, shirtNumber: 12 };
+      if (player.id === leftBack) return { ...player, position: "DF" as const, role: "LB" as const, shirtNumber: 13 };
+      return player;
+    });
+    expect(resolveMatchTactic(home.id, players, tactic)?.startingEleven[leftCentreBack]).toBe(leftBack);
+  });
+
+  it("her çalışmada yalnız zamanı gelen parçayı oynatır ve bir kez maç sonu yazar", async () => {
     const due = { ...fixture };
     const future = { ...fixture, id: "future", kickoffAt: "2026-12-03T18:00:00.000Z" };
     const store = makeStore([future, due]);
 
-    expect(await runMatchday(store, now)).toBe(1);
+    for (let tick = 0; tick < 6; tick++) {
+      expect(await runMatchday(store, new Date(now.getTime() + tick * 300_000))).toBe(0);
+      expect(store.saveSegment).toHaveBeenCalledTimes(tick + 1);
+      expect(due.result).toBeNull();
+    }
+    const finish = new Date(now.getTime() + 6 * 300_000);
+    expect(await runMatchday(store, finish)).toBe(1);
     expect(due.result).toBeTruthy();
     expect(future.result).toBeNull();
     expect(store.saveMatch).toHaveBeenCalledOnce();
+    expect(store.loadClub).toHaveBeenCalledTimes(2);
     const players = store.saveMatch.mock.calls[0]![2];
     expect(players.filter((p) => p.condition === 92)).toHaveLength(22);
+    expect(await runMatchday(store, finish)).toBe(0);
+    expect(store.saveMatch).toHaveBeenCalledOnce();
   });
 
   it("ikinci çalıştırmada kadro okumaz ve kayıt yapmaz", async () => {
     const store = makeStore([{ ...fixture }]);
-    expect(await runMatchday(store, now)).toBe(1);
+    expect(await runMatchday(store, now)).toBe(0);
     store.loadClub.mockClear();
-    store.saveMatch.mockClear();
+    store.saveSegment.mockClear();
 
     expect(await runMatchday(store, now)).toBe(0);
     expect(store.loadClub).not.toHaveBeenCalled();
+    expect(store.saveSegment).not.toHaveBeenCalled();
     expect(store.saveMatch).not.toHaveBeenCalled();
   });
 

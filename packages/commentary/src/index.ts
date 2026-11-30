@@ -3,6 +3,7 @@ import { createRng } from "./rng";
 import { EVENT_TEMPLATES } from "./templates";
 
 export { commentaryFor, createCommentaryRng } from "./live";
+export { narrateScript } from "./narrate";
 
 export type CommentaryKind = MatchEventType | "kickoff" | "halftime" | "fulltime";
 
