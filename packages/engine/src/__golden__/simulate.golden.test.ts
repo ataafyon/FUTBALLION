@@ -1,6 +1,7 @@
 import { DEFAULT_TEAM_INSTRUCTIONS, type Position } from "@futballion/shared";
 import { expect, it } from "vitest";
-import { simulateMatchWithTactics } from "../simulate";
+import { createMatchState, finishMatch, simulateMatchWithTactics, simulateSegment, type MatchState } from "../simulate";
+import type { SimulationEvent } from "../set-pieces";
 import type { MatchSide } from "../tactics";
 
 const positions: Position[] = ["GK", "DF", "DF", "DF", "DF", "MF", "MF", "MF", "FW", "FW", "FW"];
@@ -40,15 +41,64 @@ const emptyLineup: MatchSide = { team: { ...away.team, lineup: [] } };
 // Mevki uyumu, dizilişteki yere uzaklığa göre hesaplanır.
 it("500 seed için maç sonuçlarını ve olay sırasını birebir korur", async () => {
   const results = Array.from({ length: 500 }, (_, seed) => {
-    const result = seed < 200
-      ? simulateMatchWithTactics(home, away, seed)
-      : seed < 450
-        ? simulateMatchWithTactics(attacking, defending, seed)
-        : simulateMatchWithTactics(shortLineup, emptyLineup, seed);
+    const [first, second] = seed < 200 ? [home, away]
+      : seed < 450 ? [attacking, defending] : [shortLineup, emptyLineup];
+    const result = simulateMatchWithTactics(first, second, seed);
+    let state = createMatchState(first, second, seed);
+    const events: SimulationEvent[] = [];
+    for (let segment = 1; segment <= 6; segment++) {
+      const part = simulateSegment(state, {}, {}, segment);
+      events.push(...part.events);
+      state = JSON.parse(JSON.stringify(part.nextState)) as MatchState;
+    }
+    expect(finishMatch(state, events)).toEqual(result);
     const { playerMinutes: _minutes, substitutes: _bench, ...legacyResult } = result;
     return JSON.stringify(legacyResult, (_, value: unknown) => value === undefined ? { undefined: true } : value);
   });
   await expect(results.join("\n") + "\n").toMatchFileSnapshot("./match-results.jsonl");
+});
+
+it("üçüncü parçadaki taktik değişikliği önceki olaylara dokunmaz", () => {
+  function play(change: boolean) {
+    let state = createMatchState(home, away, 42);
+    return Array.from({ length: 6 }, (_, index) => {
+      const part = simulateSegment(state, change && index === 2 ? { instructions: attacking.instructions } : {}, {}, index + 1);
+      state = part.nextState;
+      return part.events;
+    });
+  }
+  const baseline = play(false);
+  const changed = play(true);
+  expect(changed.slice(0, 2)).toEqual(baseline.slice(0, 2));
+  expect(changed.slice(2)).not.toEqual(baseline.slice(2));
+  expect(changed[2]!.every(({ minute }) => minute >= 31 && minute <= 45)).toBe(true);
+});
+
+it("kullanılmış değişiklik pencerelerini devralır ve devre arası değişikliğini uygular", () => {
+  const reserve = (index: number) => ({ ...home.team.lineup[index]!, id: `yedek-${index}` });
+  const swap = (index: number) => ({ outgoingId: home.team.lineup[index]!.id, incomingId: reserve(index).id });
+  const side: MatchSide = {
+    team: {
+      ...home.team,
+      substitutes: [1, 2, 3, 4].map(reserve),
+      substitutionPlan: [1, 2, 3].map((index) => ({ ...swap(index), condition: "minute", minute: index })),
+    },
+  };
+  const baseline = simulateMatchWithTactics(side, away, 42);
+  let state = createMatchState(side, away, 42);
+  const events: SimulationEvent[] = [];
+  for (let segment = 1; segment <= 6; segment++) {
+    const substitutions = segment === 3 || segment === 4 ? [swap(4)] : [];
+    const part = simulateSegment(state, { substitutions }, {}, segment);
+    state = JSON.parse(JSON.stringify(part.nextState)) as MatchState;
+    events.push(...part.events);
+  }
+  expect(events.filter(({ minute }) => minute <= 45)).toEqual(baseline.events.filter(({ minute }) => minute <= 45));
+  expect(events).toContainEqual({
+    type: "substitution", minute: 46, teamId: home.team.id,
+    playerId: swap(4).outgoingId, replacementId: swap(4).incomingId,
+  });
+  expect(finishMatch(state, events).playerMinutes).toMatchObject({ [swap(4).outgoingId]: 45, [swap(4).incomingId]: 45 });
 });
 
 it("2000 maçın simülasyon süresini ölçer", () => {
