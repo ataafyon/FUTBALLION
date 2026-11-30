@@ -2,6 +2,10 @@
 
 GitHub Actions maç günü uç noktasını beş dakikada bir çağıracak şekilde planlanır. Her maçın başlama saati fikstürde ayrı tutulur. Uygulama fikstüre bakar ve zamanı gelen, henüz oynanmamış maçları oynatır.
 
+İlk yarı, başlama saatinde veya sonrasındaki ilk zamanlayıcı çağrısında hesaplanır. Devre arası üç dakikadır. Süre dolunca canlı sayfa ikinci yarıyı tetikler ve zamanlayıcı aynı işlemi yedekler. Yayın sayfası açıksa ikinci yarı için beş dakikalık cron aralığı beklenmez. Uygulama kodu önce yayınlanabilir. PM yeni migration’ı uygulayana kadar önceki cron akışı sürer.
+
+Migration sonrası yetki denetimini test veritabanında [devre arası SQL testiyle](../apps/web/src/features/server-matchday/lib/halftime-access.test.sql) yapın.
+
 ## Kurulum
 
 1. Uygulamanın yayınlandığı ortamda sunucu ortam değişkeni olarak `CRON_SECRET` tanımlayın. Güçlü ve rastgele bir değer kullanın. Ortam değişikliğinin etkin olması için gerekiyorsa uygulamayı yeniden yayınlayın.

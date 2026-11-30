@@ -99,6 +99,11 @@ export function simulateSegment(
   return simulateSpan(state, tacticsHome, tacticsAway, segment * 15);
 }
 
+export function simulateHalf(state: MatchState, home: SegmentIntervention = {}, away: SegmentIntervention = {}) {
+  if (state.minute !== 0 && state.minute !== 45) throw new RangeError("Maç yarısı sıra dışında.");
+  return simulateSpan(state, home, away, state.minute + 45);
+}
+
 function simulateSpan(state: MatchState, changeHome: SegmentIntervention, changeAway: SegmentIntervention, end: number) {
   const home = { ...state.home, instructions: changeHome.instructions ?? state.home.instructions };
   const away = { ...state.away, instructions: changeAway.instructions ?? state.away.instructions };

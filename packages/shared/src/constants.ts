@@ -54,3 +54,5 @@ export const AUCTION_EXTENSION_MINUTES = 5;
 // --- Diğer ---
 /** Öneri: bu kadar gün girmeyen menajerin kulübü bota geçer. */
 export const INACTIVE_MANAGER_DAYS = 14;
+
+export const HALF_TIME_BREAK_MS = 3 * 60_000;
