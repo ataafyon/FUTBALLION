@@ -182,6 +182,8 @@ export type Database = {
           last_name: string;
           morale?: number;
           position: string;
+          /** Ayrıntılı rol (migration 20261201120000). Verilmezse veritabanı position'dan varsayılanı yazar. */
+          role?: string;
           salary?: number;
           shirt_number: number;
           suspension_matches?: number;

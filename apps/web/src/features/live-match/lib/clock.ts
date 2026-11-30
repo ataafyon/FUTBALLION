@@ -41,8 +41,14 @@ export function matchFrame(script: MatchScript, position: number, subtitleCount 
   };
 }
 
+/**
+ * Geçen süre: 1. dakika "00:00"–"00:59", 46. dakika (ikinci yarı) "45:00"dan başlar.
+ * 90'dan sonraki uzatma dakikaları "90+2" biçimindedir.
+ */
 export function matchTimeLabel({ minute, second }: { minute: number; second: number }) {
-  return `${minute}:${String(second).padStart(2, "0")}`;
+  if (minute > 90) return `90+${minute - 90}`;
+  if (minute < 1) return "00:00";
+  return `${String(minute - 1).padStart(2, "0")}:${String(second).padStart(2, "0")}`;
 }
 
 export function actionProgress(action: ScriptAction, position: number) {

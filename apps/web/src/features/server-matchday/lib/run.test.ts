@@ -137,6 +137,21 @@ describe("Sunucu maç günü", () => {
     expect(playFixture(fixture, shortBench, away)).toEqual(playFixture(fixture, { ...home, players }, away));
   });
 
+  it("sakat sol stoperin yerine yerin bölgesine en yakın yedeği (sol bek) seçer", () => {
+    const tactic: Tactic = { ...savedTactic, formation: "4-4-2" };
+    const leftCentreBack = FORMATION_SLOTS["4-4-2"].findIndex(({ role, zone }) => role === "CB" && zone.lane === 1);
+    const injured = tactic.startingEleven[leftCentreBack]!;
+    const [rightBack, leftBack] = tactic.substitutes.filter((id) => id !== reserveKeeper!.id);
+    const players = home.players.map((player) => {
+      if (player.id === injured) return { ...player, injury: { matchesRemaining: 2 } };
+      // Sağ bek daha küçük forma numaralı: yalnız role bakılsaydı eşitlikte o seçilirdi.
+      if (player.id === rightBack) return { ...player, position: "DF" as const, role: "RB" as const, shirtNumber: 12 };
+      if (player.id === leftBack) return { ...player, position: "DF" as const, role: "LB" as const, shirtNumber: 13 };
+      return player;
+    });
+    expect(resolveMatchTactic(home.id, players, tactic)?.startingEleven[leftCentreBack]).toBe(leftBack);
+  });
+
   it("her çalışmada yalnız zamanı gelen parçayı oynatır ve bir kez maç sonu yazar", async () => {
     const due = { ...fixture };
     const future = { ...fixture, id: "future", kickoffAt: "2026-12-03T18:00:00.000Z" };
