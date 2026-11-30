@@ -76,3 +76,16 @@ Süre dolunca `service_role` ile `settle_auctions()` çağrılır. En yüksek te
 1. Yeni dosya ekleyin: `supabase/migrations/YYYYMMDDHHMMSS_aciklama.sql`. **Var olan bir migration dosyası asla düzenlenmez.**
 2. PR açın. Ekip onaylayıp main'e eklendikten sonra DB sorumlusu `supabase db push` ile değişikliği gerçek veritabanına yükler.
 3. Her yeni migration ile birlikte `apps/web/src/lib/supabase/database.types.ts` dosyasını da güncelleyin.
+
+
+## Adil oyun (#307)
+
+PM, yeni migration'ı Supabase projesine uygular. Migration saatlik özet temizliği için Supabase Cron (`pg_cron`) kullanır. Dağıtımdan önce `apps/web/.env.local` veya dağıtım ortamına uzun, rastgele bir `FAIRPLAY_HMAC_SECRET` girin. `SUPABASE_SECRET_KEY` yalnızca sunucuda kalır. HMAC anahtarı değiştiğinde eski ve yeni özetler birbiriyle eşleşmez.
+
+Giriş ve kulüp kurma sırasında tarayıcıda üretilen kalıcı cihaz kimliği HMAC-SHA256 ile özetlenir. Ağ özeti IPv4 için /24, IPv6 için /48 önekinden ayrı bir HMAC ile üretilir. Vercel'de platformun `x-vercel-forwarded-for` başlığı kullanılır. Diğer dağıtımlarda ağ özeti için FAIRPLAY_TRUST_PROXY=1 ayarlanmalı. Güvenilen ters vekil istemcinin gönderebileceği `x-futballion-client-ip` başlığını silmeli ve gerçek istemci adresiyle yeniden yazmalıdır. Bu başlık yoksa veya geçersizse yalnızca cihaz özeti tutulur. Adil oyun tablolarına ve uygulama günlüklerine ham IP yazılmaz. Özetler son kayıttan 90 gün sonra kontrollerden çıkar ve saatlik işte fiziksel olarak silinir.
+
+Dünyaya katılım RPC'sini web sunucusu çağırır. Dünya kilidi altında cihaz kontrolü yapılır. Sezon başında bekleme listesinden alım da aynı kontrolden geçer. Ortak ağ tek başına kulüp kurmayı engellemez. Ortak cihaz veya ağı olan kulüpler arasında teklif ve satış engellenir. Fiyatı şüpheli satış incelemeye kadar açık artırma bütçe rezervini korur. Yönetici onayından sonra sonraki `settle_auctions()` çağrısı normal kadro, bütçe ve bağlantı kontrollerini de yapar. Geri alınan fiyat incelemesinde sonraki çağrı ilanı satılmadan kapatır. Diğer işaretlerde yönetici kararı incelemeyi kapatır.
+
+Eşiklerin tek doğruluk kaynağı `packages/fairplay/src/rules.ts` içindeki `FAIRPLAY_RULES` değerleridir. SQL'deki `fairplay_rules()` aynı değerleri uygular ve paket testi eşitliği kontrol eder. Piyasa değeri SQL'de oyuncunun kayıtlı verisinden, `@futballion/valuation` ve `@futballion/engine` formülleriyle hesaplanır. Alt sınır %40 ve üst sınır %250 dahil olmak üzere satış incelemeye gider. Transfer geçmişi migration sonrasında tamamlanan satışlardan başlar.
+
+Dünya ekranındaki incelemeler, Supabase Auth hesabının sunucu tarafından yönetilen `app_metadata.role` alanı `admin` olanlara açıktır. RPC aynı yetkiyi veritabanındaki kullanıcı kaydından denetler. Çalışan migration bulunan ayrı bir test veritabanında `packages/fairplay/rpc-regression.sql` dosyasını çalıştırarak cihaz, teklif, fiyat ve yetki kontrollerini doğrulayabilirsiniz.

@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { recordFairplaySession } from "../../auth/lib/fairplay-session";
 import { normalizeInviteCode, type buildJoinPayload } from "./payload";
 import { populateWorld } from "./populate";
 import { waitlistSeasonText, type WaitlistEntry } from "./waitlist";
@@ -12,11 +13,7 @@ import { waitlistSeasonText, type WaitlistEntry } from "./waitlist";
 type PublicSchema = Database["public"];
 type WorldDatabase = {
   public: Omit<PublicSchema, "Functions" | "Tables"> & {
-    Functions: Omit<PublicSchema["Functions"], "join_world"> & {
-      join_world: {
-        Args: PublicSchema["Functions"]["join_world"]["Args"];
-        Returns: { status: "joined"; club_id: string } | { status: "waitlisted"; world_id: string; message: string };
-      };
+    Functions: PublicSchema["Functions"] & {
       my_world_waitlist: { Args: Record<never, never>; Returns: WaitlistEntry[] };
     };
     Tables: PublicSchema["Tables"] & {
@@ -37,14 +34,14 @@ function worldClient(client: SupabaseClient<Database>): SupabaseClient<WorldData
 export type WorldActionResult = { error?: string; message?: string };
 
 async function runWorldAction(
-  run: (supabase: NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>) => Promise<WorldActionResult>,
+  run: (supabase: NonNullable<Awaited<ReturnType<typeof getSupabaseServerClient>>>, managerId: string) => Promise<WorldActionResult>,
 ): Promise<WorldActionResult> {
   const supabase = await getSupabaseServerClient();
   if (!supabase) return { error: "Sunucu bağlantısı hazır değil." };
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !auth.user) return { error: "Devam etmek için giriş yapmalısın." };
 
-  const result = await run(supabase);
+  const result = await run(supabase, auth.user.id);
   if (result.message) revalidatePath("/dunya");
   return result;
 }
@@ -101,8 +98,12 @@ export async function createWorld(_previous: WorldActionResult, form: FormData):
 export async function joinWorld(inviteCode: string, payload: ReturnType<typeof buildJoinPayload>): Promise<WorldActionResult> {
   const code = typeof inviteCode === "string" && normalizeInviteCode(inviteCode);
   if (!code) return { error: "Davet kodu 6 harf veya rakamdan oluşmalı." };
-  return runWorldAction(async (supabase) => {
-    const { data, error } = await worldClient(supabase).rpc("join_world", { ...payload, p_invite_code: code });
+  return runWorldAction(async (_supabase, managerId) => {
+    const device = await recordFairplaySession(managerId).catch(() => null);
+    if (!device) return { error: "Cihaz doğrulanamadı. Çerezlerin açık olduğundan emin ol ve tekrar dene." };
+    const { data, error } = await getSupabaseAdminClient().rpc("join_world", {
+      ...payload, p_invite_code: code, p_manager: managerId, p_device: device,
+    });
     if (error) return rpcError(error);
     if (data?.status === "joined") return { message: "Kulübünle dünyaya katıldın." };
     if (data?.status === "waitlisted") return { message: data.message };
