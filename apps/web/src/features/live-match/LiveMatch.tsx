@@ -21,11 +21,12 @@ const Scene3D = dynamic(() => import("./MatchScene3D"), {
 const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
 
-export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
+export function LiveMatch({ script: source, startAt, serverNow, reportHref, liveIsGrowing = false }: {
   script: ZonedScript;
   startAt?: number;
   serverNow?: number;
   reportHref?: string;
+  liveIsGrowing?: boolean;
 }) {
   const script = useMemo(() => source.matchId === "demo" ? placeDemoLineups(source) : source, [source]);
   const clock = useMatchClock(script, { startAt, serverNow });
@@ -85,11 +86,11 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-1.5" aria-label="Oynatma kontrolleri" role="group">
-        <button type="button" className={button} onClick={clock.togglePlaying}>
-          {clock.playing ? "Durdur" : clock.position >= script.durationMs ? "Tekrarı izle" : "Oynat"}
+        <button type="button" className={button} disabled={liveIsGrowing} onClick={clock.togglePlaying}>
+          {clock.playing ? "Durdur" : !liveIsGrowing && clock.position >= script.durationMs ? "Tekrarı izle" : "Oynat"}
         </button>
         {([1, 2, 4] as const).map((rate) => (
-          <button type="button" key={rate} className={`${button} ${clock.rate === rate ? selected : ""}`} aria-pressed={clock.rate === rate} onClick={() => clock.setRate(rate)}>{rate}×</button>
+          <button type="button" key={rate} className={`${button} ${clock.rate === rate ? selected : ""}`} aria-pressed={clock.rate === rate} disabled={liveIsGrowing} onClick={() => clock.setRate(rate)}>{rate}×</button>
         ))}
         <input
           type="range"
@@ -100,7 +101,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
           max={clock.limit}
           ref={scrubber}
           defaultValue={0}
-          disabled={clock.limit === 0}
+          disabled={liveIsGrowing || clock.limit === 0}
           onChange={(event) => clock.seek(event.currentTarget.valueAsNumber)}
         />
         {startAt !== undefined && (

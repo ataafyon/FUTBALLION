@@ -17,7 +17,8 @@ it.each([
 ])("motor maçında santraları doğrular (tohum %i)", (seed, baseline) => {
   const result = simulateMatch(kickoffTeam("home"), kickoffTeam("away"), seed);
   const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
-  expect(script.durationMs).toBeLessThanOrEqual(baseline * 1.05);
+  // Sakin dakika 2 sn kuralı süreden önce gelir (kullanıcı kararı); santra hazırlığı maçı en çok %15 uzatır.
+  expect(script.durationMs).toBeLessThanOrEqual(baseline * 1.15);
   const active = new Set(DEMO_SCRIPT.players.map(({ id }) => id));
   let halfTime = 0;
   let count = 0;
@@ -66,4 +67,20 @@ it.each([
   expect(script.actions.at(-1)?.score).toEqual({ home: result.homeGoals, away: result.awayGoals });
   expect(script.actions.filter(({ kind }) => kind === "goal").map(({ minute, actor }) => [minute, actor]))
     .toEqual(result.events.filter(({ type }) => type === "goal").map(({ minute, playerId }) => [minute, playerId]));
+});
+
+it("oyuncular gol anonsunda santra dizilişine dönmeye başlar", () => {
+  const seed = 42;
+  const result = simulateMatch(kickoffTeam("home"), kickoffTeam("away"), seed);
+  const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+  const goalIndex = script.actions.findIndex(({ kind }) => kind === "goal");
+  const [goal, , prep, kickoff] = script.actions.slice(goalIndex, goalIndex + 4);
+  expect(prep.restart).toBe("goal");
+  const before = positionsAt(script, goal.t).players;
+  const after = positionsAt(script, prep.t).players;
+  const formation = Object.entries(kickoff.kickoffPositions!);
+  const distanceToFormation = (players: typeof before) => formation.reduce(
+    (total, [id, point]) => total + metresBetween(players[id], point), 0,
+  );
+  expect(distanceToFormation(after)).toBeLessThan(distanceToFormation(before));
 });

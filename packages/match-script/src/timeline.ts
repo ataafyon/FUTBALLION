@@ -10,17 +10,42 @@ export function actionAt(script: MatchScript, ms: number): ScriptAction | undefi
   return current;
 }
 
-/** Sakin dakikalar topluca ilerler. Önemli anlarda saniyeler gerçek hızda ilerler. */
+/**
+ * `ms` anındaki maç saati. `minute` motorun dakikasıdır (1–90+; 1. dakika = 00:00–00:59),
+ * `second` o dakikanın içindeki saniyedir (0–59).
+ * - Önemli anlarda saniyeler gerçek hızda akar (oynatma çarpanı dahil).
+ * - Sakin eylemler dakikanın kalan saniyelerini süreleriyle orantılı, kesintisiz doldurur;
+ *   böylece sakin dakikalar 00'dan 59'a akar, saat donmaz, atlamaz ve geri gitmez.
+ * - Önemli anlar bir dakikaya sığmıyorsa saniyeler orantılı yavaşlar (59'u geçmez).
+ */
 export function matchTimeAt(script: MatchScript, ms: number) {
   const action = actionAt(script, ms);
   if (!action) return { minute: 0, second: 0 };
-  const start = script.actions.find((item) => item.minute === action.minute && item.highlight);
-  if (!start) return { minute: action.minute, second: 0 };
-  const elapsed = Math.min(ms, script.durationMs) - start.t;
-  return {
-    minute: action.minute,
-    second: Math.max(0, Math.min(59, Math.floor(elapsed * (script.speed ?? 1) / 1000))),
-  };
+  const { minute } = action;
+  const block = script.actions.filter((item) => item.minute === minute);
+  const nextStart = script.actions.find((item) => item.minute > minute)?.t ?? script.durationMs;
+  const realSeconds = (duration: number) => duration * (script.speed ?? 1) / 1000;
+
+  // Her eylemin bloktaki süresi (son eylem bir sonraki dakikaya kadar sürer).
+  const spans = block.map((item, index) => ({
+    item,
+    span: Math.max(0, (block[index + 1]?.t ?? nextStart) - item.t),
+  }));
+  const highlightSeconds = spans.reduce((sum, { item, span }) => sum + (item.highlight ? realSeconds(span) : 0), 0);
+  const calmMs = spans.reduce((sum, { item, span }) => sum + (item.highlight ? 0 : span), 0);
+  const highlightScale = highlightSeconds > 59 ? 59 / highlightSeconds : 1;
+  const calmBudget = Math.max(0, 60 - highlightSeconds * highlightScale);
+
+  const now = Math.min(ms, script.durationMs);
+  let seconds = 0;
+  for (const { item, span } of spans) {
+    const passed = Math.min(span, Math.max(0, now - item.t));
+    seconds += item.highlight
+      ? realSeconds(passed) * highlightScale
+      : calmMs > 0 ? passed / calmMs * calmBudget : 0;
+    if (now < item.t + span) break;
+  }
+  return { minute, second: Math.max(0, Math.min(59, Math.floor(seconds))) };
 }
 
 export function ballProgress(action: ScriptAction, ms: number) {

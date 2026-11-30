@@ -1,7 +1,7 @@
 import { approachMs, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, withinPitch } from "../formation";
 import { createRng } from "@futballion/engine";
 import { PITCH_BANDS, PITCH_LANES, type MatchEvent, type MatchResult, type Zone } from "@futballion/shared";
-import type { ActionKind, MatchScript, PitchPoint, ScriptAction, ScriptPlayer, Side, TeamInfo } from "../types";
+import type { ActionKind, BallPath, MatchScript, PitchPoint, ScriptAction, ScriptPlayer, Side, TeamInfo } from "../types";
 
 type Draft = Omit<ScriptAction, "id" | "t" | "minute">;
 type Teams = Record<Side, TeamInfo>;
@@ -17,6 +17,62 @@ const zoneOf = (event?: MatchEvent) => {
 };
 const zonePoint = (side: Side, zone: Zone) =>
   pitch(side, (zone.band + 0.5) * 105 / PITCH_BANDS, (zone.lane + 0.5) * 68 / PITCH_LANES);
+
+function shotOrigin(side: Side, kind: ActionKind, zone: Zone | undefined, aim: PitchPoint, anchor: PitchPoint): PitchPoint {
+  if (kind === "penalty") return pitch(side, 94, 34);
+  if (kind === "header") {
+    const y = Math.max(25, Math.min(43, aim.y));
+    return inPenaltyArea({ ...aim, y }, opponent(side), 2);
+  }
+  if (!zone) return anchor;
+  const local = pitch(side, anchor.x, anchor.y);
+  const band = 105 / PITCH_BANDS;
+  const lane = 68 / PITCH_LANES;
+  const minX = zone.band * band + 0.1;
+  const maxX = (zone.band + 1) * band - 0.1;
+  const laneY = Math.max(zone.lane * lane + 0.1, Math.min((zone.lane + 1) * lane - 0.1, local.y));
+  if (zone.band !== 4) return pitch(side, Math.max(minX, Math.min(maxX, local.x)), laneY);
+  // Uzak şutlarda koridoru koruyarak kale merkezine 18–30 m mesafede kal.
+  const y = Math.max(12, Math.min(56, laneY));
+  const lateral = (y - 34) ** 2;
+  const lower = Math.max(minX, 105 - Math.sqrt(30 ** 2 - lateral));
+  const upper = Math.min(maxX, 105 - Math.sqrt(Math.max(0, 18 ** 2 - lateral)));
+  return pitch(side, Math.max(lower, Math.min(upper, local.x)), y);
+}
+
+function shotPath(
+  side: Side, kind: ActionKind, from: PitchPoint, outcome: "goal" | "save" | "miss", rng: () => number,
+): BallPath {
+  const startZ = kind === "header" ? 2.1 : 0;
+  const grazedPost = outcome === "miss" && rng() < 0.12;
+  const wide = outcome === "miss" && (grazedPost || kind === "header" || rng() < 0.7);
+  const y = wide ? 34 + (rng() < 0.5 ? -1 : 1) * (grazedPost ? 3.92 : 4.05 + rng() * 3.5)
+    : outcome === "save" ? 34 + (rng() - 0.5) * 3.6 : 30.8 + rng() * 6.4;
+  const z = outcome === "save" ? 0
+    : kind === "header" ? 0.1 + rng() * 1.6
+      : outcome === "miss" && !wide ? 2.65 + rng() * 0.95 : 0.1 + rng() * 2.1;
+  const range = metresBetween(from, pitch(side, 105, 34));
+  const arc = kind === "header" ? 0 : kind === "penalty" ? 0.1
+    : range >= 18 ? 0.35 + rng() * 0.5 : 0.1 + rng() * 0.25;
+  const depth = outcome === "goal" ? 2 : 3 + rng() * 5;
+  const line = pitch(side, 105, y);
+  const distanceToLine = Math.abs(line.x - from.x);
+  const impactProgress = outcome === "goal" ? 0.9 : 1;
+  // Aut sonrası kale vuruşu için top kale alanına yerleştirilir.
+  const to = outcome === "miss" ? pitch(side, 101, 34) : pitch(side, outcome === "save" ? 104 : 107, y);
+  const netImpact = outcome === "goal" ? { ...to, z: z * 0.85, progress: impactProgress } : undefined;
+  // Ortak konum doğrulayıcısı çizginin en çok 2 m dışına izin verir.
+  const slope = (y - pitch(side, from.x, from.y).y) / distanceToLine;
+  const room = Math.sqrt(Math.max(0, 8 ** 2 - depth ** 2));
+  const lateralTravel = Math.max(-room, Math.min(room, depth * (grazedPost ? Math.sign(y - 34) * 0.65 : slope)));
+  const stop = outcome === "miss" ? pitch(side, 105 + depth, y + lateralTravel) : undefined;
+  const firstLength = metresBetween(from, line);
+  const crossing = { ...line, z, progress: impactProgress * firstLength / (firstLength + metresBetween(line, stop ?? to)) };
+  const peakAt = arc === 0 ? 0 : Math.max(0, Math.min(1, (z - startZ + 4 * arc) / (8 * arc)));
+  const height = Math.max(startZ, z, startZ + (z - startZ) * peakAt + 4 * arc * peakAt * (1 - peakAt));
+  return { from, to, height, shot: { startZ, arc, ...(outcome !== "save" && { crossing }),
+    ...(netImpact && { netImpact }), ...(grazedPost && { grazedPost: true }), ...(stop && { stop }) } };
+}
 
 function kickoffFormation(
   players: ScriptPlayer[], side: Side, actor: ScriptPlayer | undefined, receiver: ScriptPlayer | undefined, aim: PitchPoint,
@@ -58,6 +114,7 @@ export function buildScript(
   }
 
   const rng = createRng(seed);
+  const shotRng = createRng(seed ^ 0x272);
   const events = [...result.events].sort((a, b) => a.minute - b.minute);
   const incomingIds = new Set(events.flatMap(({ type, replacementId }) =>
     type === "substitution" && replacementId ? [replacementId] : []));
@@ -98,19 +155,26 @@ export function buildScript(
     to?: PitchPoint,
     height = 0,
     highlight = true,
+    path?: BallPath,
   ) {
     if (kind === "goal" && side) score = { ...score, [side]: score[side] + 1 };
     const distance = to ? metresBetween(to, position) : 0;
     const shot = shotKinds.has(kind);
     const kick = shot || timedKicks.has(kind);
-    const metresPerSecond = shot ? 28 : kick ? (height ? 20 : 15) : 6;
-    const travel = Math.max(1, Math.round(distance / metresPerSecond * 1000));
+    const metresPerSecond = shot ? 28 : kick ? (height ? 21.5 : 17) : 6;
+    const crossing = path?.shot?.crossing;
+    const stop = path?.shot?.stop;
+    const flightDistance = crossing && stop
+      ? metresBetween(position, crossing) + metresBetween(crossing, stop) : distance;
+    const travel = Math.max(1, Math.round(flightDistance / metresPerSecond * 1000));
     const lastDraft = drafts.at(-1);
     const previous = lastDraft ?? actions.at(-1);
     const takeover = kind === "interception" || kind === "tackle";
     const lead = takeover && previous && previous.actor !== actor?.id && previous.target !== actor?.id
       && previous.kind !== "dribble" ? Math.min(2200, previous.duration * (lastDraft ? 1 : speed)) : 0;
-    const actorRun = actor && actor !== holder ? approachMs(metresBetween(at(actor), position) + 1) - lead : 0;
+    const actorDistance = actor ? metresBetween(at(actor), position) : 0;
+    const actorRun = actor && (actor !== holder || (shot && actorDistance > 0.5))
+      ? approachMs(actorDistance + 1) - lead : 0;
     const receiverRun = target && to ? approachMs(metresBetween(at(target), to) + 1) : 0;
     const windup = kick ? Math.ceil(Math.max(kind === "long_ball" ? 850 : 650, actorRun, receiverRun - travel + 300))
       : kind === "dribble" && highlight ? Math.ceil(approachMs(distance) - travel) : 0;
@@ -123,7 +187,7 @@ export function buildScript(
       ...(to && (kick || windup > 0) && { windupMs: distance > 0 ? windup : 0 }),
       ...(actor && { actor: actor.id }),
       ...(target && { target: target.id }),
-      ...(to && distance > 0 && { ball: { from: position, to, height } }),
+      ...(to && distance > 0 && { ball: path ?? { from: position, to, height } }),
     });
     for (const player of [...active.home, ...active.away]) {
       const start = at(player);
@@ -163,9 +227,9 @@ export function buildScript(
     const aim = pitch(side, 51, 36);
     const restart = secondHalfPending ? "half_time" : restartSide ? "goal" : undefined;
     if (restart) {
-      // Gol sonrası 17 saniye, yaklaşık 90 metrelik koşu ve duruş için pay bırakır.
+      // Oyuncular gol anonsu sırasında santra dizilişine dönmeye başlar.
       drafts.push({ kind: "dribble", restart, side, commentary: "", highlight: false,
-        duration: restart === "goal" ? 17_000 : 4000, score });
+        duration: restart === "goal" ? 11_500 : 4000, score });
     }
     const formation = kickoffFormation([...active.home, ...active.away], side, actor, receiver, aim);
     if (actor) expected.set(actor.id, CENTER);
@@ -196,11 +260,16 @@ export function buildScript(
     const aim = zone ? zonePoint(side, zone) : pitch(side, 89, 28 + rng() * 12);
     gain(side);
     const nearby = { x: (position.x * 3 + aim.x) / 4, y: (position.y * 3 + aim.y) / 4 };
-    const fixedSpot = zone && ((goal && !scorer) || setPiece === "penalty");
+    const kind = setPiece === "penalty" ? "penalty" : setPiece === "corner" ? "header" : "shot";
     const takerId = restart?.playerId;
     const setPieceTaker = active[side].find(({ id }) => id === takerId);
-    const finisher = scorer ?? nearest(side, fixedSpot ? aim : nearby, setPieceTaker, true) ?? holder;
-    const strike = fixedSpot || !finisher ? aim : shape(finisher, aim, side);
+    let finisher = scorer ?? nearest(side, setPiece ? aim : nearby, setPieceTaker, true) ?? holder;
+    const anchor = goal && !scorer ? aim : finisher === holder && zone ? position : finisher ? shape(finisher, aim, side) : aim;
+    const strike = shotOrigin(side, kind, zone, aim, anchor);
+    if (!scorer && !setPiece && zone && finisher === holder && metresBetween(strike, position) > 10) {
+      // Uzun süre top sürmek yerine, vuruş noktasına yakın oyuncuyu pasla bul.
+      finisher = nearest(side, strike, holder, true) ?? finisher;
+    }
     if (setPiece === "corner" || setPiece === "free_kick") {
       const origin = zoneOf(restart);
       const aim = origin ? zonePoint(side, origin) : setPiece === "corner" ? pitch(side, 104, 1) : strike;
@@ -212,24 +281,24 @@ export function buildScript(
       pass(side, relay ?? finisher, relay ? shape(relay, strike, side) : strike, setPiece, taker);
       if (relay) pass(side, finisher, strike);
     } else {
-      if (fixedSpot && goal && !scorer) {
+      if (zone && goal && !scorer && kind === "shot") {
         const approach = { x: strike.x + (side === "home" ? -3 : 3), y: strike.y };
         if (finisher === holder) carry(side, approach);
         else pass(side, finisher, approach);
         carry(side, strike);
       } else if (finisher !== holder) {
         pass(side, finisher, strike);
-      } else if (fixedSpot) {
-        carry(side, strike);
-      } else if (!setPiece) {
+      } else if (!zone && !setPiece) {
         carry(side, withinPitch({ x: position.x + (side === "home" ? 2.4 : -2.4), y: position.y }));
+      } else if (metresBetween(position, strike) > 0) {
+        carry(side, strike);
       }
     }
     const keeper = active[opponent(side)].find((player) => player.role === "GK");
     const saved = !goal && event.type !== "penalty_missed" && keeper !== undefined && rng() < 0.5;
-    const kind = setPiece === "penalty" ? "penalty" : setPiece === "corner" ? "header" : "shot";
+    const path = shotPath(side, kind, position, goal ? "goal" : saved ? "save" : "miss", shotRng);
     emit(kind, side, kind === "penalty" ? "Penaltı vuruşu!" : kind === "header" ? "Kafa vuruşu!" : "Şutunu çekti!",
-      0.5, finisher, goal ? undefined : keeper, pitch(side, goal ? 105.5 : saved ? 103 : 105, goal || saved ? 34 : 38), 1);
+      0.5, finisher, saved ? keeper : undefined, path.to, path.height, true, path);
     holder = undefined;
     if (goal) {
       emit("goal", side, "Gol! Top ağlarda.", 1.2, scorer);
@@ -246,7 +315,11 @@ export function buildScript(
       const kicker = keeper ?? nearest(receivingSide, position);
       const aim = pitch(receivingSide, 35, 34);
       const receiver = nearest(receivingSide, aim, kicker);
-      pass(receivingSide, receiver, receiver ? shape(receiver, position, receivingSide) : aim, "free_kick", kicker);
+      const outlet = receiver ? shape(receiver, position, receivingSide) : aim;
+      // Pası oyuncunun önüne bırak, dizilişteki noktaya kadar koşmasını bekleme.
+      const ready = receiver ? at(receiver) : outlet;
+      const lead = { x: (outlet.x + ready.x) / 2, y: (outlet.y + ready.y) / 2 };
+      pass(receivingSide, receiver, lead, "free_kick", kicker);
     }
   }
 
@@ -291,8 +364,7 @@ export function buildScript(
           const aim = pitch(side, 84, 34);
           const receiver = nearest(side, aim, taker);
           if (event.type === "penalty") {
-            emit("penalty", side, "Penaltı vuruşu!", 2, taker, receiver, aim, 1);
-            holder = receiver;
+            attack(side, taker, { ...event, type: "penalty_missed" }, event);
           } else {
             pass(side, receiver, receiver ? shape(receiver, aim, side) : aim, event.type, taker);
           }
@@ -369,21 +441,8 @@ export function buildScript(
     drafts.length = 0;
   }
 
-  // Santraya dönüş süresinin bir bölümünü sakin oyundan karşıla.
-  const quiet = actions.filter((action) => !action.highlight && !action.restart);
-  const quietDuration = quiet.reduce((total, action) => total + action.duration, 0);
-  const goalRestarts = actions.filter((action) => action.restart === "goal").length;
-  const reclaimed = Math.min(quietDuration / 2, goalRestarts * 8000 / speed);
-  if (reclaimed > 0) {
-    const ratio = 1 - reclaimed / quietDuration;
-    let time = 0;
-    for (const action of actions) {
-      action.t = time;
-      if (!action.highlight && !action.restart) action.duration = Math.round(action.duration * speed * ratio) / speed;
-      time += action.duration;
-    }
-    elapsed = time * speed;
-  }
+  // Not: Sakin dakikalar hep ~2 sn kalır (kullanıcı kararı, #267). Santraya dönüş süresi
+  // sakin oyundan kısılarak telafi edilmez; maç toplamda biraz uzayabilir.
 
   const durationMs = elapsed / speed;
   if (!Number.isFinite(durationMs) || durationMs <= 0) throw new RangeError("Oynatma süresi geçersiz.");

@@ -54,7 +54,72 @@ function makeStore(fixtures: Fixture[]) {
   } satisfies MatchdayStore;
 }
 
+describe("Sunucu maç günü antrenmanı", () => {
+  it("kadroları yüklemeden önce antrenmanı uygular (antrenman → kadro → ilk parça)", async () => {
+    const order: string[] = [];
+    const base = makeStore([{ ...fixture }]);
+    const store: MatchdayStore = {
+      nextDue: base.nextDue,
+      train: async (cutoff) => { order.push(`train:${cutoff}`); },
+      lockTraining: async (due) => { order.push(`lock:${due.id}`); return { [keeper.id]: "Kaleci" }; },
+      loadClub: async (id) => { order.push(`load:${id}`); return base.loadClub(id); },
+      saveSegment: async (...args) => { order.push("segment"); return base.saveSegment(...args); },
+      saveMatch: async (...args) => { order.push("save"); return base.saveMatch(...args); },
+    };
+    expect(await runMatchday(store, now)).toBe(0);
+    expect(order.slice(0, 2)).toEqual([`train:${now.toISOString()}`, `lock:${fixture.id}`]);
+    expect(order.slice(2, 4).sort()).toEqual([`load:${away.id}`, `load:${home.id}`]);
+    expect(order[4]).toBe("segment");
+    order.length = 0;
+    await runMatchday(store, new Date(now.getTime() + 300_000));
+    expect(order.some((step) => step.startsWith("lock:"))).toBe(false);
+    expect(base.saveSegment.mock.lastCall?.[2].trainingAbsences).toEqual({ [keeper.id]: "Kaleci" });
+  });
+
+  it("antrenman kaydedilemezse maç oynatılmaz (cron sonra tekrar dener)", async () => {
+    const base = makeStore([{ ...fixture }]);
+    const store: MatchdayStore = {
+      ...base,
+      train: async () => { throw new Error("Antrenman bilgileri alınamadı."); },
+    };
+    await expect(runMatchday(store, now)).rejects.toThrow("Antrenman");
+    expect(base.loadClub).not.toHaveBeenCalled();
+    expect(base.saveMatch).not.toHaveBeenCalled();
+  });
+
+  it("maç bulunmadığında da biten seansları işler", async () => {
+    const train = vi.fn();
+    await expect(runMatchday({ ...makeStore([]), train }, now)).resolves.toBe(0);
+    expect(train).toHaveBeenCalledExactlyOnceWith(now.toISOString());
+  });
+
+  it("tüm kadro antrenmandaysa takım eksik kalır ve isimler rapora taşınır", async () => {
+    const base = makeStore([{ ...fixture }]);
+    const absences = Object.fromEntries(home.players.map(({ id, firstName }) => [id, firstName]));
+    const lockTraining = vi.fn(async () => absences);
+    const store = { ...base, lockTraining };
+    for (let tick = 0; tick <= 6; tick++) {
+      await runMatchday(store, new Date(now.getTime() + tick * 300_000));
+    }
+    expect(lockTraining).toHaveBeenCalledTimes(1);
+    expect(base.saveMatch.mock.lastCall?.[1]).toMatchObject({
+      lineups: { home: { playerIds: Array<string | null>(11).fill(null) } },
+      trainingAbsences: absences,
+    });
+  });
+});
+
 describe("Sunucu maç günü", () => {
+  it("antrenmandaki kalecinin yerine kaleci yedeğini alır veya yeri boş bırakır", () => {
+    const absent = new Set([keeper.id]);
+    const withBench = { ...home, tactic: savedTactic };
+    const withoutBench = { ...home, tactic: { ...savedTactic, substitutes: [] } };
+    const lineup = prepareSide(withBench, absent).side.team.lineup;
+    expect(lineup[0]?.id).toBe(reserveKeeper.id);
+    expect(prepareSide(withBench, absent).side.team.lineup).toEqual(lineup);
+    expect(prepareSide(withoutBench, absent).side.team.lineup.filter(Boolean)).toHaveLength(10);
+  });
+
   it.each([
     ["başka kulübün oyuncusu", [away.players[0]!.id, ...savedTactic.startingEleven.slice(1)]],
     ["tekrarlanan oyuncu", [savedTactic.startingEleven[1]!, ...savedTactic.startingEleven.slice(1)]],
@@ -102,6 +167,21 @@ describe("Sunucu maç günü", () => {
     const shortBench = { ...home, players, tactic: noBench };
     expect(resolveMatchTactic(home.id, players, noBench)).toBeUndefined();
     expect(playFixture(fixture, shortBench, away)).toEqual(playFixture(fixture, { ...home, players }, away));
+  });
+
+  it("sakat sol stoperin yerine yerin bölgesine en yakın yedeği (sol bek) seçer", () => {
+    const tactic: Tactic = { ...savedTactic, formation: "4-4-2" };
+    const leftCentreBack = FORMATION_SLOTS["4-4-2"].findIndex(({ role, zone }) => role === "CB" && zone.lane === 1);
+    const injured = tactic.startingEleven[leftCentreBack]!;
+    const [rightBack, leftBack] = tactic.substitutes.filter((id) => id !== reserveKeeper!.id);
+    const players = home.players.map((player) => {
+      if (player.id === injured) return { ...player, injury: { matchesRemaining: 2 } };
+      // Sağ bek daha küçük forma numaralı: yalnız role bakılsaydı eşitlikte o seçilirdi.
+      if (player.id === rightBack) return { ...player, position: "DF" as const, role: "RB" as const, shirtNumber: 12 };
+      if (player.id === leftBack) return { ...player, position: "DF" as const, role: "LB" as const, shirtNumber: 13 };
+      return player;
+    });
+    expect(resolveMatchTactic(home.id, players, tactic)?.startingEleven[leftCentreBack]).toBe(leftBack);
   });
 
   it("her çalışmada yalnız zamanı gelen parçayı oynatır ve bir kez maç sonu yazar", async () => {

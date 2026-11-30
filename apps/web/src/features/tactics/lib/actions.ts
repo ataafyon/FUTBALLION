@@ -2,6 +2,7 @@
 
 import { getManagedTacticsClub, loadTacticsPlayers } from "./remote-session";
 import { validateRemoteTactic } from "./remote-tactic";
+import { tacticSaveErrorMessage } from "./save-error";
 
 export async function saveRemoteTactic(value: unknown): Promise<{ error?: string }> {
   try {
@@ -30,7 +31,7 @@ export async function saveRemoteTactic(value: unknown): Promise<{ error?: string
       if (legacy.error) throw legacy.error;
     } else if (error) throw error;
     return {};
-  } catch {
-    return { error: "Taktik kaydedilemedi. Tekrar dene." };
+  } catch (error) {
+    return { error: tacticSaveErrorMessage(error) };
   }
 }

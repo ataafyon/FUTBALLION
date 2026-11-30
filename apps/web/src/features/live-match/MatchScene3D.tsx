@@ -5,13 +5,18 @@ import { kitColors } from "@futballion/kits";
 import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import { Mesh, type Group } from "three";
-import { advanceCameraFrame, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
-import { MechPlayer } from "../match-3d/figure/MechPlayer";
+import { Mesh } from "three";
+import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
+import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
+import { neutralAnimation } from "../match-3d/character/animation-controller";
 import type { QualityPreference } from "../match-3d/quality/quality";
+import { pitchPixelRatio } from "../match-3d/quality/render-quality";
+import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
+import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { PitchScene } from "../match-3d/scene/PitchScene";
+import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
-import { BALL_RADIUS, ballRelease, playerAnimation, playerFacing, playerPose, stagedBallAt } from "./lib/staging";
+import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
 
 type Props = {
   script: MatchScript;
@@ -22,7 +27,9 @@ type Props = {
   fpsOutput: RefObject<HTMLOutputElement | null>;
 };
 
-function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preference" | "fpsOutput"> & { playing: boolean }) {
+function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "preference" | "fpsOutput"> & {
+  playing: boolean; mobile: boolean;
+}) {
   const get = useThree((state) => state.get);
   const sampler = useRef<((delta: number) => void) | null>(null);
   useLayoutEffect(() => {
@@ -42,14 +49,16 @@ function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preferenc
       });
     }
     // PitchScene ayarı değiştiğinde Canvas, alt bileşenlerin efektlerinden önce yapılandırılır.
-    if (preference === "high") setShadows(true);
+    if (preference === "high" || preference === "ultra") setShadows(true);
     if (preference === "low") {
       setShadows(false);
-      if (get().viewport.dpr !== 1) get().setDpr(1);
     }
     const { enabled } = gl.shadowMap;
-    const preferredDpr = get().viewport.dpr;
-    let reducedDpr = false;
+    const setResolution = (stage: number) => {
+      const dpr = pitchPixelRatio(window.devicePixelRatio, mobile, preference === "low", stage);
+      if (get().viewport.dpr !== dpr) get().setDpr(dpr);
+    };
+    setResolution(0);
     let resumed = false;
     const measurement = createFrameQuality();
     const reset = () => {
@@ -65,14 +74,9 @@ function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preferenc
         return;
       }
       const sampled = sampleFrame(measurement, delta * 1000);
-      if (preference === "auto") {
-        if (measurement.stage >= 1) setShadows(false);
-        if (measurement.stage === 2 && get().viewport.dpr > 1) {
-          reducedDpr = true;
-          get().setDpr(1);
-        }
-      }
       if (!sampled) return;
+      if (preference === "auto" && measurement.stage >= 1) setShadows(false);
+      if (mobile || preference === "auto") setResolution(measurement.stage);
       if (fpsOutput.current) fpsOutput.current.textContent = Math.round(measurement.fps) + " FPS";
     }
 
@@ -81,9 +85,8 @@ function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preferenc
       sampler.current = null;
       document.removeEventListener("visibilitychange", reset);
       if (preference === "auto") setShadows(enabled);
-      if (reducedDpr && get().viewport.dpr === 1) get().setDpr(preferredDpr);
     };
-  }, [get, preference, fpsOutput]);
+  }, [get, preference, fpsOutput, mobile]);
 
   useFrame((_, delta) => {
     if (playing) sampler.current?.(delta);
@@ -91,12 +94,34 @@ function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preferenc
   return null;
 }
 
+const officials = [
+  { id: "referee", characterRole: "referee", x: MIDFIELD - 9, y: 0, z: CENTER - 5, yaw: 0 },
+  { id: "assistant-referee", characterRole: "assistantReferee", x: MIDFIELD, y: 0, z: PITCH_WIDTH + 0.7, yaw: Math.PI },
+  { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
+] as const;
+
 const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
   const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
-  const groups = useRef<(Group | null)[]>([]);
-  const poses = useRef<ReturnType<typeof playerPose>[]>([]);
+  const scene = useThree((state) => state.scene);
+  const goals = useMemo(() => prepareGoalStaging(script), [script]);
+  useLayoutEffect(() => () => showNetImpact(scene), [scene]);
   const kits = useMemo(() => kitColors(script.home, script.away), [script.home, script.away]);
+  const actors = useMemo<CharacterActor[]>(() => [...script.players.map((player) => {
+    const goalkeeper = player.role === "GK";
+    const kit = !goalkeeper ? kits[player.side]
+      : player.side === "home" ? kits.homeGoalkeeper : kits.awayGoalkeeper;
+    return {
+      id: player.id, name: player.name, number: player.number,
+      role: goalkeeper ? "goalkeeper" as const : "player" as const,
+      color: kit.color, secondary: script[player.side].secondaryColor,
+    };
+  }), ...officials.map(({ id, characterRole }) => ({ id, characterRole, role: "referee" as const, color: "", secondary: "" })),
+  ...benchCharacters.map((seat) => {
+    const side = seat.side === 0 ? "home" : "away";
+    return benchActor(seat, kits[side].color, script[side].secondaryColor);
+  })], [script, kits]);
+  const placements = useRef<CharacterPlacement[]>([]);
   const frame = useRef<{
     script?: MatchScript;
     position: number;
@@ -124,25 +149,50 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       const action = actionAt(script, position);
       if (newScript || action !== current.action) {
         current.action = action;
-        current.release = ballRelease(script, action);
+        current.release = ballRelease(script, action, true);
       }
       const time = Math.max(0, position);
       const motion = positionsAt(script, time);
-      const ball = stagedBallAt(script, action, time, motion.ball, current.release);
+      const previousMotion = positionsAt(script, Math.max(0, time - 100));
+      const goal = stagedGoalAt(goals, time);
+      showNetImpact(scene, goal?.impact);
+      const ball = goal?.ball ?? stagedBallAt(script, action, time, motion.ball, current.release);
       current.ball = ball;
       current.actor = action?.actor ? motion.players[action.actor] : undefined;
       ballRef.current?.position.set(ball.x, ball.z + BALL_RADIUS, ball.y);
 
       for (let i = 0; i < script.players.length; i++) {
-        const group = groups.current[i];
         const player = script.players[i];
         const location = motion.players[player.id];
-        if (!group || !location) continue;
-        const animation = playerAnimation(action, time, player.id);
-        group.position.set(location.x, 0, location.y);
-        group.rotation.y = Math.PI / 2 - playerFacing(location, animation);
-        poses.current[i] = playerPose(animation, time, location, action);
+        if (!location) continue;
+        const placement = placements.current[i] ??= { x: 0, y: 0, z: 0, yaw: 0 };
+        placement.x = location.x;
+        placement.y = 0;
+        placement.z = location.y;
+        placement.yaw = Math.PI / 2 - playerFacing(location);
+        placement.animation = () => playerAnimationFrame(action, time, location, player.id,
+          action?.side === player.side && action.actor !== player.id, previousMotion.players[player.id]);
+        placement.animationTime = time;
+        placement.timeline = script;
       }
+      const signal = officialAnimation(action, time);
+      const official = neutralAnimation("idle", 0);
+      if (signal?.weight) {
+        official.layers[0]!.weight = 1 - signal.weight;
+        official.layers.push(signal);
+      }
+      officials.forEach((placement, index) => {
+        placements.current[script.players.length + index] = {
+          ...placement, animation: index < 2 ? official : neutralAnimation("idle", 0), animationTime: time, timeline: script,
+        };
+      });
+      benchCharacters.forEach(({ placement }, index) => {
+        placements.current[script.players.length + officials.length + index] = {
+          ...placement, animation: () => neutralAnimation("idle", (time / 3000 + index / 8) % 1),
+          animationTime: time, timeline: script,
+        };
+      });
+      placements.current.length = actors.length;
     }
     if (!current.ball) return;
     const { action, ball, context, direction } = current;
@@ -157,24 +207,25 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     }
     const previousCamera = newScript || pausedPosition !== undefined ? undefined : current.camera;
     current.camera = advanceCameraFrame(previousCamera, mode, ball, position, delta, active, context);
+    if (mode === "broadcast" && (action?.kind === "half_time" || action?.kind === "full_time")) {
+      const targetZ = -17;
+      const scale = 2.3;
+      camera.position.set(0, BROADCAST_POSITION[1] * scale, targetZ + BROADCAST_POSITION[2] * scale);
+      camera.lookAt(0, 0, targetZ);
+      return;
+    }
+    if (mode === "broadcast" && position <= 1_200) {
+      camera.position.set(0, 61, 98);
+      camera.lookAt(0, 0, -5);
+      return;
+    }
     camera.position.set(...current.camera.pose.position);
     camera.lookAt(...current.camera.pose.target);
   }, -2);
 
   return (
     <>
-      {script.players.map((player, i) => {
-        const goalkeeper = player.role === "GK";
-        const kit = !goalkeeper ? kits[player.side]
-          : player.side === "home" ? kits.homeGoalkeeper : kits.awayGoalkeeper;
-        return (
-          <group key={player.id} ref={(group) => { groups.current[i] = group; }}>
-            <MechPlayer color={kit.color} secondary={script[player.side].secondaryColor}
-              number={player.number} role={goalkeeper ? "goalkeeper" : "player"}
-              goalkeeperColor={goalkeeper ? kit.color : undefined} readPose={() => poses.current[i]} />
-          </group>
-        );
-      })}
+      <CharacterBatch actors={actors} adaptive readPlacements={() => placements.current} />
       <mesh ref={ballRef}>
         <sphereGeometry args={[BALL_RADIUS, 12, 8]} />
         <meshLambertMaterial color={ballColor} />
@@ -185,11 +236,13 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
 
 export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
   const lowQuality = preference === "auto" ? undefined : preference === "low";
+  const perimeter = useMemo(() => ({ clubs: [props.script.home, props.script.away] as const }),
+    [props.script.home, props.script.away]);
   return (
-    <PitchScene lowQuality={lowQuality} animate={props.pausedPosition === undefined} className="h-full w-full">
-      {(colors) => (
+    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} animate={props.pausedPosition === undefined} className="h-full w-full">
+      {(colors, mobile) => (
         <>
-          <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} />
+          <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
           <PlayersAndBall {...props} ballColor={colors.silver} />
         </>
       )}

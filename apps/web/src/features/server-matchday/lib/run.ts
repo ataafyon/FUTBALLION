@@ -1,10 +1,12 @@
 import { chooseTactic, isAvailable, naturalRole, selectFormation, toSimulationLineup } from "@futballion/bot-manager";
 import {
-  createMatchState, finishMatch, ratingFromAttributes, simulateMatchWithTactics, simulateSegment, teamStrength,
+  createMatchState, finishMatch, ratingFromAttributes, simulateHalf, simulateMatchWithTactics, simulateSegment, teamStrength,
   type MatchSide, type MatchState, type SegmentIntervention, type SimulationEvent,
 } from "@futballion/engine";
 import { DEFAULT_TEAM_INSTRUCTIONS, type Fixture, type MatchResult, type Player, type Tactic, type Team } from "@futballion/shared";
+import { prepareBroadcast, type HalfBroadcast } from "./broadcast";
 import { resolveMatchTactic } from "./lineup";
+import type { TrainingMatchResult } from "../../match-report/lib/training-absences";
 
 export interface MatchClub {
   id: string;
@@ -14,7 +16,9 @@ export interface MatchClub {
   tactic?: Tactic;
 }
 
-export type PlayerState = Pick<Player, "id" | "condition" | "injury" | "suspensionMatches" | "yellowCards">;
+export type PlayerState = Pick<Player, "id" | "condition" | "injury" | "suspensionMatches" | "yellowCards"> & {
+  conditionChange: number;
+};
 
 type Squad = Pick<MatchClub, "isBot" | "players">;
 
@@ -23,32 +27,38 @@ export interface Checkpoint {
   home: Squad;
   away: Squad;
   events: SimulationEvent[];
+  trainingAbsences?: Record<string, string>;
 }
 
 export interface DueMatch extends Fixture {
   previous?: Checkpoint;
+  twoHalves?: boolean;
   homeChange?: SegmentIntervention;
   awayChange?: SegmentIntervention;
 }
 
 export interface MatchdayStore {
-  nextDue(now: string): Promise<DueMatch | null>;
+  nextDue(now: string, fixtureId?: string): Promise<DueMatch | null>;
+  train?(cutoff: string): Promise<void>;
+  lockTraining?(fixture: DueMatch): Promise<Record<string, string> | undefined>;
   loadClub(id: string): Promise<MatchClub>;
-  saveSegment(id: string, segment: number, state: Checkpoint, events: SimulationEvent[]): Promise<boolean>;
-  saveMatch(id: string, result: MatchResult, players: PlayerState[]): Promise<boolean>;
+  saveSegment(id: string, segment: number, state: Checkpoint, events: SimulationEvent[], broadcast?: HalfBroadcast): Promise<boolean>;
+  secondHalfStarted?(id: string): Promise<boolean>;
+  saveMatch(id: string, result: TrainingMatchResult, players: PlayerState[]): Promise<boolean>;
 }
 
-export function prepareSide(club: MatchClub) {
+export function prepareSide(club: MatchClub, trainingAbsences: ReadonlySet<string> = new Set()) {
   const squad = club.players.filter((player) => player.clubId === club.id);
-  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, squad, club.tactic);
+  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, squad, club.tactic, trainingAbsences);
+  const available = squad.filter((player) => !trainingAbsences.has(player.id));
   const byId = new Map(squad.map((player) => [player.id, player]));
   const { formation, slots } = tactic
-    ? { formation: tactic.formation, slots: tactic.startingEleven.map((id) => byId.get(id)) }
-    : selectFormation(squad);
+    ? { formation: tactic.formation, slots: tactic.startingEleven.map((id) => id ? byId.get(id) : undefined) }
+    : selectFormation(available);
   const starters = new Set(slots.map((player) => player?.id));
   const reserves = tactic
     ? tactic.substitutes.flatMap((id) => byId.get(id) ?? [])
-    : squad.filter((player) => !starters.has(player.id) && isAvailable(player))
+    : available.filter((player) => !starters.has(player.id) && isAvailable(player))
       .sort((a, b) => Number(b.position === "GK") - Number(a.position === "GK") ||
         a.shirtNumber - b.shirtNumber || a.id.localeCompare(b.id)).slice(0, 7);
   const side: MatchSide = {
@@ -93,7 +103,7 @@ function updatePlayers(players: Player[], team: Team, result: MatchResult): Play
       }
     }
     return {
-      id: player.id, condition, suspensionMatches, yellowCards,
+      id: player.id, condition, conditionChange: change, suspensionMatches, yellowCards,
       injury: injuryMatches ? { matchesRemaining: injuryMatches } : null,
     };
   });
@@ -126,20 +136,17 @@ export function botInstructions(fixture: Pick<Fixture, "id">, bot: MatchClub, bo
   return chooseTactic(strength(botTeam), publicStrength(opponent), botTacticSeed(fixture.id, bot.id));
 }
 
-function kickoffSides(fixture: Fixture, home: MatchClub, away: MatchClub) {
-  const { side: homeSide, useBotTactic: useHomeBotTactic } = prepareSide(home);
-  const { side: awaySide, useBotTactic: useAwayBotTactic } = prepareSide(away);
+function kickoffSides(fixture: Fixture, home: MatchClub, away: MatchClub, absences?: Record<string, string>) {
+  const unavailable = new Set(Object.keys(absences ?? {}));
+  const { side: homeSide, useBotTactic: useHomeBotTactic } = prepareSide(home, unavailable);
+  const { side: awaySide, useBotTactic: useAwayBotTactic } = prepareSide(away, unavailable);
   if (useHomeBotTactic) homeSide.instructions = botInstructions(fixture, home, homeSide.team, away);
   if (useAwayBotTactic) awaySide.instructions = botInstructions(fixture, away, awaySide.team, home);
   return { homeSide, awaySide };
 }
 
 function completeFixture(result: MatchResult, homeSide: MatchSide, awaySide: MatchSide, home: Squad, away: Squad) {
-  const savedLineup = (side: MatchSide) => ({
-    formation: side.formation ?? "4-4-2" as const,
-    playerIds: Array.from(side.team.lineup, (player) => player?.id ?? null),
-  });
-  result.lineups = { home: savedLineup(homeSide), away: savedLineup(awaySide) };
+  result.lineups = initialLineups(homeSide, awaySide);
   result.playerNames = Object.fromEntries([homeSide, awaySide].flatMap(({ team }) =>
     [...team.lineup.flatMap((player) => player ? [player] : []), ...(team.substitutes ?? [])]
       .filter(({ id }) => Object.hasOwn(result.playerMinutes ?? {}, id))
@@ -153,16 +160,25 @@ function completeFixture(result: MatchResult, homeSide: MatchSide, awaySide: Mat
   };
 }
 
+function initialLineups(homeSide: MatchSide, awaySide: MatchSide) {
+  const savedLineup = (side: MatchSide) => ({
+    formation: side.formation ?? "4-4-2" as const,
+    playerIds: Array.from(side.team.lineup, (player) => player?.id ?? null),
+  });
+  return { home: savedLineup(homeSide), away: savedLineup(awaySide) };
+}
+
 export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub) {
   const { homeSide, awaySide } = kickoffSides(fixture, home, away);
   const result = simulateMatchWithTactics(homeSide, awaySide, fixture.seed);
   return completeFixture(result, homeSide, awaySide, home, away);
 }
 
-function startFixture(fixture: Fixture, home: MatchClub, away: MatchClub): Checkpoint {
-  const { homeSide, awaySide } = kickoffSides(fixture, home, away);
+function startFixture(fixture: Fixture, home: MatchClub, away: MatchClub, trainingAbsences?: Record<string, string>): Checkpoint {
+  const { homeSide, awaySide } = kickoffSides(fixture, home, away, trainingAbsences);
   return {
     state: createMatchState(homeSide, awaySide, fixture.seed), events: [],
+    trainingAbsences,
     home: { isBot: home.isBot, players: home.players },
     away: { isBot: away.isBot, players: away.players },
   };
@@ -173,30 +189,56 @@ function segmentChange(bot: boolean, trailing: boolean, side: MatchSide, change:
   return trailing ? { instructions: { ...(side.instructions ?? DEFAULT_TEAM_INSTRUCTIONS), style: "attacking" } } : {};
 }
 
+async function advanceFixture(store: MatchdayStore, fixture: DueMatch) {
+  let checkpoint = fixture.previous;
+  if (!checkpoint) {
+    const absences = await store.lockTraining?.(fixture);
+    const [home, away] = await Promise.all([store.loadClub(fixture.homeClubId), store.loadClub(fixture.awayClubId)]);
+    checkpoint = startFixture(fixture, home, away, absences);
+  }
+  const { state, events: history, home, away } = checkpoint;
+  if (state.minute === 90) {
+    const { result, players } = completeFixture(finishMatch(state, history), state.home, state.away, home, away);
+    const saved = checkpoint.trainingAbsences ? { ...result, trainingAbsences: checkpoint.trainingAbsences } : result;
+    return { finished: await store.saveMatch(fixture.id, saved, players) };
+  }
+
+  const first = state.minute === 0;
+  const homeChange = first ? {} : segmentChange(home.isBot, state.homeState.goals < state.awayState.goals, state.home, fixture.homeChange);
+  const awayChange = first ? {} : segmentChange(away.isBot, state.awayState.goals < state.homeState.goals, state.away, fixture.awayChange);
+  const half = first ? 1 : 2;
+  const segment = fixture.twoHalves ? half : state.minute / 15 + 1;
+  const { events, nextState } = fixture.twoHalves
+    ? simulateHalf(state, homeChange, awayChange)
+    : simulateSegment(state, homeChange, awayChange, segment);
+  const next = { ...checkpoint, state: nextState, events: [...history, ...events] };
+  if (!fixture.twoHalves) {
+    await store.saveSegment(fixture.id, segment, next, events);
+  } else {
+    const result = { ...finishMatch(nextState, next.events), lineups: initialLineups(state.home, state.away) };
+    await store.saveSegment(fixture.id, segment, next, events, prepareBroadcast(fixture.id, next, result, half));
+  }
+  return { finished: false };
+}
+
+export async function startSecondHalf(store: MatchdayStore, id: string, now: Date) {
+  const fixture = await store.nextDue(now.toISOString(), id);
+  if (fixture?.twoHalves && fixture.previous && fixture.previous.state.minute >= 45) {
+    await advanceFixture(store, fixture);
+  }
+  return { started: await store.secondHalfStarted?.(id) ?? false };
+}
+
 export async function runMatchday(store: MatchdayStore, now: Date): Promise<number> {
   const cutoff = now.toISOString();
   let played = 0;
+  await store.train?.(cutoff);
   for (;;) {
     const fixture = await store.nextDue(cutoff);
     if (!fixture || fixture.result !== null || Date.parse(fixture.kickoffAt) > now.getTime()) return played;
-    let checkpoint = fixture.previous;
-    if (!checkpoint) {
-      const [home, away] = await Promise.all([store.loadClub(fixture.homeClubId), store.loadClub(fixture.awayClubId)]);
-      checkpoint = startFixture(fixture, home, away);
+    if ((await advanceFixture(store, fixture)).finished) {
+      played++;
+      await store.train?.(cutoff);
     }
-    const { state, events: history, home, away } = checkpoint;
-    if (state.minute === 90) {
-      const { result, players } = completeFixture(finishMatch(state, history), state.home, state.away, home, away);
-      if (await store.saveMatch(fixture.id, result, players)) played++;
-      continue;
-    }
-    const segment = state.minute / 15 + 1;
-    const { events, nextState } = simulateSegment(
-      state,
-      segmentChange(home.isBot, state.homeState.goals < state.awayState.goals, state.home, fixture.homeChange),
-      segmentChange(away.isBot, state.awayState.goals < state.homeState.goals, state.away, fixture.awayChange),
-      segment,
-    );
-    await store.saveSegment(fixture.id, segment, { state: nextState, home, away, events: [...history, ...events] }, events);
   }
 }

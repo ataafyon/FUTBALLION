@@ -19,6 +19,10 @@ Hiçbir hile, açık, kestirme yol veya parayla satın alınan avantaj **olamaz*
 - **Çoklu hesap ve anlaşmalı transfer yok:** bir kişi bir dünyada tek kulüp yönetir; kulüpler arası piyasa dışı (para aktarma amaçlı) transferler engellenir/işaretlenir.
 - **Satın alınabilir avantaj yok:** gerçek parayla oyun içi güç, para, hız (inşaat hızlandırma vb.) satılmaz.
 
+### Üyelik onayı — Kesin (#337)
+
+Yeni menajer kullanıcı adı ve şifreyle başvurur. Yönetici onayından sonra kendi hesabıyla giriş yapar ve yalnızca yönettiği kulüp adına işlem yapabilir. Oyun ekranları ve veritabanındaki oyuncu işlemleri üyelik onayı gerektirir. Onay, başlangıç bütçesini, kadroyu ve tesisleri etkilemez. Mevcut hesaplar onaylı kalır ve geçiş döneminde e-posta adresleriyle giriş yapabilir.
+
 ## 1. Kulüp kurma — Kesin
 - Gerçek kulüp, gerçek oyuncu ve gerçek isim/logo **yoktur**.
 - Menajer kulübün **adını** ve **kısaltmasını** girer (ör. "Yıldızspor", "YLD").
@@ -88,7 +92,7 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - Çift devreli lig: 16 takım → **30 hafta** → sezon yaklaşık **60 gün** sürer.
 - Maçlar sunucuda, seed ile oynanır; sonuç tekrar hesaplansa da değişmez.
 - Başlangıç kadrosu ve maç öncesi taktik her maçın kendi başlama saatinde kilitlenir.
-- Online maç altı 15 dakikalık parça halinde sunucuda hesaplanır. Başlama anından sonra takım talimatları ve oyuncu değişiklikleri bir sonraki açık parça sınırında uygulanır. Devre arası da bir sınırdır. İki takımın süresi eşittir ve yalnız yayımlanan parça olayları üyeye açılır. Ayrıntılar [karar 0007'de](decisions/0007-mac-ici-mudahale.md).
+- Online maç iki yarıda hesaplanır. Üç dakikalık devre arasında menajerler kendi takım talimatlarını ve oyuncu değişikliklerini kaydeder. 45. dakika sınırındaki değişiklikler pencere harcamaz. Olaylar üyeye oynatma zamanı geldikçe açılır. Ayrıntılar [karar 0007’de](decisions/0007-mac-ici-mudahale.md).
 - Öneri: sezon arası 4 gün.
 
 ## 6. Sezon sonu — Kesin
@@ -102,7 +106,10 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - Özellikler antrenman ve maç süresiyle gelişir (yaş tablosuna göre), yaşlılıkta düşer.
 - Antrenman yoğunluğu (düşük/orta/yüksek): yükseldikçe gelişim artar, ama kondisyon düşer ve sakatlık riski artar.
 - **Antrenman sahası** seviyesi gelişim hızını artırır (bkz. Tesisler).
-- Öneri: antrenmanda odak seçilebilir (hücum/savunma/fizik/zihinsel/kaleci).
+- Odak seçilebilir (hücum/savunma/fizik/zihinsel/kaleci).
+- Türkiye saatiyle 15 dakikalık adımlarda 60, 90 veya 120 dakikalık seanslar planlanır. Tüm kadro ya da seçili oyuncular katılabilir. Tek seferlik seanslar ve haftalık şablon birlikte günde en fazla iki seans oluşturur.
+- Isınma veya yayın aralığıyla kesişen seansta bulunan oyuncu maç kadrosundan düşer. Uygun yedek girer, yedek yoksa takım eksik oynar. Maç raporu bu oyuncuları gösterir.
+- Seans etkileri bitişte sunucuda bir kez işlenir. Varsayılan program günde bir orta yoğunluklu 90 dakikalık seansla önceki sezonluk gelişim düzeyini korur. İkinci seansın getirisi daha düşüktür. Ayrıntılar [karar 0008'de](decisions/0008-saatli-antrenman.md).
 
 ## 8. Sakatlık ve kartlar — Kesin
 - Maçta sakatlık olabilir; sakat oyuncu belli sayıda maç oynayamaz.

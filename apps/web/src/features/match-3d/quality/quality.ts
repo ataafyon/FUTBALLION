@@ -1,8 +1,10 @@
-export type QualityPreference = "auto" | "high" | "low" | "2d";
+export type QualityPreference = "auto" | "high" | "ultra" | "low" | "2d";
 type AutomaticQuality = "high" | "low";
 
+const high = { mode: "3d", shadows: true, crowdRatio: 1, resolutionRatio: 1 } as const;
 const profiles = {
-  high: { mode: "3d", shadows: true, crowdRatio: 1, resolutionRatio: 1 },
+  high,
+  ultra: high,
   low: { mode: "3d", shadows: false, crowdRatio: 0.5, resolutionRatio: 0.75 },
   "2d": { mode: "2d" },
 } as const;
@@ -10,7 +12,7 @@ const profiles = {
 export type QualityProfile = (typeof profiles)[keyof typeof profiles];
 
 export function parseQualityPreference(value: string | null): QualityPreference {
-  return value === "high" || value === "low" || value === "2d" ? value : "auto";
+  return value === "high" || value === "ultra" || value === "low" || value === "2d" ? value : "auto";
 }
 
 export function getQualityProfile(

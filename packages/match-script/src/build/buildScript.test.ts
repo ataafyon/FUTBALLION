@@ -39,7 +39,7 @@ describe("buildScript", () => {
       expect(validateScript(script)).toEqual([]);
       expect(script.actions.at(-1)?.score).toEqual({ home: simulated.homeGoals, away: simulated.awayGoals });
       expect(script.durationMs).toBeGreaterThanOrEqual(180_000);
-      expect(script.durationMs).toBeLessThanOrEqual(540_000);
+      expect(script.durationMs).toBeLessThanOrEqual(600_000);  // Sakin dakika 2 sn kuralı korunur; maç en çok ~10 dk.
     }
   });
 
@@ -114,7 +114,12 @@ describe("buildScript", () => {
       const moves = actions.filter((action) => action.highlight && action.kind === kind && action.ball);
       expect(moves.length, kind).toBeGreaterThan(0);
       for (const { ball, duration, windupMs = 0 } of moves) {
-        const speed = 1000 * Math.hypot(ball!.to.x - ball!.from.x, ball!.to.y - ball!.from.y) / (duration - windupMs);
+        const stop = ball!.shot?.stop;
+        const crossing = ball!.shot?.crossing;
+        const distance = stop && crossing
+          ? Math.hypot(crossing.x - ball!.from.x, crossing.y - ball!.from.y) + Math.hypot(stop.x - crossing.x, stop.y - crossing.y)
+          : Math.hypot(ball!.to.x - ball!.from.x, ball!.to.y - ball!.from.y);
+        const speed = 1000 * distance / (duration - windupMs);
         expect(speed).toBeGreaterThanOrEqual(min!);
         expect(speed).toBeLessThanOrEqual(max!);
         if (kind === "long_ball" || kind === "corner") expect(ball!.height).toBeGreaterThan(0);

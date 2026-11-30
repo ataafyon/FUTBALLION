@@ -64,6 +64,17 @@ export interface BallPath {
   to: PitchPoint;
   /** Yolun en yüksek noktası, metre (0 = yerden pas). */
   height: number;
+  /** progress, vuruş ile eylem sonu arasındaki sürenin oranıdır. */
+  shot?: {
+    startZ: number;
+    arc: number;
+    crossing?: PitchPoint & { z: number; progress: number };
+    netImpact?: PitchPoint & { z: number; progress: number };
+    /** Top çizgiyi geçerken direğin dış kenarına sürttü. */
+    grazedPost?: true;
+    /** Autta topun saha dışındaki görsel durma noktası. */
+    stop?: PitchPoint;
+  };
 }
 
 export interface ScriptAction {

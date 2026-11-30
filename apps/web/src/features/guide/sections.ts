@@ -1,4 +1,3 @@
-import { LINEUP_LOCK_MINUTES } from "@futballion/schedule";
 import {
   ATTRIBUTE_MAX,
   AUCTION_DURATION_HOURS,
@@ -8,7 +7,7 @@ import {
   FACILITY_MIN_LEVEL,
   LEAGUES_PER_WORLD,
   MATCH_INTERVAL_DAYS,
-  MATCH_KICKOFF_TIME,
+  MATCH_WINDOWS,
   PLAYER_MAX_AGE,
   PLAYER_MIN_AGE,
   PROMOTION_RELEGATION_SPOTS,
@@ -16,6 +15,14 @@ import {
   SQUAD_SIZE_AT_CREATION,
   STARTING_ATTRIBUTE,
 } from "@futballion/shared";
+
+/** Gün başlangıcından dakika → "10:00". */
+function clock(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** Maç pencereleri (GAME_DESIGN §5): "10:00–12:00 ve 15:00–17:00". */
+export const MATCH_WINDOWS_TEXT = MATCH_WINDOWS.map(([start, end]) => `${clock(start)}–${clock(end)}`).join(" ve ");
 
 export const guideSections = [
   {
@@ -28,13 +35,13 @@ export const guideSections = [
     id: "dunya-ve-ligler",
     title: "Dünya ve ligler",
     icon: "M3 5h18v14H3zM12 5v14M3 9h4v6H3m18-6h-4v6h4m-6-3a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
-    description: `Her dünyada ${LEAGUES_PER_WORLD} lig, her ligde ${CLUBS_PER_LEAGUE} kulüp var. Sezon ${ROUNDS_PER_SEASON} hafta sürer. Üst ligi olan kademelerde ilk ${PROMOTION_RELEGATION_SPOTS} takım yükselir, alt ligi olan kademelerde son ${PROMOTION_RELEGATION_SPOTS} takım düşer. En üst ligi lider bitiren kulüp dünya şampiyonu olur.`,
+    description: `Her dünyada ${LEAGUES_PER_WORLD} lig, her ligde ${CLUBS_PER_LEAGUE} kulüp var. Sezon ${ROUNDS_PER_SEASON} hafta sürer. Üst ligi olan kademelerde ilk ${PROMOTION_RELEGATION_SPOTS} takım yükselir, alt ligi olan kademelerde son ${PROMOTION_RELEGATION_SPOTS} takım düşer. En üst ligi lider bitiren kulüp dünya şampiyonu olur. Dünyaya yalnızca sezon başında katılınır; sezon başladıysa bekleme listesine girersin ve bir sonraki sezon 3. Lig'de başlarsın.`,
   },
   {
     id: "mac-saatleri",
     title: "Maç saatleri",
     icon: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2",
-    description: `Maçlar ${MATCH_INTERVAL_DAYS} günde bir, Türkiye saatiyle ${MATCH_KICKOFF_TIME}’de oynanır. Kadro ve taktik maçtan ${LINEUP_LOCK_MINUTES} dakika önce kilitlenir. Seçimlerini maç gününde bu saate kadar kaydet.`,
+    description: `Her takım ${MATCH_INTERVAL_DAYS} günlük turda bir maç oynar. Maçlar Türkiye saatiyle ${MATCH_WINDOWS_TEXT} arasında başlar; maçının saatini fikstürde görürsün. Kadro ve taktik maçın başlama saatinde kilitlenir, seçimlerini bu saatten önce kaydet. Maç başladıktan sonra verdiğin talimatlar ve oyuncu değişiklikleri bir sonraki maç parçasında uygulanır.`,
   },
   {
     id: "taktikler",

@@ -1,4 +1,4 @@
-import { approachMs, ballProgress, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, PLAYER_ACCELERATION as ACCELERATION, PLAYER_MAX_SPEED as MAX_SPEED, type MatchScript, type PitchPoint, type ScriptAction, type ScriptPlayer, type Side } from "@futballion/match-script";
+import { approachMs, ballProgress, createRng, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, PLAYER_ACCELERATION as ACCELERATION, PLAYER_MAX_SPEED as MAX_SPEED, type MatchScript, type PitchPoint, type ScriptAction, type ScriptPlayer, type Side } from "@futballion/match-script";
 
 export interface PlayerPosition extends PitchPoint {
   /** +x ekseninden +y yönüne, radyan. */
@@ -10,12 +10,17 @@ export interface PlayerPosition extends PitchPoint {
   goalkeeper: boolean;
   threatened: boolean;
   lateralSpeed: number;
+  /** Geri adımın hızı, metre/saniye. */
+  backwardSpeed: number;
+  /** Hareket hedefinin yönü, radyan. Hedefe ulaşıldığında null. */
+  targetFacing: number | null;
   diveSide: number;
 }
 
 export interface MatchPositions {
   players: Record<string, PlayerPosition>;
   ball: PitchPoint & { z: number };
+  possessionSide?: Side;
 }
 
 interface Frame {
@@ -23,6 +28,8 @@ interface Frame {
   points: PitchPoint[];
   speeds: number[];
   facings: number[];
+  targetFacings: (number | null)[];
+  retreating: boolean[];
   distances: number[];
   curves: Curve[];
   stopTimes: number[];
@@ -35,6 +42,9 @@ interface Possession {
 
 const TURN_RATE = 3 * Math.PI;
 const STEP_MS = 100;
+const STEERING_RATE = 1.5 * Math.PI;
+const RETREAT_ANGLE = 100 * Math.PI / 180;
+const angleBetween = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const CLEARANCE = 0.91;
 const KEEPER_INSET = 0.05;
 const STEERING_ANGLES = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
@@ -91,10 +101,11 @@ function curvedPoint(start: PitchPoint, end: PitchPoint, { a, b, length }: Curve
   return { x: center.x - (end.y - start.y) * offset, y: center.y + (end.x - start.x) * offset };
 }
 
-function nextSpeed(speed: number, length: number, dt: number, limit: number) {
-  const change = ACCELERATION * dt;
-  const braking = Math.sqrt(Math.max(0, change ** 2 / 4 + ACCELERATION * (2 * length - speed * dt))) - change / 2;
-  return clamp(braking, Math.max(0, speed - change), Math.min(limit, speed + change));
+function nextSpeed(speed: number, length: number, dt: number, limit: number, acceleration: number) {
+  const change = acceleration * dt;
+  const braking = Math.sqrt(Math.max(0, change ** 2 / 4 + acceleration * (2 * length - speed * dt))) - change / 2;
+  const minimum = Math.max(0, speed - change);
+  return clamp(braking, minimum, Math.max(minimum, Math.min(limit, speed + change)));
 }
 
 function travelProgress(action: ScriptAction, time: number) {
@@ -134,10 +145,10 @@ function parking(player: ScriptPlayer, index: number): PitchPoint {
 
 function destination(
   player: ScriptPlayer, home: PitchPoint, point: PitchPoint, actor: PitchPoint | undefined,
-  action: ScriptAction | undefined, ball: PitchPoint, time: number, index: number, possessionSide?: Side,
+  action: ScriptAction | undefined, ball: PitchPoint, time: number, index: number, support: PitchPoint,
 ): PitchPoint {
   if (player.role === "GK" && (action?.kind === "half_time" || action?.kind === "full_time" || action?.kind === "celebration"))
-    return formationPosition(player, home, ball, possessionSide);
+    return support;
 
   if (action?.kind === "half_time" || action?.kind === "full_time")
     return { x: CENTER.x + (home.x - CENTER.x) * 0.45, y: player.side === "home" ? 2 : 66 };
@@ -173,7 +184,7 @@ function destination(
   if (action?.ball && player.id === action.target && isStrike(action.kind))
     return action.ball.to;
 
-  return formationPosition(player, home, ball, possessionSide);
+  return support;
 }
 
 function clearPath(start: PitchPoint, end: PitchPoint, before: PitchPoint[], after: PitchPoint[], index: number) {
@@ -193,13 +204,12 @@ function clearPath(start: PitchPoint, end: PitchPoint, before: PitchPoint[], aft
   return true;
 }
 
-function walk(start: PitchPoint, goal: PitchPoint, distance: number, before: PitchPoint[], after: PitchPoint[], index: number, keeperSide?: Side) {
+function walk(start: PitchPoint, goal: PitchPoint, distance: number, before: PitchPoint[], after: PitchPoint[], index: number, facing: number, keeperSide?: Side) {
   const dx = goal.x - start.x;
   const dy = goal.y - start.y;
   const length = Math.hypot(dx, dy);
   if (length < 1e-9) return start;
   const step = Math.min(distance, length);
-  const facing = Math.atan2(dy, dx);
   for (const turn of STEERING_ANGLES) {
     const candidate = {
       x: clamp(start.x + step * Math.cos(facing + turn), 0, 105),
@@ -216,6 +226,17 @@ function compile(script: MatchScript) {
   const indices = new Map(players.map((player, index) => [player.id, index]));
   const homes = players.map((player) => player.home);
   const parked = players.map(parking);
+  const profiles = players.map(({ id }) => {
+    // Senaryo kimliği ve oyuncu kimliği, gizli maç tohumuna ihtiyaç bırakmaz.
+    let hash = 2166136261;
+    for (const char of script.matchId + "/" + id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+    const rng = createRng(hash >>> 0);
+    // Mevcut hız ve ivme tavanları korunur.
+    return { reactionMs: 100 + 500 * rng(), pace: (0.92 + 0.16 * rng()) / 1.08 };
+  });
+  const previousGoals: (PitchPoint | undefined)[] = [];
+  const steering: (number | undefined)[] = [];
+  const sideChanges: { time: number; side?: Side }[] = [{ time: -Infinity }];
   // Sözleşmede yedek listesi yok. İlk değişikliğinde oyuna giren oyuncu kenarda başlar.
   const firstChange = new Map<string, "in" | "out">();
   for (const action of actions) {
@@ -241,7 +262,7 @@ function compile(script: MatchScript) {
   const frames: Frame[] = [{
     time: 0, points: initial, speeds: players.map(() => 0),
     facings: players.map((player) => player.side === "home" ? 0 : Math.PI),
-    distances: players.map(() => 0), curves: [], stopTimes: [],
+    distances: players.map(() => 0), curves: [], stopTimes: [], targetFacings: [], retreating: [],
   }];
   const first = actions[0];
   const firstActor = first?.actor === undefined ? undefined : indices.get(first.actor);
@@ -250,12 +271,16 @@ function compile(script: MatchScript) {
   let before = initial;
   let time = 0;
 
-  function advance(until: number, possession: Possession, action?: ScriptAction, upcoming?: ScriptAction) {
+  function advance(
+    until: number, possession: Possession, action?: ScriptAction, upcoming?: ScriptAction,
+    goalKickoff?: ScriptAction,
+  ) {
     const actorIndex = action?.actor === undefined ? undefined : indices.get(action.actor);
     const ownerIndex = possession.owner === undefined ? undefined : indices.get(possession.owner);
     const ownerSide = ownerIndex === undefined ? undefined : players[ownerIndex]!.side;
     const possessionSide = (action?.ball || action?.kind === "save" || action?.kind === "interception" || action?.kind === "tackle")
       ? action.side ?? ownerSide : ownerSide;
+    if (time < until && sideChanges.at(-1)!.side !== possessionSide) sideChanges.push({ time, side: possessionSide });
     const restart = action?.restart;
     const kickoff = restart === "half_time_exit"
       ? actions.find((item) => item.t > action!.t && item.kind === "kickoff")
@@ -279,6 +304,9 @@ function compile(script: MatchScript) {
       players.forEach((player, i) => {
         const start = before[i]!;
         const speed = frame.speeds[i]!;
+        const { reactionMs, pace } = profiles[i]!;
+        const delayedSide = sideChanges[lastAt(sideChanges, time - reactionMs, (change) => change.time)]!.side;
+        const support = formationPosition(player, homes[i]!, ball, delayedSide);
         const nextBall = upcoming?.ball;
         const nextActor = nextBall && upcoming.actor === player.id && isStrike(upcoming.kind);
         const nextTarget = nextBall && upcoming.target === player.id && isStrike(upcoming.kind);
@@ -293,31 +321,58 @@ function compile(script: MatchScript) {
           deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450;
         const holding = player.id === possession.owner && (!action?.ball || time < action.t + (action.windupMs ?? 0))
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
-        const goal = off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } : formation?.[player.id] ??
+        // Gol sevinci sürerken oyuncular santra dizilişine dönmeye başlar.
+        const returnSpot = goalKickoff?.kickoffPositions?.[player.id];
+        const assignedGoal = off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } : formation?.[player.id] ?? returnSpot ??
           (holding && !occupied ? ball : preparation ? nextPoint :
-            destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, possessionSide));
+            destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, support));
+        const previousGoal = previousGoals[i];
+        const attackingBall = occupied || preparation || holding;
+        const freeMovement = !off[i] && !attackingBall && !formation && !returnSpot && !tunnelWalk && player.role !== "GK"
+          && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
+        const goal = freeMovement && previousGoal
+          ? between(previousGoal, assignedGoal, 1 - Math.exp(-dt / 0.42)) : assignedGoal;
+        previousGoals[i] = goal;
+        // Topa temas için senaryonun kullandığı hız profilini koru.
+        const paceFactor = attackingBall ? 1 : pace;
+        const acceleration = ACCELERATION * paceFactor;
         const keeperSide = !off[i] && !tunnelWalk && player.role === "GK" ? player.side : undefined;
         const bounded = keeperSide ? inPenaltyArea(goal, keeperSide, KEEPER_INSET)
           : off[i] ? goal : { x: clamp(goal.x, 0, 105), y: clamp(goal.y, 0, 68) };
         const length = Math.hypot(bounded.x - start.x, bounded.y - start.y);
         const canStop = speed > 0 && length <= speed * dt / 2 &&
-          length + 1e-9 >= speed ** 2 / (2 * ACCELERATION);
-        const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt, limit);
+          length + 1e-9 >= speed ** 2 / (2 * acceleration);
+        const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt, limit * paceFactor, acceleration);
         const distance = canStop ? length : (speed + next) * dt / 2;
-        const point = walk(start, bounded, distance, before, after, i, keeperSide);
+        const desiredFacing = length > 1e-6 ? Math.atan2(bounded.y - start.y, bounded.x - start.x) : undefined;
+        // Hedef oyuncunun konumunu geçerken bile direksiyon bir karede tersine dönmesin.
+        const previousFacing = steering[i];
+        const targetFacing = desiredFacing === undefined || !freeMovement || previousFacing === undefined
+          ? desiredFacing
+          : previousFacing + clamp(angleBetween(desiredFacing, previousFacing), -STEERING_RATE * dt, STEERING_RATE * dt);
+        steering[i] = targetFacing ?? previousFacing;
+        const point = targetFacing === undefined ? start : walk(start, bounded, distance, before, after, i, targetFacing, keeperSide);
         frame.stopTimes.push(canStop && point !== start ? 2 * length / speed : dt);
         after.push(point);
-        speeds.push(point === start ? Math.max(0, speed - ACCELERATION * dt) : next);
+        const endSpeed = point === start ? Math.max(0, speed - acceleration * dt) : next;
+        speeds.push(endSpeed);
+        frame.targetFacings.push(targetFacing ?? null);
         const facing = frame.facings[i]!;
         const path = (preparation && nextActor ? nextBall : undefined) ?? (action?.actor === player.id && isStrike(action.kind) ? action.ball : undefined);
-        const look = player.role === "GK" && !off[i] ? ball : point;
-        const dx = path ? path.to.x - path.from.x : look.x - start.x;
-        const dy = path ? path.to.y - path.from.y : look.y - start.y;
-        const angle = Math.atan2(dy, dx) - facing;
-        const turn = dx || dy ? Math.atan2(Math.sin(angle), Math.cos(angle)) : 0;
+        const moving = point !== start;
+        const travelFacing = moving ? Math.atan2(point.y - start.y, point.x - start.x) : facing;
+        const ballFacing = Math.atan2(ball.y - start.y, ball.x - start.x);
+        const endPace = (speed + endSpeed) / 2;
+        const retreating = !off[i] && !path && moving && player.role === "DF" && endPace < 4.5
+          && Math.abs(angleBetween(travelFacing, ballFacing)) > RETREAT_ANGLE;
+        frame.retreating.push(retreating);
+        const lookAtBall = !off[i] && (player.role === "GK" || endPace < 2 || retreating);
+        const heading = path ? Math.atan2(path.to.y - path.from.y, path.to.x - path.from.x)
+          : lookAtBall ? ballFacing : travelFacing;
+        const turn = angleBetween(heading, facing);
         facings.push(facing + clamp(turn, -TURN_RATE * dt, TURN_RATE * dt));
       });
-      frames.push({ time: nextTime, points: after, speeds, facings, distances: [], curves: [], stopTimes: [] });
+      frames.push({ time: nextTime, points: after, speeds, facings, distances: [], curves: [], stopTimes: [], targetFacings: [], retreating: [] });
       before = after;
       time = nextTime;
     }
@@ -335,7 +390,11 @@ function compile(script: MatchScript) {
     }
     const end = Math.min(action.t + action.duration, actions[i + 1]?.t ?? script.durationMs);
     const current = possessionDuring(action, previous);
-    advance(end, current, action, actions[i + 1]);
+    const restartIndex = action.kind === "goal" && actions[i + 1]?.kind === "celebration" ? i + 2
+      : action.kind === "celebration" ? i + 1 : undefined;
+    const goalKickoff = restartIndex !== undefined && actions[restartIndex]?.restart === "goal"
+      && actions[restartIndex + 1]?.kind === "kickoff" ? actions[restartIndex + 1] : undefined;
+    advance(end, current, action, actions[i + 1], goalKickoff);
     if (actor !== undefined && action.kind === "injury") off[actor] = true;
     const possession = { ...possessionAfter(action, current) };
     const owner = possession.owner === undefined ? undefined : indices.get(possession.owner);
@@ -361,7 +420,7 @@ function compile(script: MatchScript) {
     start.curves = start.points.map((point, j) => curveFor(before.points[j]!, point, end.points[j]!, after.points[j]!));
     end.distances = start.distances.map((distance, j) => distance + arcLength(start.curves[j]!, 1));
   }
-  return { frames, possessions };
+  return { frames, possessions, sideChanges };
 }
 
 /** İlk kareden önce hesaplamayı tamamlar. Oynatma boyunca senaryo nesnesi sabit tutulur. */
@@ -372,7 +431,7 @@ export function prepareMotion(script: MatchScript): void {
 /** x/y/z metre, ms oynatma zamanıdır. Aynı senaryo ve zaman aynı kareyi verir. */
 export function positionsAt(script: MatchScript, ms: number): MatchPositions {
   prepareMotion(script);
-  const { frames, possessions } = prepared.get(script)!;
+  const { frames, possessions, sideChanges } = prepared.get(script)!;
   const time = clamp(Number.isNaN(ms) ? 0 : ms, 0, script.durationMs);
   const index = lastAt(frames, time, (frame) => frame.time);
   const from = frames[index]!;
@@ -381,6 +440,7 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
   const progress = elapsed ? (time - from.time) / elapsed : 0;
   const actionIndex = lastAt(script.actions, time, (action) => action.t);
   const action = script.actions[actionIndex];
+  const possessionSide = sideChanges[lastAt(sideChanges, time, (change) => change.time)]!.side;
   const players: Record<string, PlayerPosition> = Object.create(null);
   script.players.forEach((player, i) => {
     const start = from.points[i]!;
@@ -393,8 +453,14 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
     const currentSpeed = mix(speed, next, pace);
     const curve = from.curves[i];
     const facing = mix(from.facings[i]!, to.facings[i]!, progress);
-    const lateral = curve?.length ? (-(end.x - start.x) * Math.sin(facing)
-      + (end.y - start.y) * Math.cos(facing)) / curve.length : 0;
+    const sine = Math.sin(facing);
+    const cosine = Math.cos(facing);
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lateral = curve?.length ? (-dx * sine + dy * cosine) / curve.length : 0;
+    const backward = from.retreating[i] && curve?.length
+      ? Math.max(0, -(dx * cosine + dy * sine) / curve.length)
+      : 0;
     const diveTarget = action?.kind === "save" ? action.ball?.from : shotAtGoal(player.side, action)?.to;
     players[player.id] = {
       ...(curve ? curvedPoint(start, end, curve, fraction) : start),
@@ -405,17 +471,18 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
       goalkeeper: player.role === "GK",
       threatened: player.role === "GK" && shotAtGoal(player.side, action) !== undefined,
       lateralSpeed: lateral * currentSpeed,
-      diveSide: diveTarget ? Math.sign(-(diveTarget.x - start.x) * Math.sin(facing)
-        + (diveTarget.y - start.y) * Math.cos(facing)) : 0,
+      backwardSpeed: backward * currentSpeed,
+      targetFacing: from.targetFacings[i] ?? null,
+      diveSide: diveTarget ? Math.sign(-(diveTarget.x - start.x) * sine + (diveTarget.y - start.y) * cosine) : 0,
     };
   });
 
   if (action?.ball && time <= action.t + action.duration) {
     const p = travelProgress(action, time);
-    return { players, ball: { ...between(action.ball.from, action.ball.to, p), z: 4 * action.ball.height * p * (1 - p) } };
+    return { players, possessionSide, ball: { ...between(action.ball.from, action.ball.to, p), z: 4 * action.ball.height * p * (1 - p) } };
   }
   const completed = !action || time >= action.t + action.duration;
   const possession = completed ? possessions[actionIndex + 1]! : possessionDuring(action, possessions[actionIndex]!);
   const ball = possession.point;
-  return { players, ball: { x: ball.x, y: ball.y, z: 0 } };
+  return { players, possessionSide, ball: { x: ball.x, y: ball.y, z: 0 } };
 }

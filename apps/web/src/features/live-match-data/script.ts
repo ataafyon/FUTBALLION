@@ -1,3 +1,4 @@
+import { narrateScript } from "@futballion/commentary";
 import { buildScript, DEMO_SCRIPT, type Side, type TeamInfo } from "@futballion/match-script";
 import { FORMATION_SLOTS, roleLine, type Formation, type MatchResult } from "@futballion/shared";
 import type { Database } from "../../lib/supabase/database.types";
@@ -76,7 +77,11 @@ export function prepareMatchScript(
 
   const home = scriptLineup(result, players, "home");
   const away = scriptLineup(result, players, "away");
-  const script = buildScript(result, teams, [...home.players, ...away.players], seed, { matchId: id });
+  // Spiker: önemli anlarda hazır şablonlardan, oyuncu adlı ve tekrarsız cümleler (seed ile belirlenimli).
+  const script = narrateScript(
+    buildScript(result, teams, [...home.players, ...away.players], seed, { matchId: id }),
+    seed,
+  );
   return {
     script: { ...script, lineups: { home: home.info, away: away.info } },
     isDemo: false,

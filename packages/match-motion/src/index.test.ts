@@ -170,7 +170,7 @@ describe("positionsAt", () => {
     expect(after[incoming!.id]!.y).toBeGreaterThan(0);
   });
 
-  it("keeps the last heading after a player has stopped", () => {
+  it("faces the ball after a player has stopped", () => {
     const player = DEMO_SCRIPT.players.find((item) => item.role !== "GK")!;
     const action = DEMO_SCRIPT.actions.find((item) => item.kind === "half_time")!;
     const script = {
@@ -180,7 +180,9 @@ describe("positionsAt", () => {
     const stopped = positionsAt(script, 15000).players[player.id]!;
     expect(moving.speed).toBeGreaterThan(0);
     expect(stopped.speed).toBe(0);
-    expect(stopped.facing).toBeCloseTo(moving.facing);
+    const { ball } = positionsAt(script, 15000);
+    const angle = Math.atan2(ball.y - stopped.y, ball.x - stopped.x);
+    expect(Math.cos(stopped.facing - angle)).toBeCloseTo(1);
     expect(stopped).toEqual(positionsAt(script, 16000).players[player.id]);
   });
 
