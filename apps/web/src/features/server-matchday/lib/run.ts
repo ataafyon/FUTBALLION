@@ -5,6 +5,7 @@ import {
 } from "@futballion/engine";
 import { DEFAULT_TEAM_INSTRUCTIONS, type Fixture, type MatchResult, type Player, type Tactic, type Team } from "@futballion/shared";
 import { resolveMatchTactic } from "./lineup";
+import type { TrainingMatchResult } from "../../match-report/lib/training-absences";
 
 export interface MatchClub {
   id: string;
@@ -14,7 +15,9 @@ export interface MatchClub {
   tactic?: Tactic;
 }
 
-export type PlayerState = Pick<Player, "id" | "condition" | "injury" | "suspensionMatches" | "yellowCards">;
+export type PlayerState = Pick<Player, "id" | "condition" | "injury" | "suspensionMatches" | "yellowCards"> & {
+  conditionChange: number;
+};
 
 type Squad = Pick<MatchClub, "isBot" | "players">;
 
@@ -23,6 +26,7 @@ export interface Checkpoint {
   home: Squad;
   away: Squad;
   events: SimulationEvent[];
+  trainingAbsences?: Record<string, string>;
 }
 
 export interface DueMatch extends Fixture {
@@ -33,24 +37,25 @@ export interface DueMatch extends Fixture {
 
 export interface MatchdayStore {
   nextDue(now: string): Promise<DueMatch | null>;
-  /** Maç gününün antrenmanını uygular (GAME_DESIGN §7). Kadrolar bundan SONRA yüklenir. */
-  train?(fixture: DueMatch): Promise<void>;
+  train?(cutoff: string): Promise<void>;
+  lockTraining?(fixture: DueMatch): Promise<Record<string, string> | undefined>;
   loadClub(id: string): Promise<MatchClub>;
   saveSegment(id: string, segment: number, state: Checkpoint, events: SimulationEvent[]): Promise<boolean>;
-  saveMatch(id: string, result: MatchResult, players: PlayerState[]): Promise<boolean>;
+  saveMatch(id: string, result: TrainingMatchResult, players: PlayerState[]): Promise<boolean>;
 }
 
-export function prepareSide(club: MatchClub) {
+export function prepareSide(club: MatchClub, trainingAbsences: ReadonlySet<string> = new Set()) {
   const squad = club.players.filter((player) => player.clubId === club.id);
-  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, squad, club.tactic);
+  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, squad, club.tactic, trainingAbsences);
+  const available = squad.filter((player) => !trainingAbsences.has(player.id));
   const byId = new Map(squad.map((player) => [player.id, player]));
   const { formation, slots } = tactic
-    ? { formation: tactic.formation, slots: tactic.startingEleven.map((id) => byId.get(id)) }
-    : selectFormation(squad);
+    ? { formation: tactic.formation, slots: tactic.startingEleven.map((id) => id ? byId.get(id) : undefined) }
+    : selectFormation(available);
   const starters = new Set(slots.map((player) => player?.id));
   const reserves = tactic
     ? tactic.substitutes.flatMap((id) => byId.get(id) ?? [])
-    : squad.filter((player) => !starters.has(player.id) && isAvailable(player))
+    : available.filter((player) => !starters.has(player.id) && isAvailable(player))
       .sort((a, b) => Number(b.position === "GK") - Number(a.position === "GK") ||
         a.shirtNumber - b.shirtNumber || a.id.localeCompare(b.id)).slice(0, 7);
   const side: MatchSide = {
@@ -95,7 +100,7 @@ function updatePlayers(players: Player[], team: Team, result: MatchResult): Play
       }
     }
     return {
-      id: player.id, condition, suspensionMatches, yellowCards,
+      id: player.id, condition, conditionChange: change, suspensionMatches, yellowCards,
       injury: injuryMatches ? { matchesRemaining: injuryMatches } : null,
     };
   });
@@ -128,9 +133,10 @@ export function botInstructions(fixture: Pick<Fixture, "id">, bot: MatchClub, bo
   return chooseTactic(strength(botTeam), publicStrength(opponent), botTacticSeed(fixture.id, bot.id));
 }
 
-function kickoffSides(fixture: Fixture, home: MatchClub, away: MatchClub) {
-  const { side: homeSide, useBotTactic: useHomeBotTactic } = prepareSide(home);
-  const { side: awaySide, useBotTactic: useAwayBotTactic } = prepareSide(away);
+function kickoffSides(fixture: Fixture, home: MatchClub, away: MatchClub, absences?: Record<string, string>) {
+  const unavailable = new Set(Object.keys(absences ?? {}));
+  const { side: homeSide, useBotTactic: useHomeBotTactic } = prepareSide(home, unavailable);
+  const { side: awaySide, useBotTactic: useAwayBotTactic } = prepareSide(away, unavailable);
   if (useHomeBotTactic) homeSide.instructions = botInstructions(fixture, home, homeSide.team, away);
   if (useAwayBotTactic) awaySide.instructions = botInstructions(fixture, away, awaySide.team, home);
   return { homeSide, awaySide };
@@ -161,10 +167,11 @@ export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub) 
   return completeFixture(result, homeSide, awaySide, home, away);
 }
 
-function startFixture(fixture: Fixture, home: MatchClub, away: MatchClub): Checkpoint {
-  const { homeSide, awaySide } = kickoffSides(fixture, home, away);
+function startFixture(fixture: Fixture, home: MatchClub, away: MatchClub, trainingAbsences?: Record<string, string>): Checkpoint {
+  const { homeSide, awaySide } = kickoffSides(fixture, home, away, trainingAbsences);
   return {
     state: createMatchState(homeSide, awaySide, fixture.seed), events: [],
+    trainingAbsences,
     home: { isBot: home.isBot, players: home.players },
     away: { isBot: away.isBot, players: away.players },
   };
@@ -178,20 +185,25 @@ function segmentChange(bot: boolean, trailing: boolean, side: MatchSide, change:
 export async function runMatchday(store: MatchdayStore, now: Date): Promise<number> {
   const cutoff = now.toISOString();
   let played = 0;
+  await store.train?.(cutoff);
   for (;;) {
     const fixture = await store.nextDue(cutoff);
     if (!fixture || fixture.result !== null || Date.parse(fixture.kickoffAt) > now.getTime()) return played;
     let checkpoint = fixture.previous;
     if (!checkpoint) {
-      // Antrenman kulüp başına günde bir kez, ilk parçadan önce uygulanır; tekrar denemede çift sayılmaz.
-      await store.train?.(fixture);
+      const absences = await store.lockTraining?.(fixture);
       const [home, away] = await Promise.all([store.loadClub(fixture.homeClubId), store.loadClub(fixture.awayClubId)]);
-      checkpoint = startFixture(fixture, home, away);
+      checkpoint = startFixture(fixture, home, away, absences);
     }
     const { state, events: history, home, away } = checkpoint;
     if (state.minute === 90) {
       const { result, players } = completeFixture(finishMatch(state, history), state.home, state.away, home, away);
-      if (await store.saveMatch(fixture.id, result, players)) played++;
+      const saved = checkpoint.trainingAbsences
+        ? { ...result, trainingAbsences: checkpoint.trainingAbsences } : result;
+      if (await store.saveMatch(fixture.id, saved, players)) {
+        played++;
+        await store.train?.(cutoff);
+      }
       continue;
     }
     const segment = state.minute / 15 + 1;
@@ -201,6 +213,6 @@ export async function runMatchday(store: MatchdayStore, now: Date): Promise<numb
       segmentChange(away.isBot, state.awayState.goals < state.homeState.goals, state.away, fixture.awayChange),
       segment,
     );
-    await store.saveSegment(fixture.id, segment, { state: nextState, home, away, events: [...history, ...events] }, events);
+    await store.saveSegment(fixture.id, segment, { ...checkpoint, state: nextState, events: [...history, ...events] }, events);
   }
 }

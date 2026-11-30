@@ -10,6 +10,8 @@ import {
 } from "@futballion/shared";
 import { createRng } from "./rng";
 
+export * from "./sessions";
+
 export type TrainingIntensity = "low" | "medium" | "high";
 
 export interface TrainingOptions {
@@ -18,6 +20,7 @@ export interface TrainingOptions {
   trainingGroundLevel: number;
   minutesPlayed: number;
   seed: number;
+  session?: { duration: number; second: boolean };
 }
 
 export interface TrainingResult {
@@ -62,6 +65,9 @@ export function applyTraining(
   const matchShare = matchMinutes / balance.fullMatchMinutes;
   const random = createRng(options.seed);
   const variation = 1 + (random() * 2 - 1) * balance.growthVariation;
+  const durationScale = options.session ? options.session.duration / 90 : 1;
+  const growthScale = options.session ? durationScale * (options.session.second ? 0.25 : 0.5) : 1;
+  const fatigueScale = options.session?.second ? 1.5 : 1;
 
   const { young, adult, veteran } = balance.age;
   const baseGrowth = player.age <= young.through ? young.growth : adult.growth;
@@ -74,14 +80,14 @@ export function applyTraining(
   const attributes = { ...player.attributes };
   for (const group of Object.values(ATTRIBUTE_GROUPS)) {
     const focusMultiplier = group === ATTRIBUTE_GROUPS[options.focus] ? balance.focusMultiplier : 1;
-    const change = player.age <= adult.through ? growth * focusMultiplier : -decline;
+    const change = (player.age <= adult.through ? growth * focusMultiplier : -decline) * growthScale;
     for (const attribute of group.attributes) {
       attributes[attribute] = clamp(attributes[attribute] + change, ATTRIBUTE_MIN, ATTRIBUTE_MAX);
     }
   }
 
-  const condition = clamp(player.condition - intensity.conditionCost, 0, 100);
+  const condition = clamp(player.condition - Math.round(intensity.conditionCost * durationScale * fatigueScale), 0, 100);
   const fatigue = 1 - condition / 100;
-  const injuryRisk = clamp(intensity.injuryRisk * (1 + fatigue * balance.fatigueRiskMultiplier), 0, 1);
+  const injuryRisk = clamp(intensity.injuryRisk * durationScale * fatigueScale * (1 + fatigue * balance.fatigueRiskMultiplier), 0, 1);
   return { attributes, condition, injuryRisk };
 }
