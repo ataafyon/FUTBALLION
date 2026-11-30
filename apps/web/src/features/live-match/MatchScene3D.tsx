@@ -13,8 +13,9 @@ import type { QualityPreference } from "../match-3d/quality/quality";
 import { pitchPixelRatio } from "../match-3d/quality/render-quality";
 import { MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { PitchScene } from "../match-3d/scene/PitchScene";
+import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
-import { BALL_RADIUS, ballRelease, playerAnimation, playerFacing, playerLift, playerPose, stagedBallAt } from "./lib/staging";
+import { BALL_RADIUS, ballRelease, playerAnimation, playerFacing, playerLift, playerPose, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
 
 type Props = {
   script: MatchScript;
@@ -97,6 +98,9 @@ const assistantReferee = { x: MIDFIELD, y: 0, z: PITCH_WIDTH + 0.7, yaw: Math.PI
 const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
   const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
+  const scene = useThree((state) => state.scene);
+  const goals = useMemo(() => prepareGoalStaging(script), [script]);
+  useLayoutEffect(() => () => showNetImpact(scene), [scene]);
   const kits = useMemo(() => kitColors(script.home, script.away), [script.home, script.away]);
   const actors = useMemo<FigureActor[]>(() => [...script.players.map((player) => {
     const goalkeeper = player.role === "GK";
@@ -140,7 +144,9 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       }
       const time = Math.max(0, position);
       const motion = positionsAt(script, time);
-      const ball = stagedBallAt(script, action, time, motion.ball, current.release);
+      const goal = stagedGoalAt(goals, time);
+      showNetImpact(scene, goal?.impact);
+      const ball = goal?.ball ?? stagedBallAt(script, action, time, motion.ball, current.release);
       current.ball = ball;
       current.actor = action?.actor ? motion.players[action.actor] : undefined;
       ballRef.current?.position.set(ball.x, ball.z + BALL_RADIUS, ball.y);
