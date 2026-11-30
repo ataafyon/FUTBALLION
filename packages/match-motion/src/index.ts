@@ -52,6 +52,16 @@ const receivingKinds = new Set(["kickoff", "pass", "long_ball", "corner", "free_
 const takingKinds = new Set(["save", "tackle", "interception", "dribble"]);
 const strikingKinds = new Set(["shot", "header", "penalty"]);
 export const isStrike = (kind: ScriptAction["kind"]) => receivingKinds.has(kind) || strikingKinds.has(kind);
+
+export function isHeldSave(action?: ScriptAction) {
+  return action?.kind === "save" && action.ball?.shot !== undefined
+    && metresBetween(action.ball.from, action.ball.to) < 0.001;
+}
+
+function saveContact(action?: ScriptAction) {
+  return action?.kind === "save" ? action.ball?.shot?.startZ : undefined;
+}
+
 function shotAtGoal(side: ScriptPlayer["side"], action?: ScriptAction) {
   if (!action?.ball || action.side === side || !strikingKinds.has(action.kind)) return;
   const goalX = side === "home" ? 0 : 105;
@@ -125,6 +135,7 @@ function lastAt<T>(items: readonly T[], time: number, timeOf: (item: T) => numbe
 
 function possessionAfter(action: ScriptAction, previous: Possession): Possession {
   const point = action.ball?.to ?? previous.point;
+  if (saveContact(action) !== undefined && !isHeldSave(action)) return { owner: action.target, point };
   if (isStrike(action.kind) && action.target)
     return { owner: action.target, point };
   if (takingKinds.has(action.kind)) return { owner: action.actor, point };
@@ -176,12 +187,12 @@ function destination(
       const progress = clamp((time + 740 - action.t) / action.duration, 0, 1);
       return between(action.ball.from, action.ball.to, progress);
     }
-    if (action.kind === "save" && action.ball) return action.ball.to;
+    if (action.kind === "save" && action.ball) return action.ball.shot ? action.ball.from : action.ball.to;
     if (action.ball) return action.ball.from;
     if (takingKinds.has(action.kind) || receivingKinds.has(action.kind) || strikingKinds.has(action.kind)
       || action.kind === "foul") return ball;
   }
-  if (action?.ball && player.id === action.target && isStrike(action.kind))
+  if (action?.ball && player.id === action.target && (isStrike(action.kind) || saveContact(action) !== undefined))
     return action.ball.to;
 
   return support;
@@ -308,15 +319,19 @@ function compile(script: MatchScript) {
         const delayedSide = sideChanges[lastAt(sideChanges, time - reactionMs, (change) => change.time)]!.side;
         const support = formationPosition(player, homes[i]!, ball, delayedSide);
         const nextBall = upcoming?.ball;
-        const nextActor = nextBall && upcoming.actor === player.id && isStrike(upcoming.kind);
-        const nextTarget = nextBall && upcoming.target === player.id && isStrike(upcoming.kind);
+        const nextActor = nextBall && upcoming.actor === player.id &&
+          (isStrike(upcoming.kind) || upcoming.kind === "dribble" || upcoming.kind === "interception");
+        const nextTarget = nextBall && upcoming.target === player.id &&
+          (receivingKinds.has(upcoming.kind) || saveContact(upcoming) !== undefined);
         const nextTakeover = upcoming?.actor === player.id &&
           (upcoming.kind === "interception" || upcoming.kind === "tackle");
         const nextPoint = nextActor ? nextBall.from : nextTarget ? nextBall.to
           : nextTakeover ? action?.ball?.to ?? possession.point : undefined;
         const deadline = upcoming && (upcoming.t + (upcoming.kind === "kickoff" ? 0 : nextTarget ? upcoming.duration : upcoming.windupMs ?? 0));
+        const savingShot = player.role === "GK" && action?.target === player.id &&
+          saveContact(upcoming) !== undefined && strikingKinds.has(action.kind);
         const occupied = (action?.actor === player.id && action.kind !== "miss" && action.kind !== "penalty_missed") || (action?.target === player.id &&
-          (action.kind === "foul" || (action.ball && isStrike(action.kind))));
+          (action.kind === "foul" || (action.ball && (isStrike(action.kind) || saveContact(action) !== undefined))));
         const preparation = !occupied && nextPoint && deadline !== undefined &&
           deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450;
         const holding = player.id === possession.owner && (!action?.ball || time < action.t + (action.windupMs ?? 0))
@@ -342,7 +357,9 @@ function compile(script: MatchScript) {
         const length = Math.hypot(bounded.x - start.x, bounded.y - start.y);
         const canStop = speed > 0 && length <= speed * dt / 2 &&
           length + 1e-9 >= speed ** 2 / (2 * acceleration);
-        const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt, limit * paceFactor, acceleration);
+        // Son 1,5 metrede yana adımdan uzanmaya geçer.
+        const keeperLimit = savingShot ? (length > 1.5 ? 4 : limit) : limit;
+        const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt, keeperLimit * paceFactor, acceleration);
         const distance = canStop ? length : (speed + next) * dt / 2;
         const desiredFacing = length > 1e-6 ? Math.atan2(bounded.y - start.y, bounded.x - start.x) : undefined;
         // Hedef oyuncunun konumunu geçerken bile direksiyon bir karede tersine dönmesin.
@@ -351,7 +368,9 @@ function compile(script: MatchScript) {
           ? desiredFacing
           : previousFacing + clamp(angleBetween(desiredFacing, previousFacing), -STEERING_RATE * dt, STEERING_RATE * dt);
         steering[i] = targetFacing ?? previousFacing;
-        const point = targetFacing === undefined ? start : walk(start, bounded, distance, before, after, i, targetFacing, keeperSide);
+        const point = targetFacing === undefined ? start
+          : savingShot ? between(start, bounded, Math.min(1, distance / length))
+          : walk(start, bounded, distance, before, after, i, targetFacing, keeperSide);
         frame.stopTimes.push(canStop && point !== start ? 2 * length / speed : dt);
         after.push(point);
         const endSpeed = point === start ? Math.max(0, speed - acceleration * dt) : next;
@@ -440,6 +459,9 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
   const progress = elapsed ? (time - from.time) / elapsed : 0;
   const actionIndex = lastAt(script.actions, time, (action) => action.t);
   const action = script.actions[actionIndex];
+  const shot = action?.kind === "save" ? script.actions[actionIndex - 1] : action;
+  const diveFrame = shot?.target && strikingKinds.has(shot.kind)
+    ? frames[lastAt(frames, shot.t, (frame) => frame.time)] : undefined;
   const possessionSide = sideChanges[lastAt(sideChanges, time, (change) => change.time)]!.side;
   const players: Record<string, PlayerPosition> = Object.create(null);
   script.players.forEach((player, i) => {
@@ -461,7 +483,9 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
     const backward = from.retreating[i] && curve?.length
       ? Math.max(0, -(dx * cosine + dy * sine) / curve.length)
       : 0;
-    const diveTarget = action?.kind === "save" ? action.ball?.from : shotAtGoal(player.side, action)?.to;
+    const threat = player.role === "GK" ? shotAtGoal(player.side, shot) : undefined;
+    const diveTarget = threat?.to;
+    const diveStart = diveFrame && shot?.target === player.id ? diveFrame.points[i]! : start;
     players[player.id] = {
       ...(curve ? curvedPoint(start, end, curve, fraction) : start),
       facing,
@@ -469,17 +493,25 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
       distance: from.distances[i]! + (curve ? arcLength(curve, fraction) : 0),
       strideOffset: (i * 0.61803398875) % 1,
       goalkeeper: player.role === "GK",
-      threatened: player.role === "GK" && shotAtGoal(player.side, action) !== undefined,
+      threatened: action?.kind !== "save" && threat !== undefined,
       lateralSpeed: lateral * currentSpeed,
       backwardSpeed: backward * currentSpeed,
       targetFacing: from.targetFacings[i] ?? null,
-      diveSide: diveTarget ? Math.sign(-(diveTarget.x - start.x) * sine + (diveTarget.y - start.y) * cosine) : 0,
+      diveSide: diveTarget ? Math.sign(-(diveTarget.x - diveStart.x) * sine + (diveTarget.y - diveStart.y) * cosine) : 0,
     };
   });
 
   if (action?.ball && time <= action.t + action.duration) {
     const p = travelProgress(action, time);
-    return { players, possessionSide, ball: { ...between(action.ball.from, action.ball.to, p), z: 4 * action.ball.height * p * (1 - p) } };
+    const path = action.ball;
+    const startZ = saveContact(action);
+    const endZ = strikingKinds.has(action.kind) && action.target
+      ? saveContact(script.actions[actionIndex + 1]) : undefined;
+    const raisedDelivery = receivingKinds.has(action.kind) && path.shot;
+    const z = isHeldSave(action) ? startZ! : startZ !== undefined || endZ !== undefined || raisedDelivery
+      ? mix(path.shot?.startZ ?? 0, endZ ?? 0, p) + 4 * (path.shot?.arc ?? 0) * p * (1 - p)
+      : 4 * path.height * p * (1 - p);
+    return { players, possessionSide, ball: { ...between(path.from, path.to, p), z } };
   }
   const completed = !action || time >= action.t + action.duration;
   const possession = completed ? possessions[actionIndex + 1]! : possessionDuring(action, possessions[actionIndex]!);

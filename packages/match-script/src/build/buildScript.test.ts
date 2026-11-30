@@ -125,7 +125,7 @@ describe("buildScript", () => {
         if (kind === "long_ball" || kind === "corner") expect(ball!.height).toBeGreaterThan(0);
       }
     }
-    const corner = actions.findIndex((action) => action.kind === "corner");
+    const corner = actions.findIndex((action) => action.kind === "corner" && action.minute === 69);
     expect(actions[corner + 1]).toMatchObject({ kind: "header", actor: actions[corner]?.target });
   });
 

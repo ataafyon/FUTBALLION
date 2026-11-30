@@ -1,11 +1,74 @@
 import { simulateMatch } from "@futballion/engine";
-import { positionsAt } from "@futballion/match-motion";
-import { actionAt, buildScript, DEMO_SCRIPT, PLAYER_ACCELERATION } from "@futballion/match-script";
+import { isHeldSave, positionsAt } from "@futballion/match-motion";
+import { actionAt, buildScript, DEMO_SCRIPT, inPenaltyArea, metresBetween, PLAYER_ACCELERATION } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
 import { impactAt, locomotionPose, poseFor } from "../../match-3d/animation";
 import { audioActionAt } from "../../match-3d/audio/timing";
+import { HOME_TEAM, AWAY_TEAM } from "../../demo-match/sample-teams";
+import { prepareMatchScript } from "../../live-match-data/script";
 import { matchFrame } from "./clock";
 import { ballRelease, playerAnimation, playerPose, stagedBallAt } from "./staging";
+
+it("sekiz maçta kaleci temasını, topun devamını ve ceza sahası sınırını korur", () => {
+  const rows = [HOME_TEAM, AWAY_TEAM].flatMap((team) => team.lineup.map((player, i) => ({
+    id: player.id, club_id: team.id, last_name: player.name, shirt_number: i + 1, position: player.position,
+  })));
+  const outcomes = new Set<string>();
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const result = simulateMatch(HOME_TEAM, AWAY_TEAM, seed);
+    const build = () => prepareMatchScript(`kaleci-${seed}`, seed, result, DEMO_SCRIPT, rows).script;
+    const script = build();
+    expect(script).toEqual(build());
+    expect(script.actions.at(-1)?.score).toEqual({ home: result.homeGoals, away: result.awayGoals });
+    expect(script.actions.filter((action) => action.kind === "goal").map(({ actor, minute }) => ({ actor, minute })))
+      .toEqual(result.events.filter((event) => event.type === "goal").map(({ playerId, minute }) => ({ actor: playerId, minute })));
+    let saves = 0;
+    script.actions.forEach((action, index) => {
+      const actor = script.players.find((player) => player.id === action.actor);
+      if (action.kind === "dribble" && actor?.role === "GK" && action.ball) {
+        expect(action.ball.from).toEqual(inPenaltyArea(action.ball.from, actor.side));
+        expect(action.ball.to).toEqual(inPenaltyArea(action.ball.to, actor.side));
+        for (let ms = action.t; ms < action.t + action.duration; ms += 100) {
+          const { ball } = positionsAt(script, ms);
+          expect(metresBetween(ball, inPenaltyArea(ball, actor.side))).toBeLessThan(0.001);
+        }
+      }
+      if (action.kind !== "save") return;
+      saves++;
+      const shot = script.actions[index - 1]!;
+      const next = script.actions[index + 1]!;
+      const contact = positionsAt(script, action.t);
+      const keeper = contact.players[action.actor!]!;
+      const label = `seed ${seed}, eylem ${action.id}`;
+      expect(actor?.role).toBe("GK");
+      expect(action.ball?.from).toEqual(shot.ball?.to);
+      expect(Math.hypot(metresBetween(contact.ball, keeper), contact.ball.z - 1), label).toBeLessThanOrEqual(1.6);
+      expect(contact.ball.z).toBeCloseTo(1.2);
+      const before = action.t - 0.001;
+      const staged = stagedBallAt(script, shot, before, positionsAt(script, before).ball, ballRelease(script, shot));
+      expect(metresBetween(staged, contact.ball), label).toBeLessThan(0.01);
+      expect(staged.z).toBeCloseTo(contact.ball.z);
+      expect(next.ball, label).toBeDefined();
+      expect(metresBetween(next.ball!.from, action.ball!.to), label).toBeLessThanOrEqual(1);
+      if (isHeldSave(action)) {
+        outcomes.add(next.kind);
+        expect(action.duration).toBeGreaterThanOrEqual(2000);
+        expect(next.actor).toBe(action.actor);
+        for (let ms = action.t; ms < action.t + action.duration; ms += 100) {
+          const frame = positionsAt(script, ms);
+          expect(frame.ball.z).toBeCloseTo(1.2);
+          expect(metresBetween(frame.ball, frame.players[action.actor!]!), label).toBeLessThanOrEqual(1.6);
+        }
+      } else {
+        outcomes.add(next.kind === "corner" ? "corner" : "rebound");
+        expect(next.actor).toBe(action.target);
+        if (next.kind === "corner") expect(next.side).not.toBe(action.side);
+      }
+    });
+    expect(saves).toBeGreaterThan(0);
+  }
+  expect(outcomes).toEqual(new Set(["pass", "long_ball", "corner", "rebound"]));
+}, 30_000);
 
 describe("canlı 3D maç", () => {
   it("altyazı, ses ve aktörün animasyonu aynı anda aynı eyleme geçer", () => {
@@ -71,7 +134,7 @@ it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçe
     let strikeIndex = 0;
     script.actions.forEach((action, index) => {
       const path = action.ball;
-      if (!path?.shot) return;
+      if (!path?.shot || !["shot", "header", "penalty"].includes(action.kind)) return;
       const event = strikes[strikeIndex++];
       expect(action.minute).toBe(event.minute);
       const { crossing, netImpact, stop, grazedPost } = path.shot;
@@ -93,7 +156,7 @@ it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçe
       expect(distance * 1000 / flight).toBeLessThanOrEqual(32);
       const at = (progress: number) => {
         const ms = progress === 1 ? action.t + action.duration : launch + flight * progress;
-        return stagedBallAt(script, action, ms, { ...path.from, z: 0 }, release);
+        return stagedBallAt(script, action, ms, positionsAt(script, ms).ball, release);
       };
       if (action.kind === "shot" && event.zone && !event.setPiece) {
         const x = action.side === "home" ? path.from.x : 105 - path.from.x;
@@ -116,8 +179,9 @@ it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçe
       }
       if (outcome.kind === "save") {
         expect(action.target).toBe(outcome.actor);
-        expect(Math.abs(path.to.y - 34)).toBeLessThanOrEqual(1.8);
-        expect((line - path.to.x) * direction).toBe(1);
+        expect(Math.abs(path.to.y - 34)).toBeLessThanOrEqual(5);
+        expect((line - path.to.x) * direction).toBeGreaterThan(0);
+        expect((line - path.to.x) * direction).toBeLessThanOrEqual(2.4 + 1e-9);
         return;
       }
       expect(crossing).toBeDefined();

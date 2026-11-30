@@ -1,4 +1,4 @@
-import { isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
+import { isHeldSave, isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
 import { actionAt, PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { blendPose, headerLift, impactAt, keeperPose, locomotionPose, poseFor, smoothWeight } from "../../match-3d/animation";
 import { bodyFor } from "../../match-3d/character/config";
@@ -37,11 +37,26 @@ export function playerPose(
     const progress = actionProgress(matchAction, ms);
     const impact = strikeTime(matchAction) ?? matchAction.t + matchAction.duration * 0.5;
     const entry = Math.max(1, Math.min(BLEND_MS, impact - matchAction.t));
-    const weight = smoothWeight((ms - matchAction.t) / entry)
-      * smoothWeight((matchAction.t + matchAction.duration - ms) / BLEND_MS);
-    if (weight > 0) pose = blendPose(gait, keeperPose(progress, diveSide, false), weight);
+    const saving = matchAction.target !== undefined && !matchAction.ball?.shot?.crossing;
+    const untilContact = matchAction.t + matchAction.duration - ms;
+    const ready = smoothWeight((ms - matchAction.t) / entry);
+    const reach = smoothWeight(1 - untilContact / BLEND_MS);
+    const weight = saving ? ready * (0.3 + 0.7 * reach) : ready * smoothWeight(untilContact / BLEND_MS);
+    if (weight > 0) pose = blendPose(gait, keeperPose(saving ? 0.18 + 0.25 * reach : progress, diveSide, false), weight);
   }
-  if (action && action.kind !== "dribble" && action.kind !== "substitution") {
+  if (action?.kind === "save" && action.ball?.shot) {
+    const caught = isHeldSave(action);
+    const recover = smoothWeight((ms - action.t) / 520);
+    const clip = keeperPose(0.43 + recover * 0.57, diveSide, caught);
+    pose = blendPose(gait, clip, caught ? 1 : 1 - recover);
+  } else if (action?.kind === "pass" && action.ball?.shot && goalkeeper) {
+    const time = strikeTime(action) ?? action.t;
+    const released = smoothWeight((ms - time) / BLEND_MS);
+    const throwing = keeperPose(1, 0, true);
+    const extend = smoothWeight((ms - time + WINDUP_MS) / WINDUP_MS);
+    pose = blendPose({ ...throwing, elbowL: throwing.elbowL * (1 - extend),
+      elbowR: throwing.elbowR * (1 - extend) }, gait, released);
+  } else if (action && action.kind !== "dribble" && action.kind !== "substitution") {
     const impact = impactAt(action.kind);
     const time = strikeTime(action);
     const start = time === undefined ? action.t : Math.max(action.t, time - WINDUP_MS);
@@ -83,6 +98,9 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withPlay
   if (ms === undefined) return;
   const player = positionsAt(script, ms).players[action.actor];
   if (!player || (action.windupMs !== undefined && Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
+  if (action.kind === "pass" && action.ball.shot) {
+    return { ms, contact: { ...action.ball.from, z: action.ball.shot.startZ } };
+  }
   const pose = playerPose(action, ms, player);
   const facing = playerFacing(player, action);
   // Temas noktası yeni karakterin iskeletinden (K-1): sağ krampon ucu ya da alın; gövde ölçüleri oyuncuya göre.
@@ -114,9 +132,18 @@ export function stagedBallAt(
     if (stop) return { ...stop, z: 0 };
   }
   const ball = action?.ball;
+  if (action?.kind === "save" && ball?.shot) return original;
   if (action && ball?.shot && ms >= action.t && ms <= action.t + action.duration) {
     const launch = strikeTime(action) ?? action.t;
     release ??= { ms: launch, contact: { ...ball.from, z: ball.shot.startZ } };
+    if (ms < launch && (action.kind === "pass" || action.kind === "long_ball")) {
+      const drop = action.kind === "long_ball" ? smoothWeight(1 - (launch - ms) / WINDUP_MS) : 0;
+      return {
+        x: ball.from.x + (release.contact.x - ball.from.x) * drop,
+        y: ball.from.y + (release.contact.y - ball.from.y) * drop,
+        z: ball.shot.startZ + (release.contact.z - ball.shot.startZ) * drop,
+      };
+    }
     if (ms >= launch) {
       const progress = Math.min(1, (ms - launch) / (action.t + action.duration - launch));
       const { crossing, netImpact, arc, stop } = ball.shot;
@@ -128,7 +155,9 @@ export function stagedBallAt(
         return {
           x: from.x + (first.x - from.x) * p,
           y: from.y + (first.y - from.y) * p,
-          z: from.z + (first.z - from.z) * p + 4 * arc * p * (1 - p),
+          z: !crossing && action.target && (action.kind === "shot" || action.kind === "header" || action.kind === "penalty")
+            ? original.z + (from.z - ball.shot.startZ) * (1 - p)
+            : from.z + (first.z - from.z) * p + 4 * arc * p * (1 - p),
         };
       }
       const from = netImpact && progress > netImpact.progress ? netImpact : first;
