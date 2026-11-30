@@ -19,6 +19,10 @@ Hiçbir hile, açık, kestirme yol veya parayla satın alınan avantaj **olamaz*
 - **Çoklu hesap ve anlaşmalı transfer yok:** bir kişi bir dünyada tek kulüp yönetir; kulüpler arası piyasa dışı (para aktarma amaçlı) transferler engellenir/işaretlenir.
 - **Satın alınabilir avantaj yok:** gerçek parayla oyun içi güç, para, hız (inşaat hızlandırma vb.) satılmaz.
 
+### Üyelik onayı — Kesin (#337)
+
+Yeni menajer kullanıcı adı ve şifreyle başvurur. Yönetici onayından sonra kendi hesabıyla giriş yapar ve yalnızca yönettiği kulüp adına işlem yapabilir. Oyun ekranları ve veritabanındaki oyuncu işlemleri üyelik onayı gerektirir. Onay, başlangıç bütçesini, kadroyu ve tesisleri etkilemez. Mevcut hesaplar onaylı kalır ve geçiş döneminde e-posta adresleriyle giriş yapabilir.
+
 ## 1. Kulüp kurma — Kesin
 - Gerçek kulüp, gerçek oyuncu ve gerçek isim/logo **yoktur**.
 - Menajer kulübün **adını** ve **kısaltmasını** girer (ör. "Yıldızspor", "YLD").

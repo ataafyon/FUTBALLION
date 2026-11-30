@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { FullscreenButton } from "@/features/fullscreen/FullscreenButton";
+import { getAdminClient } from "@/features/auth/lib/membership";
 import { GameNav } from "./GameNav";
 import "./stadium-theme.css";
 
@@ -17,6 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
         </Link>
         <div className="flex items-center gap-2">
+          <Suspense><MembershipBadge /></Suspense>
           <FullscreenButton />
           <Link
             href="/profil"
@@ -41,5 +43,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+async function MembershipBadge() {
+  const client = await getAdminClient();
+  if (!client) return null;
+  const { count, error } = await client.from("profiles")
+    .select("id", { count: "exact", head: true }).eq("approval_status", "pending");
+
+  return (
+    <Link href="/yonetim/uyeler" className="rounded-md bg-brand-deep px-2 py-1 text-sm font-semibold text-brand-lime">
+      {error ? "Üyelik başvuruları" : `Onay bekleyen: ${count ?? 0}`}
+    </Link>
   );
 }
