@@ -12,6 +12,12 @@ Bölge: **Central EU (Frankfurt)**.
 - **Secret key** (`sb_secret_...`) veya **service_role** anahtarı
 - veritabanı şifresi
 
+## Kullanıcı adıyla üyelik (#337)
+
+PM, üyelik migration’ını inceleyip uyguladıktan sonra Authentication → Providers → Email bölümünde **Confirm email** ayarını kapatır. Uygulama kullanıcı adından yalnızca Auth için kullanılan bir `@uye.futballion.invalid` adresi üretir. Bu adrese doğrulama postası ulaşmaz, bu yüzden kayıt açılmadan önce ayar değişmelidir. Auth parola ayarlarında en az sekiz karakter ve harf ile rakam şartını da uygulayın.
+
+Migration mevcut profilleri onaylar ve benzersiz kullanıcı adları üretir. PM listeyi gözden geçirir ve ekip üyelerinin mevcut profil kimlikleriyle ilk yöneticileri belirler. SQL Editor’da güncellenecek alan `public.profiles.is_admin` değeridir. Yeni üyeler beklemede başlar ve yöneticiler `/yonetim/uyeler` ekranından karar verir. Eski hesaplar mevcut e-posta adresleriyle giriş yapar.
+
 ## Tablolar (`supabase/migrations`)
 | Tablo | İçerik |
 |---|---|

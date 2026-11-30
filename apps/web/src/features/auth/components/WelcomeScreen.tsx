@@ -10,7 +10,7 @@ const IMAGE = { src: "/brand/giris-ekrani-tr.webp", width: 1672, height: 941 };
 
 const HOTSPOTS = [
   { href: "/giris", label: "Giriş yap", left: 23.09, top: 67.8, width: 25.54, height: 10.95 },
-  { href: "/kayit", label: "Kayıt ol", left: 51.32, top: 67.8, width: 25.66, height: 10.95 },
+  { href: "/kayit", label: "Üye ol", left: 51.32, top: 67.8, width: 25.66, height: 10.95 },
 ] as const;
 
 export function WelcomeScreen() {
