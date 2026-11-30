@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseEnv } from "@/lib/supabase/env";
+import { allowsDemoTestPage } from "./features/auth/lib/demo-test-mode";
 
 const publicPaths = new Set([
   "/", "/giris", "/kayit", "/onay-bekleniyor", "/nasil-oynanir", "/vitrin",
@@ -18,7 +19,11 @@ export async function proxy(request: NextRequest) {
     return next;
   };
 
-  if (!supabaseEnv) return isPublic ? response : redirect("/giris");
+  if (!supabaseEnv) {
+    return isPublic || allowsDemoTestPage(path, request.method, false, process.env.FUTBALLION_E2E_DEMO)
+      ? response
+      : redirect("/giris");
+  }
 
   const supabase = createServerClient(supabaseEnv.url, supabaseEnv.publishableKey, {
     cookies: {

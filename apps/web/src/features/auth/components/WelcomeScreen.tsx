@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { FullscreenButton } from "@/features/fullscreen/FullscreenButton";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isDemoTestMode } from "../lib/demo-test-mode";
 
 // İlk giriş ekranı: ekibin mokabının Türkçe sürümü (docs/brand/login-mockup-tr.jpg) birebir kullanılır.
 // Türkçe yazılar, asıl mokabın (login-mockup.jpg) üzerine Exo 2 yazı tipiyle çizildi.
@@ -51,10 +53,11 @@ export function WelcomeScreen() {
         <Link href="/nasil-oynanir" className="underline underline-offset-4 hover:text-brand-lime">
           Nasıl oynanır?
         </Link>
-        {/* Geçici: giriş/kayıt herkes için açılana kadar oyunu denemek için. */}
-        <Link href="/kulup" className="underline underline-offset-4 hover:text-brand-lime">
-          Giriş yapmadan dene →
-        </Link>
+        {isDemoTestMode(isSupabaseConfigured, process.env.FUTBALLION_E2E_DEMO) && (
+          <Link href="/kulup" className="underline underline-offset-4 hover:text-brand-lime">
+            Giriş yapmadan dene →
+          </Link>
+        )}
       </nav>
     </main>
   );
