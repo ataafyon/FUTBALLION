@@ -1,5 +1,5 @@
 import { isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
-import type { MatchScript, ScriptAction } from "@futballion/match-script";
+import { PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { blendPose, headerLift, impactAt, keeperPose, locomotionPose, poseFor, smoothWeight } from "../../match-3d/animation";
 import { createFigure, type MechPose } from "../../match-3d/figure/model";
 import { actionProgress } from "./clock";
@@ -21,20 +21,26 @@ export function playerAnimation(action: ScriptAction | undefined, ms: number, pl
 
 const BLEND_MS = 200;
 const WINDUP_MS = 300;
+const neutralGait = locomotionPose(0, 0);
+const stopBlendSpeed = PLAYER_ACCELERATION * BLEND_MS / 1000;
 
 export function playerPose(
-  action: ScriptAction | undefined, ms: number, motion: number | PlayerPosition, matchAction?: ScriptAction,
+  action: ScriptAction | undefined, ms: number, motion: PlayerPosition, matchAction?: ScriptAction,
 ): MechPose {
-  const speed = typeof motion === "number" ? motion : motion.speed;
-  const stride = typeof motion === "number" ? ms * 2.65 / 600 : motion.distance;
-  const gait = locomotionPose(stride, speed, typeof motion === "number" ? 0 : motion.strideOffset,
-    typeof motion === "number" || !motion.goalkeeper ? 0 : motion.lateralSpeed);
+  const { speed, distance, strideOffset, goalkeeper, lateralSpeed, threatened, diveSide } = motion;
+  // Son 200 ms'lik fren hızında duruşa yaklaş. Poz, oynatma geçmişine bağlı kalmasın.
+  let gait = speed === 0 ? neutralGait : locomotionPose(distance, speed, strideOffset, goalkeeper ? lateralSpeed : 0);
+  if (speed > 0 && speed < stopBlendSpeed) {
+    gait = blendPose(neutralGait, gait, smoothWeight(speed / stopBlendSpeed));
+  }
   let pose = gait;
-  if (!action && matchAction && typeof motion !== "number" && motion.threatened) {
+  if (!action && matchAction && goalkeeper && threatened) {
     const progress = actionProgress(matchAction, ms);
-    const weight = smoothWeight((ms - matchAction.t - matchAction.duration * 0.5) / BLEND_MS)
+    const impact = strikeTime(matchAction) ?? matchAction.t + matchAction.duration * 0.5;
+    const entry = Math.max(1, Math.min(BLEND_MS, impact - matchAction.t));
+    const weight = smoothWeight((ms - matchAction.t) / entry)
       * smoothWeight((matchAction.t + matchAction.duration - ms) / BLEND_MS);
-    pose = blendPose(gait, keeperPose(progress, motion.diveSide, false), weight);
+    if (weight > 0) pose = blendPose(gait, keeperPose(progress, diveSide, false), weight);
   }
   if (action && action.kind !== "dribble" && action.kind !== "substitution") {
     const impact = impactAt(action.kind);
@@ -46,11 +52,8 @@ export function playerPose(
     const entry = time === undefined ? BLEND_MS : Math.min(BLEND_MS, time - start);
     const exit = time === undefined ? BLEND_MS : Math.min(BLEND_MS, action.t + action.duration - time);
     const blend = smoothWeight((ms - start) / entry) * smoothWeight((action.t + action.duration - ms) / exit);
-    const side = typeof motion === "number"
-      ? Math.sign((action.ball?.from.y ?? 34) - 34) * (action.side === "away" ? -1 : 1)
-      : motion.diveSide;
     const clip = action.kind === "save"
-      ? keeperPose(progress, side, !action.ball || Math.hypot(action.ball.to.x - action.ball.from.x, action.ball.to.y - action.ball.from.y) <= 1)
+      ? keeperPose(progress, diveSide, !action.ball || Math.hypot(action.ball.to.x - action.ball.from.x, action.ball.to.y - action.ball.from.y) <= 1)
       : poseFor(action.kind, progress, speed / 8);
     pose = blendPose(gait, clip, blend);
   }
