@@ -60,7 +60,9 @@ it("aynı dakikadaki iki atağın şutunu kendi bölgesinden başlatır", () => 
   ] as const;
   const { script } = prepareMatchScript("maç", 169, { ...result, awayGoals: 1, events: [...events] }, teams, []);
   const shots = script.actions.filter((action) => action.kind === "shot");
-  expect(shots.map((shot) => shot.ball?.from)).toEqual([{ x: 78.75, y: 6.8 }, { x: 8.75, y: 20.4 }]);
+  expect(shots[0].ball?.from.y).toBe(12);
+  expect(Math.hypot(105 - shots[0].ball!.from.x, 34 - shots[0].ball!.from.y)).toBeCloseTo(30);
+  expect(shots[1].ball?.from).toEqual({ x: 8.75, y: 20.4 });
   for (const shot of shots) {
     const index = script.actions.indexOf(shot);
     expect(script.actions[index - 1].ball?.to).toEqual(shot.ball?.from);
@@ -83,7 +85,7 @@ it("korneri ve kaçan penaltıyı motorun verdiği bölgelerden oynatır", () =>
     actor: "kornerci", ball: { from: { x: 96.25, y: 61.2 }, to: { x: 96.25, y: 34 } },
   });
   expect(script.actions.find((action) => action.kind === "penalty")).toMatchObject({
-    actor: "penaltıcı", ball: { from: { x: 8.75, y: 34 } },
+    actor: "penaltıcı", ball: { from: { x: 11, y: 34 } },
   });
   expect(script.actions.find((action) => action.kind === "penalty_missed")).toMatchObject({
     side: "away", score: { home: 1, away: 0 },
