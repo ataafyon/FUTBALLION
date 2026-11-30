@@ -17,7 +17,8 @@ it.each([
 ])("motor maçında santraları doğrular (tohum %i)", (seed, baseline) => {
   const result = simulateMatch(kickoffTeam("home"), kickoffTeam("away"), seed);
   const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
-  expect(script.durationMs).toBeLessThanOrEqual(baseline * 1.05);
+  // Sakin dakika 2 sn kuralı süreden önce gelir (kullanıcı kararı); santra hazırlığı maçı en çok %15 uzatır.
+  expect(script.durationMs).toBeLessThanOrEqual(baseline * 1.15);
   const active = new Set(DEMO_SCRIPT.players.map(({ id }) => id));
   let halfTime = 0;
   let count = 0;
