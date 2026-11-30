@@ -6,16 +6,38 @@ export const withinPitch = ({ x, y }: PitchPoint): PitchPoint => ({
   x: Math.max(0, Math.min(105, x)), y: Math.max(0, Math.min(68, y)),
 });
 
-export function formationPosition(player: ScriptPlayer, home: PitchPoint, ball: PitchPoint, side?: Side | null, threatY?: number) {
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+const PENALTY_DEPTH = 16.5;
+const PENALTY_HALF_WIDTH = 20.16;
+
+const ownDepth = (x: number, side: Side) => side === "home" ? x : 105 - x;
+
+export function formationPosition(player: ScriptPlayer, home: PitchPoint, ball: PitchPoint, possessionSide?: Side | null): PitchPoint {
+  const depth = ownDepth(ball.x, player.side);
+  const lateral = ball.y - PITCH_CENTER.y;
   if (player.role === "GK") {
-    const shift = ((threatY ?? ball.y) - home.y) * (threatY === undefined ? 0.22 : 0.75);
-    return { x: home.x, y: home.y + Math.max(-5, Math.min(5, shift)) };
+    // Orta mesafede açıyı kapatır, top kaleye yaklaşınca çizgiye döner.
+    const x = 2 + 7 * clamp(depth / 24, 0, 1) * clamp((63 - depth) / 39, 0, 1);
+    return { x: ownDepth(x, player.side), y: PITCH_CENTER.y + lateral * x / Math.max(8, depth) };
   }
-  const support = side ? (side === player.side ? 4 : -3) * (player.side === "home" ? 1 : -1) : 0;
-  return withinPitch({
-    x: home.x + (ball.x - PITCH_CENTER.x) * 0.36 + support,
-    y: home.y + (ball.y - PITCH_CENTER.y) * 0.36,
-  });
+
+  const attacking = possessionSide === player.side;
+  const shift = (depth - PITCH_CENTER.x) * 0.65 + (possessionSide ? attacking ? 5 : -5 : 0);
+  const x = ownDepth(home.x, player.side) + shift;
+  const behindBall = player.role === "DF" && depth >= PITCH_CENTER.x ? depth - 2 : 104;
+  const offset = home.y - PITCH_CENTER.y;
+  const width = (possessionSide ? attacking ? 1.14 : 0.82 : 1) - Math.abs(lateral) * 0.004;
+  return {
+    x: ownDepth(clamp(x, 9, behindBall), player.side),
+    y: PITCH_CENTER.y + lateral * 0.34 + offset * width,
+  };
+}
+
+export function inPenaltyArea(point: PitchPoint, side: Side, inset = 0): PitchPoint {
+  return {
+    x: ownDepth(clamp(ownDepth(point.x, side), inset, PENALTY_DEPTH - inset), side),
+    y: clamp(point.y, PITCH_CENTER.y - PENALTY_HALF_WIDTH + inset, PITCH_CENTER.y + PENALTY_HALF_WIDTH - inset),
+  };
 }
 
 export const PLAYER_MAX_SPEED = 7.97;

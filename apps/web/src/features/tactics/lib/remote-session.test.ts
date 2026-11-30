@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { getManagedTacticsClub } from "./remote-session";
 
 vi.mock("server-only", () => ({}));
 
@@ -25,7 +26,6 @@ vi.mock("@/lib/supabase/server", () => ({
 
 describe("taktik ekranının kulübü", () => {
   it("diğer ekranlar gibi en eski üyeliği seçer (önce created_at, sonra id)", async () => {
-    const { getManagedTacticsClub } = await import("./remote-session");
     const context = await getManagedTacticsClub();
 
     expect(context?.clubId).toBe("oldest-club");
