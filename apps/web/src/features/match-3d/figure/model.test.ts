@@ -1,29 +1,32 @@
 
 import { describe, expect, it } from "vitest";
-import { createFigure, visitFigure, type Joint, type MechPose } from "./model";
+import { DEMO_SCRIPT } from "@futballion/match-script";
+import { createFigure, figureAppearance, FIGURE_HEIGHT, visitFigure, type Joint, type MechPose } from "./model";
 
 describe("Oyuncu figürü", () => {
-  it.each(["player", "goalkeeper", "referee"] as const)("%s figürünün boyu ve parça sayısı sınırlıdır", (role) => {
+  it.each(["player", "goalkeeper", "referee"] as const)("%s figürünün boyu ve uzuvları doğru", (role) => {
     const heights: number[] = [];
-    let count = 0;
+    const kinds = new Set<string>();
     let bottom = Infinity;
     let top = -Infinity;
     visitFigure(createFigure(role), {}, (joint, _, depth) => {
       const height = joint.at[1] + (heights[depth - 1] ?? 0);
       heights[depth] = height;
       for (const part of joint.parts) {
-        count++;
+        kinds.add(part.kind);
         bottom = Math.min(bottom, height + part.at[1] - part.size[1] / 2);
         top = Math.max(top, height + part.at[1] + part.size[1] / 2);
       }
     });
     expect(bottom).toBeCloseTo(0);
-    expect(top).toBeCloseTo(1.8);
-    expect(count).toBeLessThanOrEqual(20);
-
-    count = 0;
-    visitFigure(createFigure(role, 888), {}, (joint) => { count += joint.parts.length; });
-    expect(count).toBeLessThanOrEqual(42);
+    expect(top).toBeCloseTo(FIGURE_HEIGHT);
+    expect([...kinds]).toEqual(expect.arrayContaining([
+      "head", "hair", "neck", "torso", "shorts", "upperArm", "forearm", "hand", "thigh", "calf", "sock", "boot",
+    ]));
+    const root = createFigure(role);
+    const leg = root.children?.find(({ angle }) => angle === "hipR");
+    expect(leg!.at[1]).toBe(0);
+    expect(root.at[1] / top).toBeCloseTo(0.47);
   });
 
   it("tüm eklem açılarını gövde ve uzuv hiyerarşisine göre uygular", () => {
@@ -60,14 +63,22 @@ describe("Oyuncu figürü", () => {
     }
   });
 
-  it("forma numarasını arkaya ve figüre bakana göre soldan sağa yerleştirir", () => {
-    const torso = createFigure("player", 18).children?.[0];
-    const segments = torso?.parts.filter(({ finish }) => finish === "metal") ?? [];
-    expect(segments).toHaveLength(9);
-    expect(segments.every(({ at }) => at[2] < -0.18)).toBe(true);
-    expect(segments.slice(0, 2).every(({ at }) => at[0] > 0)).toBe(true);
-    expect(segments.slice(2).every(({ at }) => at[0] < 0)).toBe(true);
-    expect(createFigure("referee", 18)).toEqual(createFigure("referee"));
-    expect(createFigure("player", -1)).toEqual(createFigure("player"));
+  it("sadece geçerli forma numaralarını taşır", () => {
+    expect(createFigure("player", 18).number).toBe(18);
+    expect(createFigure("referee", 18).number).toBeUndefined();
+    expect(createFigure("player", -1).number).toBeUndefined();
+  });
+
+  it("22 oyuncunun kimliğinden çeşitli ve tekrar üretilebilir görünüm çıkarır", () => {
+    const ids = DEMO_SCRIPT.players.slice(0, 22).map(({ id }) => id);
+    const appearances = ids.map(figureAppearance);
+    expect(ids).toHaveLength(22);
+    expect(ids.map(figureAppearance)).toEqual(appearances);
+    expect(new Set(appearances.map(({ skin }) => skin)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(appearances.map(({ style }) => style)).size).toBeGreaterThanOrEqual(3);
+    for (const { heightScale } of appearances) {
+      expect(FIGURE_HEIGHT * heightScale).toBeGreaterThanOrEqual(1.75);
+      expect(FIGURE_HEIGHT * heightScale).toBeLessThanOrEqual(1.90);
+    }
   });
 });
