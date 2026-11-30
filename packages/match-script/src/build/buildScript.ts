@@ -189,11 +189,12 @@ export function buildScript(
       && previous.kind !== "dribble" ? Math.min(2200, previous.duration * (lastDraft ? 1 : speed)) : 0;
     const actorDistance = actor ? metresBetween(at(actor), position) : 0;
     const parriedCorner = kind === "corner" && previous?.kind === "save";
-    const actorRun = actor && (actor !== holder || (shot && actorDistance > 0.5) || parriedCorner)
-      ? approachMs(actorDistance + (parriedCorner ? 3 : 1)) - lead : 0;
+    const actorRun = actor && (actor !== holder || shot || parriedCorner)
+      ? approachMs(actorDistance + (parriedCorner ? 3 : shot ? 3.5 : 1)) - lead : 0;
     const receiverRun = target && to ? approachMs(metresBetween(at(target), to) + 1) : 0;
     const saveRun = shot && target && to
-      ? 1000 * (metresBetween(at(target), to) / 4 + 0.5) - travel : 0;
+      ? Math.max(approachMs(metresBetween(at(target), to) + 1),
+        1000 * (metresBetween(at(target), to) / 4 + 0.8)) - travel : 0;
     const keeperDelivery = actor?.role === "GK" && !shot && path?.shot;
     const minimumWindup = keeperDelivery ? 120 : kind === "long_ball" ? 850 : 650;
     const receiverWindup = shot && target ? 0 : receiverRun - travel + (keeperDelivery ? 0 : 300);
@@ -282,7 +283,7 @@ export function buildScript(
     const corner = !catching && saveRng() < 0.15;
     const end = catching ? position : corner
       ? { x: side === "home" ? 0 : 105, y: position.y < 34 ? 0.3 : 67.7 }
-      : pitch(side, 11 + saveRng() * 7, 26 + saveRng() * 16);
+      : pitch(side, 6 + saveRng() * 5, position.y + (saveRng() - 0.5) * 8);
     const home = !catching ? nearest("home", end, undefined, true) : undefined;
     const away = !catching ? nearest("away", end, undefined, true) : undefined;
     const collector = corner ? (side === "home" ? away : home)

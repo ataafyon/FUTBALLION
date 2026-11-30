@@ -184,7 +184,8 @@ function destination(
 
   if (action && player.id === action.actor) {
     if (action.kind === "dribble" && action.ball) {
-      const progress = clamp((time + 740 - action.t) / action.duration, 0, 1);
+      const lead = action.highlight ? 740 : 220;
+      const progress = clamp((time + lead - action.t) / action.duration, 0, 1);
       return between(action.ball.from, action.ball.to, progress);
     }
     if (action.kind === "save" && action.ball) return action.ball.shot ? action.ball.from : action.ball.to;
