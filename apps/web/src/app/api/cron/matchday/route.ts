@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
+import { isAuthorizedCronRequest } from "@/features/server-matchday/lib/cron-auth";
 import { runMatchday } from "@/features/server-matchday/lib/run";
 import { createMatchdayStore } from "@/features/server-matchday/lib/supabase-store";
 
 export async function GET(request: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+  if (!isAuthorizedCronRequest(request.headers.get("authorization"), process.env.CRON_SECRET)) {
     return Response.json({ error: "Yetkisiz istek." }, { status: 401 });
   }
 
