@@ -49,10 +49,11 @@ function CameraLens({ portrait }: { portrait: boolean }) {
 
 const FLOODLIGHTS = [[-64, 18, -45], [64, 18, 45], [-64, 18, 45], [64, 18, -45]] as const;
 
-export function PitchScene({ children, lowQuality, teamColors, className = "aspect-[16/10] w-full" }: {
+export function PitchScene({ children, lowQuality, teamColors, animate = children != null, className = "aspect-[16/10] w-full" }: {
   children?: ReactNode | ((colors: SceneColors) => ReactNode);
   lowQuality?: boolean;
   teamColors?: readonly [string, string];
+  animate?: boolean;
   className?: string;
 }) {
   const mobile = useSyncExternalStore(subscribeToMobile, isMobile, getServerQuality);
@@ -80,7 +81,7 @@ export function PitchScene({ children, lowQuality, teamColors, className = "aspe
         <Canvas camera={{ position: [...BROADCAST_POSITION], fov: BROADCAST_FOV, near: 1, far: 300 }}
           dpr={simplified ? 1 : [1, 1.5]}
           shadows={simplified ? false : { type: PCFSoftShadowMap }}
-          frameloop={children == null ? "demand" : "always"}
+          frameloop={animate ? "always" : "demand"}
           onCreated={({ camera, gl }) => {
             camera.lookAt(0, 0, 0);
             gl.toneMapping = ACESFilmicToneMapping;

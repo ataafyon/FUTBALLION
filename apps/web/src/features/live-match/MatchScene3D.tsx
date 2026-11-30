@@ -16,12 +16,13 @@ import { BALL_RADIUS, ballRelease, playerAnimation, playerFacing, playerPose, st
 type Props = {
   script: MatchScript;
   readPosition: () => number;
+  pausedPosition?: number;
   mode: CameraMode;
   preference: QualityPreference;
   fpsOutput: RefObject<HTMLOutputElement | null>;
 };
 
-function FrameQuality({ preference, fpsOutput }: Pick<Props, "preference" | "fpsOutput">) {
+function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preference" | "fpsOutput"> & { playing: boolean }) {
   const get = useThree((state) => state.get);
   const sampler = useRef<((delta: number) => void) | null>(null);
   useLayoutEffect(() => {
@@ -84,11 +85,14 @@ function FrameQuality({ preference, fpsOutput }: Pick<Props, "preference" | "fps
     };
   }, [get, preference, fpsOutput]);
 
-  useFrame((_, delta) => sampler.current?.(delta));
+  useFrame((_, delta) => {
+    if (playing) sampler.current?.(delta);
+  });
   return null;
 }
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
+  const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
   const groups = useRef<(Group | null)[]>([]);
   const poses = useRef<ReturnType<typeof playerPose>[]>([]);
@@ -105,8 +109,12 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
     context: CameraContext;
   }>({ position: NaN, direction: { x: 0, y: 0 }, context: {} });
 
+  useLayoutEffect(() => {
+    invalidate();
+  }, [invalidate, script, pausedPosition, mode]);
+
   useFrame(({ camera }, delta) => {
-    const position = readPosition();
+    const position = pausedPosition ?? readPosition();
     const current = frame.current;
     const newScript = current.script !== script;
     const changed = newScript || position !== current.position;
@@ -147,7 +155,8 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
       direction.x = Math.cos(facing);
       direction.y = Math.sin(facing);
     }
-    current.camera = advanceCameraFrame(newScript ? undefined : current.camera, mode, ball, position, delta, active, context);
+    const previousCamera = newScript || pausedPosition !== undefined ? undefined : current.camera;
+    current.camera = advanceCameraFrame(previousCamera, mode, ball, position, delta, active, context);
     camera.position.set(...current.camera.pose.position);
     camera.lookAt(...current.camera.pose.target);
   }, -2);
@@ -177,10 +186,10 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
 export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
   const lowQuality = preference === "auto" ? undefined : preference === "low";
   return (
-    <PitchScene lowQuality={lowQuality} className="h-full w-full">
+    <PitchScene lowQuality={lowQuality} animate={props.pausedPosition === undefined} className="h-full w-full">
       {(colors) => (
         <>
-          <FrameQuality preference={preference} fpsOutput={fpsOutput} />
+          <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} />
           <PlayersAndBall {...props} ballColor={colors.silver} />
         </>
       )}

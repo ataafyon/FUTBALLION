@@ -91,10 +91,10 @@ function curvedPoint(start: PitchPoint, end: PitchPoint, { a, b, length }: Curve
   return { x: center.x - (end.y - start.y) * offset, y: center.y + (end.x - start.x) * offset };
 }
 
-function nextSpeed(speed: number, length: number, dt: number) {
+function nextSpeed(speed: number, length: number, dt: number, limit: number) {
   const change = ACCELERATION * dt;
   const braking = Math.sqrt(Math.max(0, change ** 2 / 4 + ACCELERATION * (2 * length - speed * dt))) - change / 2;
-  return clamp(braking, Math.max(0, speed - change), Math.min(MAX_SPEED, speed + change));
+  return clamp(braking, Math.max(0, speed - change), Math.min(limit, speed + change));
 }
 
 function travelProgress(action: ScriptAction, time: number) {
@@ -224,12 +224,12 @@ function compile(script: MatchScript) {
     if (action.target && !firstChange.has(action.target)) firstChange.set(action.target, "in");
   }
   const off = players.map((player) => firstChange.get(player.id) === "in");
-  const startingKickoff = actions[0]?.kind === "kickoff" && actions[0].t === 0 && actions[0].windupMs !== undefined
+  const startingKickoff = actions[0]?.kind === "kickoff" && actions[0].t === 0 && actions[0].kickoffPositions !== undefined
     ? actions[0] : undefined;
+  const startingFormation = startingKickoff?.kickoffPositions;
   const initial: PitchPoint[] = [];
   players.forEach((player, i) => {
-    const initialGoal = off[i] ? parked[i]! : player.id === startingKickoff?.actor
-      ? startingKickoff.ball?.from ?? homes[i]! : homes[i]!;
+    const initialGoal = startingFormation?.[player.id] ?? (off[i] ? parked[i]! : homes[i]!);
     const start = !off[i] && player.role === "GK" ? inPenaltyArea(initialGoal, player.side, KEEPER_INSET) : initialGoal;
     let point = start;
     for (let offset = 1; !clearPath(point, point, initial, [], -1); offset++) {
@@ -256,11 +256,21 @@ function compile(script: MatchScript) {
     const ownerSide = ownerIndex === undefined ? undefined : players[ownerIndex]!.side;
     const possessionSide = (action?.ball || action?.kind === "save" || action?.kind === "interception" || action?.kind === "tackle")
       ? action.side ?? ownerSide : ownerSide;
+    const restart = action?.restart;
+    const kickoff = restart === "half_time_exit"
+      ? actions.find((item) => item.t > action!.t && item.kind === "kickoff")
+      : restart === "goal" || restart === "half_time" ? upcoming
+      : action?.kind === "kickoff" ? action : undefined;
+    const formation = kickoff?.kickoffPositions;
+    // Sekiz saniyelik arada tünel yönündeki ilk adımları göster, ardından santraya dön.
+    const tunnelWalkUntil = restart === "half_time_exit" ? time + 750 : time;
     while (time < until) {
       const nextTime = Math.min(until, time + STEP_MS);
       const ball = action?.ball
         ? between(action.ball.from, action.ball.to, travelProgress(action, time))
         : possession.point;
+      const tunnelWalk = time < tunnelWalkUntil;
+      const limit = tunnelWalk ? 2 : formation ? 6 : MAX_SPEED;
       const after: PitchPoint[] = [];
       const frame = frames.at(-1)!;
       const dt = (nextTime - time) / 1000;
@@ -283,15 +293,16 @@ function compile(script: MatchScript) {
           deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450;
         const holding = player.id === possession.owner && (!action?.ball || time < action.t + (action.windupMs ?? 0))
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
-        const goal = off[i] ? parked[i]! : holding && !occupied ? ball : preparation ? nextPoint :
-          destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, possessionSide);
-        const keeperSide = !off[i] && player.role === "GK" ? player.side : undefined;
+        const goal = off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } : formation?.[player.id] ??
+          (holding && !occupied ? ball : preparation ? nextPoint :
+            destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, possessionSide));
+        const keeperSide = !off[i] && !tunnelWalk && player.role === "GK" ? player.side : undefined;
         const bounded = keeperSide ? inPenaltyArea(goal, keeperSide, KEEPER_INSET)
           : off[i] ? goal : { x: clamp(goal.x, 0, 105), y: clamp(goal.y, 0, 68) };
         const length = Math.hypot(bounded.x - start.x, bounded.y - start.y);
         const canStop = speed > 0 && length <= speed * dt / 2 &&
           length + 1e-9 >= speed ** 2 / (2 * ACCELERATION);
-        const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt);
+        const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt, limit);
         const distance = canStop ? length : (speed + next) * dt / 2;
         const point = walk(start, bounded, distance, before, after, i, keeperSide);
         frame.stopTimes.push(canStop && point !== start ? 2 * length / speed : dt);
