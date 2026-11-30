@@ -159,10 +159,10 @@ describe("CharacterMaterials ve fabrika", () => {
     expect((mesh.material as MeshStandardMaterial).metalness).toBe(0);
   });
 
-  it("geometri LOD başına paylaşılır, iskelet karaktere özel", () => {
+  it("geometri LOD başına paylaşılır, iskelet karaktere özel; aynı renkler aynı malzeme", () => {
     const theme = { charcoal: "#0e0f14", silver: "#c9d1d9" };
-    const a = characterConfigFor({ id: "a" });
-    const b = characterConfigFor({ id: "b" });
+    const a = characterConfigFor({ id: "a", role: "referee" });
+    const b = characterConfigFor({ id: "b", role: "referee" });
     const ca = createCharacter(a, 1, colorsFor(a, theme));
     const cb = createCharacter(b, 1, colorsFor(b, theme));
     expect(ca.mesh.geometry).toBe(cb.mesh.geometry);

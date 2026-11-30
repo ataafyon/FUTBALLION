@@ -8,6 +8,7 @@ import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Mesh } from "three";
 import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
+import { matchPlayerActors } from "../match-3d/character/match-actors";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
 import type { QualityPreference } from "../match-3d/quality/quality";
 import { pitchPixelRatio } from "../match-3d/quality/render-quality";
@@ -107,16 +108,8 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   const goals = useMemo(() => prepareGoalStaging(script), [script]);
   useLayoutEffect(() => () => showNetImpact(scene), [scene]);
   const kits = useMemo(() => kitColors(script.home, script.away), [script.home, script.away]);
-  const actors = useMemo<CharacterActor[]>(() => [...script.players.map((player) => {
-    const goalkeeper = player.role === "GK";
-    const kit = !goalkeeper ? kits[player.side]
-      : player.side === "home" ? kits.homeGoalkeeper : kits.awayGoalkeeper;
-    return {
-      id: player.id, name: player.name, number: player.number,
-      role: goalkeeper ? "goalkeeper" as const : "player" as const,
-      color: kit.color, secondary: script[player.side].secondaryColor,
-    };
-  }), ...officials.map(({ id, characterRole }) => ({ id, characterRole, role: "referee" as const, color: "", secondary: "" })),
+  // K-2: oyuncular takım formasıyla, numara rengi ve göğüs armasıyla; her takımın ilk saha oyuncusu kaptan.
+  const actors = useMemo<CharacterActor[]>(() => [...matchPlayerActors(script, kits), ...officials.map(({ id, characterRole }) => ({ id, characterRole, role: "referee" as const, color: "", secondary: "" })),
   ...benchCharacters.map((seat) => {
     const side = seat.side === 0 ? "home" : "away";
     return benchActor(seat, kits[side].color, script[side].secondaryColor);

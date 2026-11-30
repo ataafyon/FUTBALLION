@@ -8,8 +8,8 @@ import { DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Vector3, t
 import type { FigureActor, FigurePlacement } from "../figure/batches";
 import { shadowGeometry } from "../figure/geometry";
 import { usePlayerMeshQuality } from "../scene/PlayerMeshes";
-import { characterConfigFor, type CharacterRole } from "./config";
-import { characterGeometry, colorsFor, createCharacter, type Character } from "./factory";
+import { characterConfigFor, type CharacterRole, type KitConfig } from "./config";
+import { characterGeometry, colorsFor, createCharacter, printFor, type Character } from "./factory";
 import { applyCharacterAnimation, applyPreviewPose, type CharacterAnimation } from "./animation-controller";
 import type { FootPlants } from "./foot-lock";
 import type { Lod } from "./base-mesh";
@@ -25,7 +25,8 @@ export interface CharacterPlacement extends FigurePlacement {
 }
 
 const ROLE: Record<FigureActor["role"], CharacterRole> = { player: "player", goalkeeper: "goalkeeper", referee: "referee" };
-export type CharacterActor = FigureActor & { characterRole?: CharacterRole; seated?: boolean };
+/** K-2: ayrıntılı rol (kaptan, yan hakem, teknik direktör…) ve forma ayrıntıları (desen, numara rengi, arma). */
+export type CharacterActor = FigureActor & { characterRole?: CharacterRole; seated?: boolean; kit?: Partial<KitConfig> };
 
 export function CharacterBatch({ actors, readPlacements, adaptive = false }: {
   actors: readonly CharacterActor[];
@@ -53,13 +54,17 @@ export function CharacterBatch({ actors, readPlacements, adaptive = false }: {
     const theme = {
       charcoal: shadowColor || tokens.getPropertyValue("--color-brand-charcoal").trim() || "#0e0f14",
       silver: tokens.getPropertyValue("--color-brand-silver").trim() || "#c9d1d9",
+      lime: tokens.getPropertyValue("--color-brand-lime").trim() || "#a6ff4d",
     };
     const lod = lowQuality ? 1 : 0;
     const configs = actors.map((actor) => characterConfigFor({
         id: actor.id, number: actor.number, role: actor.characterRole ?? ROLE[actor.role],
-        kit: { primary: actor.color || theme.charcoal, secondary: actor.secondary || theme.charcoal },
+        kit: { primary: actor.color || theme.charcoal, secondary: actor.secondary || theme.charcoal, ...actor.kit },
     }));
-    const { material, atlas } = createPaletteAtlas(configs.map((config) => colorsFor(config, theme)));
+    const { material, atlas, printAtlas } = createPaletteAtlas(
+      configs.map((config) => colorsFor(config, theme)),
+      configs.map((config) => printFor(config)),
+    );
     let before = 0;
     const measureBefore = (renderer: ReturnType<typeof get>["gl"]) => { before = renderer.info.render.calls; };
     const measureMain = (renderer: ReturnType<typeof get>["gl"]) => { calls.current.main += renderer.info.render.calls - before; };
@@ -112,6 +117,7 @@ export function CharacterBatch({ actors, readPlacements, adaptive = false }: {
       shadow.current = null;
       material.dispose();
       atlas.dispose();
+      printAtlas.dispose();
       if (adaptive) {
         scene.onAfterRender = afterRender;
         delete gl.domElement.dataset.characterDrawCalls;
