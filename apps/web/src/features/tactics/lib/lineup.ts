@@ -38,7 +38,7 @@ export function createTactic(clubId: string): Tactic {
 
 export function validateTactic(value: unknown, clubId: string, players: readonly Player[]): value is Tactic {
   if (!value || typeof value !== "object") return false;
-  const { clubId: savedId, formation, startingEleven, substitutes, instructions } = value as Partial<Tactic>;
+  const { clubId: savedId, formation, startingEleven, substitutes, instructions, substitutionPlan } = value as Partial<Tactic>;
   if (savedId !== clubId || !formation || !FORMATIONS.some((supported) => supported === formation) ||
     !Array.isArray(startingEleven) || startingEleven.length !== getSlots(formation).length ||
     !Array.isArray(substitutes) || substitutes.length > MAX_SUBSTITUTES ||
@@ -46,12 +46,43 @@ export function validateTactic(value: unknown, clubId: string, players: readonly
 
   const ids = [...startingEleven.filter((id) => id !== ""), ...substitutes];
   const squad = new Map(players.filter((player) => player.clubId === clubId).map((player) => [player.id, player]));
-  return new Set(ids).size === ids.length && ids.every((id) => squad.has(id)) &&
+  return validSubstitutionPlan(substitutionPlan, startingEleven, substitutes, squad) &&
+    new Set(ids).size === ids.length && ids.every((id) => squad.has(id)) &&
     FORMATION_SLOTS[formation].every(({ role }, index) => {
       const id = startingEleven[index];
       const player = squad.get(id);
       return id === "" || (!!player && canPlaySlot(player, role));
     });
+}
+
+export function validSubstitutionPlan(
+  plan: unknown, starters: string[], bench: string[], squad: ReadonlyMap<string, Player>,
+): boolean {
+  if (plan === undefined) return true;
+  return Array.isArray(plan) && plan.length <= 5 && plan.every((rule: unknown) => {
+    if (!rule || typeof rule !== "object") return false;
+    const keys = ["outgoingId", "incomingId", "minute", "condition", "threshold"];
+    if (Object.keys(rule).some((key) => !keys.includes(key))) return false;
+    const { outgoingId, incomingId, minute, condition, threshold } = rule as Record<string, unknown>;
+    if (typeof outgoingId !== "string" || typeof incomingId !== "string" ||
+      !starters.includes(outgoingId) || !bench.includes(incomingId) ||
+      typeof minute !== "number" || !Number.isInteger(minute) || minute < 1 || minute > 90) return false;
+    const outgoing = squad.get(outgoingId);
+    const incoming = squad.get(incomingId);
+    if (!outgoing || !incoming || (outgoing.position === "GK") !== (incoming.position === "GK")) return false;
+    return condition === "fitness"
+      ? typeof threshold === "number" && Number.isInteger(threshold) && threshold >= 1 && threshold <= 100
+      : (condition === "minute" || condition === "leading") && threshold === undefined;
+  });
+}
+
+export function reconcileSubstitutionPlan(tactic: Tactic): Tactic {
+  if (!tactic.substitutionPlan) return tactic;
+  return {
+    ...tactic,
+    substitutionPlan: tactic.substitutionPlan.filter(({ outgoingId, incomingId }) =>
+      tactic.startingEleven.includes(outgoingId) && tactic.substitutes.includes(incomingId)),
+  };
 }
 
 export function assignStarter(tactic: Tactic, slot: number, playerId: string, players: readonly Player[]): Tactic {

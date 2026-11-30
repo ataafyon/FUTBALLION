@@ -33,7 +33,7 @@ export async function loadRemoteTactics() {
   const { supabase, clubId } = context;
   const [players, { data, error }] = await Promise.all([
     loadTacticsPlayers(context),
-    supabase.from("tactics").select("club_id, formation, starting_eleven, substitutes, instructions")
+    supabase.from("tactics").select("*")
       .eq("club_id", clubId).maybeSingle(),
   ]);
   if (error) throw error;

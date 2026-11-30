@@ -14,16 +14,21 @@ export async function saveRemoteTactic(value: unknown): Promise<{ error?: string
     if (!result.tactic) return { error: result.error };
 
     const { tactic } = result;
-    const { error } = await supabase.from("tactics").upsert({
+    const row = {
       club_id: clubId,
       formation: tactic.formation,
       starting_eleven: tactic.startingEleven,
       substitutes: tactic.substitutes,
       instructions: tactic.instructions,
       updated_at: new Date().toISOString(),
-    }, { onConflict: "club_id" });
-
-    if (error) throw error;
+    };
+    const planRow = { ...row, substitution_plan: tactic.substitutionPlan ?? [] };
+    // Ortak veritabanı tipleri migration uygulanınca yeniden üretilecek.
+    const { error } = await supabase.from("tactics").upsert<typeof row>(planRow, { onConflict: "club_id" });
+    if (error?.code === "PGRST204" && !tactic.substitutionPlan?.length) {
+      const legacy = await supabase.from("tactics").upsert(row, { onConflict: "club_id" });
+      if (legacy.error) throw legacy.error;
+    } else if (error) throw error;
     return {};
   } catch {
     return { error: "Taktik kaydedilemedi. Tekrar dene." };

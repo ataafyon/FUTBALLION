@@ -1,5 +1,5 @@
-import { chooseTactic, selectFormation, toSimulationLineup } from "@futballion/bot-manager";
-import { simulateMatchWithTactics, teamStrength, type MatchSide } from "@futballion/engine";
+import { chooseTactic, isAvailable, naturalRole, selectFormation, toSimulationLineup } from "@futballion/bot-manager";
+import { ratingFromAttributes, simulateMatchWithTactics, teamStrength, type MatchSide } from "@futballion/engine";
 import type { Fixture, MatchResult, Player, Tactic, Team } from "@futballion/shared";
 import { resolveMatchTactic } from "./lineup";
 
@@ -26,8 +26,28 @@ export function prepareSide(club: MatchClub) {
   const { formation, slots } = tactic
     ? { formation: tactic.formation, slots: tactic.startingEleven.map((id) => byId.get(id)) }
     : selectFormation(squad);
+  const starters = new Set(slots.map((player) => player?.id));
+  const reserves = tactic
+    ? tactic.substitutes.flatMap((id) => byId.get(id) ?? [])
+    : squad.filter((player) => !starters.has(player.id) && isAvailable(player))
+      .sort((a, b) => Number(b.position === "GK") - Number(a.position === "GK") ||
+        a.shirtNumber - b.shirtNumber || a.id.localeCompare(b.id)).slice(0, 7);
   const side: MatchSide = {
-    team: { id: club.id, name: club.name, lineup: toSimulationLineup(slots, formation) },
+    team: {
+      id: club.id, name: club.name, lineup: toSimulationLineup(slots, formation),
+      substitutionPlan: tactic?.substitutionPlan,
+      substitutes: reserves.map((player) => ({
+        id: player.id,
+        name: player.firstName + " " + player.lastName,
+        number: player.shirtNumber,
+        position: player.position,
+        role: naturalRole(player),
+        rating: ratingFromAttributes(player.position, player.attributes),
+        condition: player.condition,
+        age: player.age,
+        attributes: player.attributes,
+      })),
+    },
     formation,
     instructions: tactic?.instructions,
   };
@@ -38,7 +58,9 @@ export function prepareSide(club: MatchClub) {
 function updatePlayers(players: Player[], team: Team, result: MatchResult): PlayerState[] {
   const starters = new Set(team.lineup.flatMap(({ id }) => [id]));
   return players.map((player) => {
-    const condition = Math.max(0, Math.min(100, player.condition + (starters.has(player.id) ? -8 : 4)));
+    const minutes = result.playerMinutes?.[player.id] ?? 0;
+    const change = starters.has(player.id) ? -8 : minutes > 0 ? -Math.ceil(8 * minutes / 90) : 4;
+    const condition = Math.max(0, Math.min(100, player.condition + change));
     let injuryMatches = Math.max(0, (player.injury?.matchesRemaining ?? 0) - 1);
     let suspensionMatches = Math.max(0, player.suspensionMatches - 1);
     let yellowCards = player.yellowCards;
@@ -91,6 +113,15 @@ export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub) 
   if (useHomeBotTactic) homeSide.instructions = botInstructions(fixture, home, homeSide.team, away);
   if (useAwayBotTactic) awaySide.instructions = botInstructions(fixture, away, awaySide.team, home);
   const result = simulateMatchWithTactics(homeSide, awaySide, fixture.seed);
+  const savedLineup = (side: MatchSide) => ({
+    formation: side.formation ?? "4-4-2" as const,
+    playerIds: Array.from(side.team.lineup, (player) => player?.id ?? null),
+  });
+  result.lineups = { home: savedLineup(homeSide), away: savedLineup(awaySide) };
+  result.playerNames = Object.fromEntries([homeSide, awaySide].flatMap(({ team }) =>
+    [...team.lineup.flatMap((player) => [player]), ...(team.substitutes ?? [])]
+      .filter(({ id }) => Object.hasOwn(result.playerMinutes ?? {}, id))
+      .map(({ id, name }) => [id, name])));
   return {
     result,
     players: [

@@ -117,6 +117,8 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 
 Her taktik seçiminin motorda ölçülebilir bir etkisi ve bir bedeli olmalıdır.
 
+**Oyuncu değişikliği:** Takım başına beş değişiklik ve üç pencere vardır. Devre arası pencere harcamaz. Sakatlıkta uygun yedek otomatik girer. Menajer en fazla beş dakika, kondisyon veya skor koşulu kaydedebilir. Ayrıntılar için [karar belgesine](decisions/0006-oyuncu-degisikligi.md) bak.
+
 **Bölgeli saha — Kesin** (ayrıntı: `docs/decisions/0004-bolgeli-saha-ve-dizilisler.md`)
 - Saha 30 bölgedir: 6 şerit × 5 koridor.
 - Oyuncunun 14 detaylı rolü vardır, örneğin stoper, sol bek, ön libero, 10 numara, kanat, santrfor.

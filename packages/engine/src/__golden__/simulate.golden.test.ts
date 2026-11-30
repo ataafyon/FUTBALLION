@@ -45,7 +45,8 @@ it("500 seed için maç sonuçlarını ve olay sırasını birebir korur", async
       : seed < 450
         ? simulateMatchWithTactics(attacking, defending, seed)
         : simulateMatchWithTactics(shortLineup, emptyLineup, seed);
-    return JSON.stringify(result, (_, value: unknown) => value === undefined ? { undefined: true } : value);
+    const { playerMinutes: _minutes, substitutes: _bench, ...legacyResult } = result;
+    return JSON.stringify(legacyResult, (_, value: unknown) => value === undefined ? { undefined: true } : value);
   });
   await expect(results.join("\n") + "\n").toMatchFileSnapshot("./match-results.jsonl");
 });
