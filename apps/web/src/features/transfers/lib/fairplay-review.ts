@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getAdminClient } from "../../auth/lib/membership";
 
 interface FairplayFlag {
   id: string;
@@ -26,10 +26,8 @@ type ReviewDatabase = {
 };
 
 async function reviewClient() {
-  const supabase = await getSupabaseServerClient();
-  const auth = await supabase?.auth.getUser();
-  if (!supabase || auth?.data.user?.app_metadata.role !== "admin") return null;
-  return supabase as unknown as SupabaseClient<ReviewDatabase>;
+  const supabase = await getAdminClient();
+  return supabase ? (supabase as unknown as SupabaseClient<ReviewDatabase>) : null;
 }
 
 export async function loadFairplayReviews() {

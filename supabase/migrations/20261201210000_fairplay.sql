@@ -369,9 +369,7 @@ revoke all on public.fairplay_flags from public, anon, authenticated, service_ro
 create function public.require_fairplay_admin()
 returns void language plpgsql stable set search_path = '' as $$
 begin
-  if auth.uid() is null or not exists (
-    select 1 from auth.users where id = auth.uid() and raw_app_meta_data->>'role' = 'admin'
-  ) then
+  if not public.is_membership_admin() then
     raise exception 'Bu işlem yalnızca yöneticilere açık.' using errcode = '42501';
   end if;
 end;
