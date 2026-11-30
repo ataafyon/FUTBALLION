@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { canPlaySlot, isAvailable, naturalRole } from "@futballion/bot-manager";
-import { FORMATIONS, ROLE_LABELS, roleFit, type Player, type Tactic } from "@futballion/shared";
+import { FORMATIONS, ROLE_LABELS, roleFit, type Player, type SubstitutionRule, type Tactic } from "@futballion/shared";
 import { useToast } from "../notifications/ToastProvider";
 import { loadClub, type SavedClub } from "../team-builder/lib/storage";
 import { fullName } from "../squad/lib/squad";
 import { saveRemoteTactic } from "./lib/actions";
 import { INSTRUCTIONS, instructionKeys, isInstructionValue } from "./lib/instructions";
-import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES, pitchCoverage, toggleSubstitute } from "./lib/lineup";
+import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES, pitchCoverage, reconcileSubstitutionPlan, toggleSubstitute } from "./lib/lineup";
 import { loadTactic, saveTactic } from "./lib/storage";
 
 const control = "min-h-11 rounded-lg border border-brand-green bg-brand-charcoal px-3 text-brand-silver";
@@ -71,7 +71,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
   const starterFit = starter && Math.round(roleFit(naturalRole(starter), slot) * 100);
   const benchOptions = players.filter((p) => isAvailable(p) && !tactic.startingEleven.includes(p.id) && !tactic.substitutes.includes(p.id));
   function update(next: Tactic) {
-    setTactic(next);
+    setTactic(reconcileSubstitutionPlan(next));
   }
 
   function save() {
@@ -161,6 +161,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
               </select>
             </label>
           </section>
+          <SubstitutionPlan tactic={tactic} players={players} onChange={update} />
           <section className={panel}>
             <h2 className="font-display text-xl font-bold">Takım talimatları</h2>
             {instructionKeys.map((key) => (
@@ -180,6 +181,90 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
           </section>
         </div>
       </div>
+    </section>
+  );
+}
+
+function SubstitutionPlan({ tactic, players, onChange }: {
+  tactic: Tactic;
+  players: Player[];
+  onChange: (tactic: Tactic) => void;
+}) {
+  const [outgoingId, setOutgoing] = useState("");
+  const [incomingId, setIncoming] = useState("");
+  const [condition, setCondition] = useState<SubstitutionRule["condition"]>("minute");
+  const [minute, setMinute] = useState(60);
+  const [threshold, setThreshold] = useState(60);
+  const plan = tactic.substitutionPlan ?? [];
+  const starters = players.filter((player) => tactic.startingEleven.includes(player.id));
+  const outgoing = starters.find((player) => player.id === outgoingId);
+  const reserves = players.filter((player) => tactic.substitutes.includes(player.id) &&
+    (player.position === "GK") === (outgoing?.position === "GK"));
+  const incoming = reserves.find((player) => player.id === incomingId);
+  const name = (id: string) => {
+    const player = players.find((candidate) => candidate.id === id);
+    return player ? fullName(player) : "Oyuncu";
+  };
+
+  return (
+    <section className={panel}>
+      <h2 className="font-display text-xl font-bold">Değişiklik planı · {plan.length}/5</h2>
+      <p className="text-sm">Devre arası değişikliği için 46. dakikayı seç.</p>
+      <ol className="space-y-2">
+        {plan.map((rule, index) => (
+          <li key={index} className="flex items-center justify-between gap-2 text-sm">
+            <span>{rule.minute}′ · {name(rule.outgoingId)} → {name(rule.incomingId)}
+              {rule.condition === "leading" && " · Öndeysek"}
+              {rule.condition === "fitness" && ` · Kondisyon %${rule.threshold} altındaysa`}
+            </span>
+            <button type="button" className={control} onClick={() =>
+              onChange({ ...tactic, substitutionPlan: plan.filter((_, i) => i !== index) })}>Sil</button>
+          </li>
+        ))}
+      </ol>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="grid gap-1">Çıkan oyuncu
+          <select className={control} value={outgoing?.id ?? ""} onChange={(event) => {
+            setOutgoing(event.target.value);
+            setIncoming("");
+          }}>
+            <option value="">Oyuncu seç</option>
+            {starters.map((player) => <option key={player.id} value={player.id}>{fullName(player)}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1">Giren oyuncu
+          <select className={control} value={incoming?.id ?? ""} disabled={!outgoing}
+            onChange={(event) => setIncoming(event.target.value)}>
+            <option value="">Yedek seç</option>
+            {reserves.map((player) => <option key={player.id} value={player.id}>{fullName(player)}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1">Koşul
+          <select className={control} value={condition} onChange={(event) => {
+            const value = event.target.value;
+            if (value === "minute" || value === "leading" || value === "fitness") setCondition(value);
+          }}>
+            <option value="minute">Belirli dakikada</option>
+            <option value="leading">Öndeysek</option>
+            <option value="fitness">Kondisyon eşik altındaysa</option>
+          </select>
+        </label>
+        <label className="grid gap-1">{condition === "minute" ? "Dakika" : "Bu dakikadan itibaren"}
+          <input className={control} type="number" min={1} max={90} value={minute || ""}
+            onChange={(event) => setMinute(Number(event.target.value))} />
+        </label>
+        {condition === "fitness" && <label className="grid gap-1">Kondisyon eşiği (%)
+          <input className={control} type="number" min={1} max={100} value={threshold || ""}
+            onChange={(event) => setThreshold(Number(event.target.value))} />
+        </label>}
+      </div>
+      <button type="button" className={control}
+        disabled={!outgoing || !incoming || plan.length >= 5 || !Number.isInteger(minute) || minute < 1 || minute > 90 ||
+          (condition === "fitness" && (!Number.isInteger(threshold) || threshold < 1 || threshold > 100))}
+        onClick={() => {
+          const trigger = condition === "fitness" ? { condition, threshold } : { condition };
+          onChange({ ...tactic, substitutionPlan: [...plan, { outgoingId, incomingId, minute, ...trigger }] });
+        }}>Kural ekle</button>
     </section>
   );
 }

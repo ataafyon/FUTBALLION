@@ -37,9 +37,13 @@ export function buildScript(
   }
 
   const rng = createRng(seed);
+  const events = [...result.events].sort((a, b) => a.minute - b.minute);
+  const incomingIds = new Set(events.flatMap(({ type, replacementId }) =>
+    type === "substitution" && replacementId ? [replacementId] : []));
+  const roster = new Map(players.map((player) => [player.id, player]));
   const active = {
-    home: players.filter((player) => player.side === "home"),
-    away: players.filter((player) => player.side === "away"),
+    home: players.filter((player) => player.side === "home" && !incomingIds.has(player.id)),
+    away: players.filter((player) => player.side === "away" && !incomingIds.has(player.id)),
   };
   const actions: ScriptAction[] = [];
   const drafts: Draft[] = [];
@@ -98,7 +102,7 @@ export function buildScript(
       ...(target && { target: target.id }),
       ...(to && distance > 0 && { ball: { from: position, to, height } }),
     });
-    for (const player of players) {
+    for (const player of [...active.home, ...active.away]) {
       const start = at(player);
       let end = shape(player, to ?? position, side);
       if (player === actor && (kick || takeover || kind === "dribble" || kind === "save"))
@@ -220,16 +224,16 @@ export function buildScript(
     carry(side, withinPitch({ x: position.x + 3 * Math.cos(angle), y: position.y + 3 * Math.sin(angle) }), false);
   }
 
-  const events = [...result.events].sort((a, b) => a.minute - b.minute);
   const lastMinute = Math.max(90, events.at(-1)?.minute ?? 90);
   let eventIndex = 0;
   let restart: MatchEvent | undefined;
   kickoff("home");
   for (let minute = 1; minute <= lastMinute; minute++) {
-    if (minute === 46) kickoff("away");
+    if (minute === 46 && events[eventIndex]?.type !== "substitution") kickoff("away");
     while (events[eventIndex]?.minute === minute) {
       const event = events[eventIndex++]!;
       const side = event.teamId === result.homeTeamId ? "home" : "away";
+      if (minute === 46 && restartSide && event.type !== "substitution") kickoff("away");
       const actor = active[side].find((player) => player.id === event.playerId);
       switch (event.type) {
         case "goal":
@@ -273,6 +277,28 @@ export function buildScript(
             event.type === "yellow" ? "Hakem sarı kart gösterdi." : "Hakem kırmızı kart gösterdi.", 4, actor);
           break;
         }
+        case "substitution": {
+          const outgoing = event.playerId ? roster.get(event.playerId) : undefined;
+          const id = event.replacementId;
+          const saved = id ? result.substitutes?.[id] : undefined;
+          const listed = id ? roster.get(id) : undefined;
+          const incoming: ScriptPlayer | undefined = id ? {
+            ...listed, ...outgoing,
+            id, side, name: listed?.name ?? saved?.name ?? "Yedek oyuncu",
+            number: listed?.number ?? saved?.number ?? 0,
+            role: outgoing?.role ?? listed?.role ?? "MF",
+            home: outgoing?.home ?? listed?.home ?? pitch(side, 52.5, 34),
+          } : undefined;
+          if (incoming) {
+            roster.set(incoming.id, incoming);
+            expected.set(incoming.id, { x: incoming.home.x, y: 0 });
+          }
+          emit("substitution", side, "Oyuncu değişikliği yapıldı.", 12, outgoing, incoming);
+          active[side] = active[side].filter((player) => player !== outgoing);
+          if (incoming) active[side].push(incoming);
+          if (holder === outgoing) holder = undefined;
+          break;
+        }
         case "injury":
           emit("injury", side, "Oyuncu sakatlık geçirdi.", 4, actor);
           if (holder === actor) holder = undefined;
@@ -284,6 +310,7 @@ export function buildScript(
       }
     }
 
+    if (minute === 46 && restartSide) kickoff("away");
     if (minute === 45) {
       restartSide = "away";
       emit("half_time", null, "İlk yarı sona erdi.", 4, undefined, undefined, CENTER);
@@ -304,5 +331,5 @@ export function buildScript(
 
   const durationMs = elapsed / speed;
   if (!Number.isFinite(durationMs) || durationMs <= 0) throw new RangeError("Oynatma süresi geçersiz.");
-  return { matchId, home: teams.home, away: teams.away, players: [...players], actions, durationMs, speed };
+  return { matchId, home: teams.home, away: teams.away, players: [...roster.values()], actions, durationMs, speed };
 }

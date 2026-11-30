@@ -13,13 +13,17 @@ const indexOf = ({ band, lane }: Zone) => band * PITCH_LANES + lane;
 const COVERAGE = ZONES.map((origin) => ZONES.map((zone) => INFLUENCE[zoneDistance(origin, zone)] ?? 0));
 
 export function slotPlayers(lineup: readonly SimulationPlayer[], formation: Formation) {
-  return FORMATION_SLOTS[formation].flatMap(({ role, zone }, index) => {
+  return FORMATION_SLOTS[formation].flatMap((slot, index) => {
     const player = lineup[index];
-    if (!player) return [];
-    const natural = player.role ?? defaultRoleForPosition(player.position);
-    if ((natural === "GK") !== (role === "GK")) return [];
-    return [{ ...player, position: roleLine(role), slotRole: role, zone, fit: roleFit(natural, { role, zone }) }];
+    const slotted = player && slotPlayer(player, slot);
+    return slotted ? [slotted] : [];
   });
+}
+
+export function slotPlayer(player: SimulationPlayer, { role, zone }: { role: Role; zone: Zone }) {
+  const natural = player.role ?? defaultRoleForPosition(player.position);
+  if ((natural === "GK") !== (role === "GK")) return;
+  return { ...player, position: roleLine(role), slotRole: role, zone, fit: roleFit(natural, { role, zone }) };
 }
 
 type SlottedPlayer = ReturnType<typeof slotPlayers>[number];

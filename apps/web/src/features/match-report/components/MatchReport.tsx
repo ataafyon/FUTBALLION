@@ -14,6 +14,7 @@ const EVENT_LABELS: Record<MatchEventType, string> = {
   yellow: "Sarı kart",
   red: "Kırmızı kart",
   injury: "Sakatlık",
+  substitution: "Oyuncu değişikliği",
   corner: "Korner",
   free_kick: "Serbest vuruş",
   penalty: "Penaltı",
@@ -32,6 +33,10 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
   const { home, away } = matchStatistics(result, events);
   const homeGoals = minute === undefined ? result.homeGoals : home.goals;
   const awayGoals = minute === undefined ? result.awayGoals : away.goals;
+  const names = new Map(Object.entries(result.playerNames ?? {}));
+  for (const club of [homeClub, awayClub]) {
+    for (const player of club.players ?? []) names.set(player.id, `${player.firstName} ${player.lastName}`);
+  }
   const stats = [
     { label: "Atak", home: home.attacks, away: away.attacks },
     { label: "Gol fırsatı", home: home.chances, away: away.chances },
@@ -91,7 +96,9 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
             <ol className="mt-3 divide-y divide-brand-green/60">
               {events.map((event, index) => {
                 const club = event.teamId === result.homeTeamId ? homeClub : awayClub;
-                const player = club.players?.find((player) => player.id === event.playerId);
+                const player = event.playerId && names.get(event.playerId);
+                const replacement = event.replacementId &&
+                  (names.get(event.replacementId) ?? result.substitutes?.[event.replacementId]?.name);
                 return (
                   <li key={index} className="flex items-start gap-3 py-2 text-sm">
                     <span className="w-8 shrink-0 tabular-nums">{event.minute}′</span>
@@ -100,8 +107,9 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
                         {EVENT_LABELS[event.type]}
                       </p>
                       <p className="wrap-break-word">
-                        {club.name}{player && ` · ${player.firstName} ${player.lastName}`}
+                        {club.name}{player && ` · ${player}`}
                       </p>
+                      {event.type === "substitution" && <p>Giren oyuncu: {replacement ?? "Yedek oyuncu"}</p>}
                       {event.matchesOut !== undefined && <p>{event.matchesOut} maç oynayamaz</p>}
                     </div>
                   </li>
@@ -111,6 +119,19 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
           )}
         </section>
       </div>
+      {minute === undefined && result.playerMinutes && (
+        <section className="rounded-2xl border border-brand-green/60 bg-brand-deep/40 p-4">
+          <h2 className="font-display text-xl font-bold italic">Oynanan süre</h2>
+          <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+            {Object.entries(result.playerMinutes).map(([id, played]) => (
+              <li key={id} className="flex justify-between gap-2">
+                <span>{names.get(id) ?? "Oyuncu"}</span>
+                <span className="tabular-nums">{played} dk</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

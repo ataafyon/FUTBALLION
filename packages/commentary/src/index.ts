@@ -19,6 +19,10 @@ export interface CommentaryOptions {
   seed: number;
 }
 
+function lookupPlayerName(playerNames: CommentaryOptions["playerNames"], id?: string): string | undefined {
+  return id && Object.hasOwn(playerNames, id) ? playerNames[id]?.trim() : undefined;
+}
+
 export function commentate(
   result: MatchResult,
   { homeName, awayName, playerNames, seed }: CommentaryOptions,
@@ -51,14 +55,12 @@ export function commentate(
     const isHome = event.teamId === result.homeTeamId;
     const isAway = event.teamId === result.awayTeamId;
     const team = isHome ? homeName : isAway ? awayName : "Takım";
-    const playerName = event.playerId && Object.hasOwn(playerNames, event.playerId)
-      ? playerNames[event.playerId]
-      : undefined;
-    const player = playerName?.trim() || "Bir oyuncu";
+    const player = lookupPlayerName(playerNames, event.playerId) || "Bir oyuncu";
+    const replacement = lookupPlayerName(playerNames, event.replacementId) || "bir yedek oyuncu";
 
     const templates = EVENT_TEMPLATES[event.type];
     const template = templates[Math.floor(rng() * templates.length)] ?? templates[0];
-    let text = template({ team, player });
+    let text = template({ team, player, replacement });
     if (event.type === "goal") {
       if (isHome) homeGoals++;
       else if (isAway) awayGoals++;

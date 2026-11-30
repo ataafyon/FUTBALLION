@@ -1,4 +1,4 @@
-import { DEFAULT_TEAM_INSTRUCTIONS, type Formation, type MatchPlayer, type PlayerAttributes, type Role, type Team, type TeamInstructions } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, type Formation, type MatchPlayer, type PlayerAttributes, type Role, type SubstitutionRule, type Team, type TeamInstructions } from "@futballion/shared";
 
 export interface SimulationPlayer extends MatchPlayer {
   attributes?: Readonly<Partial<PlayerAttributes>>;
@@ -10,6 +10,8 @@ export interface SimulationPlayer extends MatchPlayer {
 
 export interface SimulationTeam extends Team {
   lineup: SimulationPlayer[];
+  substitutes?: (SimulationPlayer & { number?: number })[];
+  substitutionPlan?: SubstitutionRule[];
 }
 
 export interface MatchSide {
