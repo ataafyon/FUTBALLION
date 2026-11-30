@@ -1,6 +1,6 @@
 import { buildMatchTeam } from "@futballion/matchday";
 import { generateBotClub } from "@futballion/worldgen";
-import { DEFAULT_TEAM_INSTRUCTIONS, FORMATION_SLOTS, roleLine, type Fixture, type Tactic } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, FACILITY_MAX_LEVEL, FORMATION_SLOTS, roleLine, type Fixture, type Tactic } from "@futballion/shared";
 import { describe, expect, it, vi } from "vitest";
 import { resolveMatchTactic } from "./lineup";
 import { botInstructions, botTacticSeed, playFixture, prepareSide, publicStrength, runMatchday, type Checkpoint, type MatchdayStore } from "./run";
@@ -243,6 +243,34 @@ describe("Sunucu maç günü", () => {
       ? { ...player, injury: { matchesRemaining: 3 } }
       : player) };
     expect(publicStrength(injured)).toBeLessThan(publicStrength(strong));
+  });
+
+  it("fizik tedavi kliniği sakatlık süresini kısaltır, kondisyon merkezi kondisyonu artırır (GAME_DESIGN §10)", () => {
+    const seed = Array.from({ length: 500 }, (_, index) => index + 1).find((candidate) =>
+      playFixture({ ...fixture, seed: candidate }, home, away).result.events.some((event) =>
+        event.type === "injury" && event.teamId === home.id && (event.matchesOut ?? 1) >= 2));
+    expect(seed).toBeDefined();
+    const seeded = { ...fixture, seed: seed! };
+    const basic = playFixture(seeded, home, away);
+    const equipped = playFixture(seeded, {
+      ...home, facilityLevels: { physioClinic: FACILITY_MAX_LEVEL, fitnessCenter: FACILITY_MAX_LEVEL },
+    }, away);
+    expect(equipped.result).toEqual(basic.result);
+
+    const injury = basic.result.events.find((event) =>
+      event.type === "injury" && event.teamId === home.id && (event.matchesOut ?? 1) >= 2)!;
+    const before = basic.players.find(({ id }) => id === injury.playerId)!;
+    const after = equipped.players.find(({ id }) => id === injury.playerId)!;
+    expect(after.injury!.matchesRemaining).toBeLessThan(before.injury!.matchesRemaining);
+    expect(after.injury!.matchesRemaining).toBeGreaterThanOrEqual(1);
+
+    const homeIds = new Set(home.players.map(({ id }) => id));
+    for (const player of basic.players.filter(({ id }) => homeIds.has(id))) {
+      const improved = equipped.players.find(({ id }) => id === player.id)!;
+      expect(improved.conditionChange).toBeGreaterThan(player.conditionChange);
+    }
+    const awayStates = (states: typeof basic.players) => states.filter(({ id }) => !homeIds.has(id));
+    expect(awayStates(equipped.players)).toEqual(awayStates(basic.players));
   });
 
   it("aynı seed ile aynı sonucu ve oyuncu durumlarını üretir", () => {
