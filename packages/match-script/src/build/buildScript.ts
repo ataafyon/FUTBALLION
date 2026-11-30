@@ -18,6 +18,27 @@ const zoneOf = (event?: MatchEvent) => {
 const zonePoint = (side: Side, zone: Zone) =>
   pitch(side, (zone.band + 0.5) * 105 / PITCH_BANDS, (zone.lane + 0.5) * 68 / PITCH_LANES);
 
+function kickoffFormation(
+  players: ScriptPlayer[], side: Side, actor: ScriptPlayer | undefined, receiver: ScriptPlayer | undefined, aim: PitchPoint,
+): Record<string, PitchPoint> {
+  const occupied = [CENTER, aim];
+  return Object.fromEntries(players.map((player) => {
+    if (player === actor) return [player.id, CENTER];
+    if (player === receiver) return [player.id, aim];
+    const sign = player.side === "home" ? -1 : 1;
+    const home = formationPosition(player, player.home, CENTER);
+    const y = withinPitch(home).y;
+    const circle = player.side === side ? 0 : 9.65;
+    const inset = Math.max(0.7, Math.sqrt(Math.max(0, circle ** 2 - (y - CENTER.y) ** 2)));
+    let x = player.role === "GK" ? CENTER.x + sign * 50.5
+      : CENTER.x + sign * Math.max(inset, sign * (home.x - CENTER.x));
+    while (occupied.some((point) => metresBetween(point, { x, y }) < 1.3)) x += sign * 1.3;
+    const point = { x, y };
+    occupied.push(point);
+    return [player.id, point];
+  }));
+}
+
 const shotKinds = new Set<ActionKind>(["shot", "header", "penalty"]);
 const timedKicks = new Set<ActionKind>(["pass", "long_ball", "kickoff", "corner", "free_kick"]);
 
@@ -52,6 +73,8 @@ export function buildScript(
   let holder: ScriptPlayer | undefined;
   let elapsed = 0;
   let restartSide: Side | undefined;
+  let secondHalfPending = false;
+  let tunnelStepSeconds = 4;
 
   const expected = new Map(players.map((player) => [player.id, player.home]));
   const at = (player: ScriptPlayer) => expected.get(player.id) ?? player.home;
@@ -134,12 +157,24 @@ export function buildScript(
 
   function kickoff(side: Side) {
     holder = undefined;
-    const actor = nearest(side, position, undefined, true) ?? nearest(side, position);
-    if (actor && !actions.length && !drafts.length) expected.set(actor.id, CENTER);
-    const aim = pitch(side, 44, 34);
-    const receiver = nearest(side, aim, actor);
-    pass(side, receiver, receiver ? shape(receiver, position, side) : aim, "kickoff", actor);
+    position = CENTER;
+    const actor = nearest(side, CENTER, undefined, true);
+    const receiver = nearest(side, CENTER, actor, true);
+    const aim = pitch(side, 51, 36);
+    const restart = secondHalfPending ? "half_time" : restartSide ? "goal" : undefined;
+    if (restart) {
+      // Gol sonrası 17 saniye, yaklaşık 90 metrelik koşu ve duruş için pay bırakır.
+      drafts.push({ kind: "dribble", restart, side, commentary: "", highlight: false,
+        duration: restart === "goal" ? 17_000 : 4000, score });
+    }
+    const formation = kickoffFormation([...active.home, ...active.away], side, actor, receiver, aim);
+    if (actor) expected.set(actor.id, CENTER);
+    if (receiver) expected.set(receiver.id, aim);
+    pass(side, receiver, aim, "kickoff", actor);
+    drafts.at(-1)!.kickoffPositions = formation;
+    for (const [id, point] of Object.entries(formation)) expected.set(id, point);
     restartSide = undefined;
+    secondHalfPending = false;
   }
 
   function gain(side: Side) {
@@ -199,7 +234,7 @@ export function buildScript(
     if (goal) {
       emit("goal", side, "Gol! Top ağlarda.", 1.2, scorer);
       restartSide = opponent(side);
-      emit("celebration", side, "Gol sevinci başladı.", 6, scorer, undefined, CENTER);
+      emit("celebration", side, "Gol sevinci başladı.", 2, scorer, undefined, CENTER);
       kickoff(opponent(side));
     } else if (saved) {
       emit("save", opponent(side), "Kaleci topu kurtardı.", 1.5, keeper);
@@ -229,11 +264,10 @@ export function buildScript(
   let restart: MatchEvent | undefined;
   kickoff("home");
   for (let minute = 1; minute <= lastMinute; minute++) {
-    if (minute === 46 && events[eventIndex]?.type !== "substitution") kickoff("away");
     while (events[eventIndex]?.minute === minute) {
       const event = events[eventIndex++]!;
       const side = event.teamId === result.homeTeamId ? "home" : "away";
-      if (minute === 46 && restartSide && event.type !== "substitution") kickoff("away");
+      if (secondHalfPending && event.type !== "substitution") kickoff("away");
       const actor = active[side].find((player) => player.id === event.playerId);
       switch (event.type) {
         case "goal":
@@ -293,7 +327,8 @@ export function buildScript(
             roster.set(incoming.id, incoming);
             expected.set(incoming.id, { x: incoming.home.x, y: 0 });
           }
-          emit("substitution", side, "Oyuncu değişikliği yapıldı.", 12, outgoing, incoming);
+          emit("substitution", side, "Oyuncu değişikliği yapıldı.", secondHalfPending ? tunnelStepSeconds : 12, outgoing, incoming);
+          if (secondHalfPending) drafts.at(-1)!.restart = "half_time_exit";
           active[side] = active[side].filter((player) => player !== outgoing);
           if (incoming) active[side].push(incoming);
           if (holder === outgoing) holder = undefined;
@@ -310,10 +345,15 @@ export function buildScript(
       }
     }
 
-    if (minute === 46 && restartSide) kickoff("away");
+    if (secondHalfPending) kickoff("away");
     if (minute === 45) {
+      secondHalfPending = true;
       restartSide = "away";
-      emit("half_time", null, "İlk yarı sona erdi.", 4, undefined, undefined, CENTER);
+      let next = eventIndex;
+      while (events[next]?.minute === 46 && events[next]?.type === "substitution") next++;
+      tunnelStepSeconds = 4 / (next - eventIndex + 1);
+      emit("half_time", null, "İlk yarı sona erdi.", tunnelStepSeconds, undefined, undefined, CENTER);
+      drafts.at(-1)!.restart = "half_time_exit";
     }
     if (minute === lastMinute) emit("full_time", null, "Maç sona erdi.", 4);
     if (!drafts.length) quietPlay();
@@ -327,6 +367,22 @@ export function buildScript(
       });
     }
     drafts.length = 0;
+  }
+
+  // Santraya dönüş süresinin bir bölümünü sakin oyundan karşıla.
+  const quiet = actions.filter((action) => !action.highlight && !action.restart);
+  const quietDuration = quiet.reduce((total, action) => total + action.duration, 0);
+  const goalRestarts = actions.filter((action) => action.restart === "goal").length;
+  const reclaimed = Math.min(quietDuration / 2, goalRestarts * 8000 / speed);
+  if (reclaimed > 0) {
+    const ratio = 1 - reclaimed / quietDuration;
+    let time = 0;
+    for (const action of actions) {
+      action.t = time;
+      if (!action.highlight && !action.restart) action.duration = Math.round(action.duration * speed * ratio) / speed;
+      time += action.duration;
+    }
+    elapsed = time * speed;
   }
 
   const durationMs = elapsed / speed;

@@ -74,6 +74,10 @@ export interface ScriptAction {
   duration: number;
   /** Vuruş hazırlığı, milisaniye. Top bu süreden sonra yola çıkar. */
   windupMs?: number;
+  /** Santra veya devre arası hazırlığının aşaması. */
+  restart?: "goal" | "half_time" | "half_time_exit";
+  /** Santrada aktif oyuncuların yerleri. */
+  kickoffPositions?: Record<string, PitchPoint>;
   /** Ekranda gösterilen maç dakikası (1–90+). */
   minute: number;
   kind: ActionKind;
