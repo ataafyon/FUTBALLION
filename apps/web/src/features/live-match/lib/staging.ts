@@ -1,11 +1,10 @@
 import { isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
-import { actionAt, PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futballion/match-script";
-import { blendPose, headerLift, impactAt, keeperPose, locomotionPose, poseFor, smoothWeight } from "../../match-3d/animation";
+import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
+import { actionLayer, characterAnimation, strikeTime } from "../../match-3d/character/animation-controller";
+import { animationContact } from "../../match-3d/character/animation-contact";
+import { smoothWeight } from "../../match-3d/character/animation-keyframes";
 import { bodyFor } from "../../match-3d/character/config";
-import { contactPoint } from "../../match-3d/character/pose";
 import { goalClips, goalVisualAt } from "../../match-3d/stadium/goal/goal-playback";
-import type { MechPose } from "../../match-3d/figure/model";
-import { actionProgress } from "./clock";
 
 export const BALL_RADIUS = 0.28;
 
@@ -18,75 +17,37 @@ export function playerAnimation(action: ScriptAction | undefined, ms: number, pl
     : undefined;
 }
 
-const BLEND_MS = 200;
-const WINDUP_MS = 300;
-const neutralGait = locomotionPose(0, 0);
-const stopBlendSpeed = PLAYER_ACCELERATION * BLEND_MS / 1000;
-
-export function playerPose(
-  action: ScriptAction | undefined, ms: number, motion: PlayerPosition, matchAction?: ScriptAction,
-): MechPose {
-  const { speed, distance, strideOffset, goalkeeper, lateralSpeed, threatened, diveSide } = motion;
-  // Son 200 ms'lik fren hızında duruşa yaklaş. Poz, oynatma geçmişine bağlı kalmasın.
-  let gait = speed === 0 ? neutralGait : locomotionPose(distance, speed, strideOffset, goalkeeper ? lateralSpeed : 0);
-  if (speed > 0 && speed < stopBlendSpeed) {
-    gait = blendPose(neutralGait, gait, smoothWeight(speed / stopBlendSpeed));
-  }
-  let pose = gait;
-  if (!action && matchAction && goalkeeper && threatened) {
-    const progress = actionProgress(matchAction, ms);
-    const impact = strikeTime(matchAction) ?? matchAction.t + matchAction.duration * 0.5;
-    const entry = Math.max(1, Math.min(BLEND_MS, impact - matchAction.t));
-    const weight = smoothWeight((ms - matchAction.t) / entry)
-      * smoothWeight((matchAction.t + matchAction.duration - ms) / BLEND_MS);
-    if (weight > 0) pose = blendPose(gait, keeperPose(progress, diveSide, false), weight);
-  }
-  if (action && action.kind !== "dribble" && action.kind !== "substitution") {
-    const impact = impactAt(action.kind);
-    const time = strikeTime(action);
-    const start = time === undefined ? action.t : Math.max(action.t, time - WINDUP_MS);
-    const progress = time === undefined || impact === null ? actionProgress(action, ms)
-      : ms < time ? impact * smoothWeight((ms - start) / (time - start))
-        : impact + (1 - impact) * smoothWeight((ms - time) / (action.t + action.duration - time));
-    const entry = time === undefined ? BLEND_MS : Math.min(BLEND_MS, time - start);
-    const exit = time === undefined ? BLEND_MS : Math.min(BLEND_MS, action.t + action.duration - time);
-    const blend = smoothWeight((ms - start) / entry) * smoothWeight((action.t + action.duration - ms) / exit);
-    const clip = action.kind === "save"
-      ? keeperPose(progress, diveSide, !action.ball || Math.hypot(action.ball.to.x - action.ball.from.x, action.ball.to.y - action.ball.from.y) <= 1)
-      : poseFor(action.kind, progress, speed / 8);
-    pose = blendPose(gait, clip, blend);
-  }
-  return { ...pose, hipL: -pose.hipL, hipR: -pose.hipR, head: pose.headTilt };
+export function playerAnimationFrame(action: ScriptAction | undefined, ms: number, motion: PlayerPosition, playerId: string, teammate = false, previous?: PlayerPosition) {
+  const active = action && ms >= action.t && ms < action.t + action.duration ? action : undefined;
+  const reaction = active?.kind === "foul" && active.target === playerId ? "fall"
+    : teammate && (active?.kind === "celebration" || active?.kind === "goal") ? "team_celebration" : undefined;
+  return characterAnimation(motion, ms, playerAnimation(active, ms, playerId),
+    active && reaction ? actionLayer(active, reaction, ms, null) : undefined, previous);
 }
 
-export function playerFacing(player: PlayerPosition, action?: ScriptAction) {
-  // Sahnenin mevcut iki parametreli cagrisi icin imza korunur.
-  void action;
+export function playerFacing(player: PlayerPosition, _action?: ScriptAction) {
+  void _action;
   return player.facing;
 }
 
-function strikeTime(action: ScriptAction) {
-  const impact = impactAt(action.kind);
-  if (impact !== null && action.windupMs !== undefined && action.windupMs > 0) return action.t + action.windupMs;
-  return impact === null ? undefined : action.t + action.duration * impact;
-}
-
-export function playerLift(action: ScriptAction | undefined, ms: number): number {
-  return action?.kind === "header" ? headerLift(ms - strikeTime(action)!) : 0;
+export function officialAnimation(action: ScriptAction | undefined, ms: number) {
+  const signal = action?.kind === "offside" ? "offside" : action?.kind === "yellow_card" || action?.kind === "red_card"
+    ? action.kind : action?.kind === "kickoff" || action?.kind === "half_time" || action?.kind === "full_time" ? "whistle" : undefined;
+  return action && signal ? actionLayer(action, signal, ms, null) : undefined;
 }
 
 const groundPasses = new Set(["kickoff", "pass", "free_kick", "long_ball", "corner"]);
 
-export function ballRelease(script: MatchScript, action?: ScriptAction, withPlayerLift = false) {
-  if (!action?.ball || !action.actor || (!isStrike(action.kind) && action.kind !== "tackle" && action.kind !== "interception")) return;
+export function ballRelease(script: MatchScript, action?: ScriptAction, withRootMotion = false) {
+  if (!action?.ball || !action.actor || (!isStrike(action.kind) && action.kind !== "tackle" && action.kind !== "interception" && action.kind !== "save")) return;
   const ms = strikeTime(action);
   if (ms === undefined) return;
   const player = positionsAt(script, ms).players[action.actor];
   if (!player || (action.windupMs !== undefined && Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
-  const pose = playerPose(action, ms, player);
-  const facing = playerFacing(player, action);
-  // Temas noktası yeni karakterin iskeletinden (K-1): sağ krampon ucu ya da alın; gövde ölçüleri oyuncuya göre.
-  const { point, forward: normal } = contactPoint(action.kind === "header" ? "head" : "foot", bodyFor(action.actor), pose);
+  const animation = characterAnimation(player, ms, action);
+  const part = action.kind === "header" ? "head" : action.kind === "save" ? "hands" : "foot";
+  const { point, forward: normal } = animationContact(part, bodyFor(action.actor), animation);
+  const facing = player.facing;
   // Topun merkezi, temas yüzeyinin önünde bir top yarıçapı kadar.
   const forward = point.z + normal.z * BALL_RADIUS;
   const lateral = point.x + normal.x * BALL_RADIUS;
@@ -96,8 +57,8 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withPlay
     contact: {
       x: player.x + forward * Math.cos(facing) + lateral * Math.sin(facing),
       y: player.y + forward * Math.sin(facing) - lateral * Math.cos(facing),
-      z: action.kind === "header" && action.ball.shot ? action.ball.shot.startZ
-        : Math.max(0, height + (withPlayerLift ? playerLift(action, ms) : 0) - BALL_RADIUS),
+      z: part === "head" && !withRootMotion && action.ball.shot ? action.ball.shot.startZ
+        : Math.max(0, height - BALL_RADIUS - (!withRootMotion && part === "head" ? 0.42 : 0)),
     },
   };
 }
@@ -112,6 +73,21 @@ export function stagedBallAt(
   if (action && (action.kind === "miss" || action.kind === "penalty_missed")) {
     const stop = actionAt(script, action.t - 0.000001)?.ball?.shot?.stop;
     if (stop) return { ...stop, z: 0 };
+  }
+  if (action?.kind === "save" && !action.ball && action.actor && ms >= action.t && ms < action.t + action.duration) {
+    const contact = strikeTime(action)!;
+    const frame = positionsAt(script, ms).players[action.actor];
+    if (frame) {
+      const { point } = animationContact("hands", bodyFor(action.actor), characterAnimation(frame, ms, action));
+      const weight = smoothWeight((ms - contact + 200) / 200) *
+        smoothWeight((action.t + action.duration - ms) / 200);
+      const yaw = frame.facing;
+      return {
+        x: original.x + (frame.x + point.z * Math.cos(yaw) + point.x * Math.sin(yaw) - original.x) * weight,
+        y: original.y + (frame.y + point.z * Math.sin(yaw) - point.x * Math.cos(yaw) - original.y) * weight,
+        z: original.z + (Math.max(0, point.y - BALL_RADIUS) - original.z) * weight,
+      };
+    }
   }
   const ball = action?.ball;
   if (action && ball?.shot && ms >= action.t && ms <= action.t + action.duration) {

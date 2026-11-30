@@ -5,7 +5,8 @@ import { BODY_RANGE, bodyFor, characterConfigFor, clampBody, NEUTRAL_BODY } from
 import { BIND, BONE_NAMES, H, RATIO, REGION, type Region } from "./dims";
 import { characterGeometry, colorsFor, createCharacter } from "./factory";
 import { regionPalette, ROUGHNESS } from "./materials";
-import { contactPoint } from "./pose";
+import { animationContact } from "./animation-contact";
+import { neutralAnimation } from "./animation-controller";
 import { createRig } from "./rig";
 
 const within = (actual: number, ratio: number, tolerance = 0.1) => {
@@ -171,23 +172,23 @@ describe("CharacterMaterials ve fabrika", () => {
 });
 
 describe("Temas noktası", () => {
-  const kick = { hipR: -1.0, kneeR: 0.1 };
+  const kick = neutralAnimation("shot", 0.48);
 
   it("kemik ölçeklemesi uygulanınca ayak temas noktası ölçeğe göre yer değiştirir", () => {
-    const base = contactPoint("foot", NEUTRAL_BODY, kick).point;
-    const taller = contactPoint("foot", { ...NEUTRAL_BODY, height: 1.05 }, kick).point;
+    const base = animationContact("foot", NEUTRAL_BODY, kick).point;
+    const taller = animationContact("foot", { ...NEUTRAL_BODY, height: 1.05 }, kick).point;
     expect(taller.z).toBeCloseTo(base.z * 1.05, 6);
     expect(taller.y).toBeCloseTo(base.y * 1.05, 6);
-    const longLegs = contactPoint("foot", { ...NEUTRAL_BODY, legLength: 1.05 }, kick).point;
+    const longLegs = animationContact("foot", { ...NEUTRAL_BODY, legLength: 1.05 }, kick).point;
     expect(longLegs.z).toBeGreaterThan(base.z);
   });
 
   it("duruşta ayak ucu zeminde ve önde; kafa noktası baş hizasında", () => {
-    const foot = contactPoint("foot", NEUTRAL_BODY, {}).point;
+    const foot = animationContact("foot", NEUTRAL_BODY, neutralAnimation("idle", 0)).point;
     expect(foot.y).toBeGreaterThan(0);
     expect(foot.y).toBeLessThan(0.12);
     expect(foot.z).toBeGreaterThan(0.15);
-    const head = contactPoint("head", NEUTRAL_BODY, {}).point;
+    const head = animationContact("head", NEUTRAL_BODY, neutralAnimation("idle", 0)).point;
     within(head.y, 1 - RATIO.headHeight / 2, 0.05);
   });
 });

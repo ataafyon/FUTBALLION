@@ -1,5 +1,8 @@
 import { positionsAt } from "@futballion/match-motion";
-import { ballRelease, playerLift, playerPose, stagedBallAt, stagedBallSpin } from "../../live-match/lib/staging";
+import { applyCharacterAnimation, characterAnimation } from "../character/animation-controller";
+import { NEUTRAL_BODY } from "../character/config";
+import { createRig } from "../character/rig";
+import { ballRelease, stagedBallAt, stagedBallSpin } from "../../live-match/lib/staging";
 import { DEMO_SCRIPT } from "@futballion/match-script";
 import type { ActionKind } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
@@ -104,7 +107,9 @@ describe("hareket ve temas", () => {
     const at = (time: number) => stagedBallAt(DEMO_SCRIPT, action, time, positionsAt(DEMO_SCRIPT, time).ball, release);
     const preparation = release.ms - 115;
     const player = positionsAt(DEMO_SCRIPT, preparation).players[action.actor!]!;
-    expect(playerPose(action, preparation, player).hipR).toBeGreaterThan(0);
+    const { bones } = createRig();
+    applyCharacterAnimation(bones, NEUTRAL_BODY, characterAnimation(player, preparation, action));
+    expect(bones.thigh_r.rotation.x).toBeGreaterThan(0);
     expect(at(release.ms)).toEqual(release.contact);
     expect(at(release.ms + 1)).not.toEqual(release.contact);
     const flight = action.t + action.duration - release.ms;
@@ -119,8 +124,10 @@ describe("hareket ve temas", () => {
   it("havada topu döndürür ve kafa vuruşunu zıplama zirvesine denk getirir", () => {
     const action = DEMO_SCRIPT.actions.find(({ kind }) => kind === "header")!;
     const release = ballRelease(DEMO_SCRIPT, action, true)!;
-    expect(playerLift(action, release.ms)).toBeGreaterThan(0.4);
-    expect(playerLift(action, release.ms + 270)).toBe(0);
+    const { bones } = createRig();
+    const player = positionsAt(DEMO_SCRIPT, release.ms).players[action.actor!]!;
+    applyCharacterAnimation(bones, NEUTRAL_BODY, characterAnimation(player, release.ms, action));
+    expect(bones.root.position.y).toBeGreaterThan(0.4);
     expect(release.contact.z).toBeGreaterThan(ballRelease(DEMO_SCRIPT, action)!.contact.z);
     expect(stagedBallSpin(action, release.ms, release)).toEqual({ x: 0, y: 0, z: 0 });
     expect(stagedBallSpin(action, release.ms + 100, release).y).toBeGreaterThan(0);
