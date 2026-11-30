@@ -17,9 +17,7 @@ function sceneTags(file: string) {
 it("saha çizgilerini zeminin tek mesh'inde tutar", () => {
   const field = sceneTags("./Field.tsx");
   expect(field("FootballPitch")).toHaveLength(1);
-  const planes = field("planeGeometry");
-  expect(planes).toHaveLength(1);
-  expect(planes[0]!.parent.getText()).toContain("position={[0.19, 1.35, 0]}"); // Köşe bayrağı.
+  expect(field("planeGeometry")).toHaveLength(0);
   expect(field("ringGeometry")).toHaveLength(0);
   expect(field("circleGeometry")).toHaveLength(0);
 

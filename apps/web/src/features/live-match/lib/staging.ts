@@ -3,10 +3,14 @@ import { PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futba
 import { blendPose, headerLift, impactAt, keeperPose, locomotionPose, poseFor, smoothWeight } from "../../match-3d/animation";
 import { bodyFor } from "../../match-3d/character/config";
 import { contactPoint } from "../../match-3d/character/pose";
+import { goalClips, goalVisualAt } from "../../match-3d/stadium/goal/goal-playback";
 import type { MechPose } from "../../match-3d/figure/model";
 import { actionProgress } from "./clock";
 
 export const BALL_RADIUS = 0.28;
+
+export const prepareGoalStaging = (script: MatchScript) => goalClips(script, BALL_RADIUS);
+export const stagedGoalAt = goalVisualAt;
 
 export function playerAnimation(action: ScriptAction | undefined, ms: number, playerId: string) {
   return action?.actor === playerId && ms >= action.t && ms < action.t + action.duration
