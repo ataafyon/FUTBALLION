@@ -7,8 +7,7 @@ import { signIn, signUp } from "../lib/actions";
 import { validateSignIn, validateSignUp, type FieldErrors } from "../lib/validation";
 
 const fields = {
-  displayName: { label: "Menajer adı", type: "text", autoComplete: "nickname" },
-  email: { label: "E-posta", type: "email", autoComplete: "email" },
+  username: { label: "Kullanıcı adı", type: "text", autoComplete: "username" },
   password: { label: "Şifre", type: "password", autoComplete: "current-password" },
   confirmPassword: { label: "Şifre tekrar", type: "password", autoComplete: "new-password" },
 } as const;
@@ -18,13 +17,12 @@ const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus
 export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
   const router = useRouter();
   const isSignUp = mode === "signUp";
-  const title = isSignUp ? "Kayıt ol" : "Giriş yap";
+  const title = isSignUp ? "Üye ol" : "Giriş yap";
   const fieldNames: (keyof typeof fields)[] = isSignUp
-    ? ["displayName", "email", "password", "confirmPassword"]
-    : ["email", "password"];
+    ? ["username", "password", "confirmPassword"]
+    : ["username", "password"];
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string>();
-  const [submitMessage, setSubmitMessage] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -33,17 +31,15 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
 
     const form = event.currentTarget;
     const data = new FormData(form);
-    const email = String(data.get("email") ?? "").trim();
+    const username = String(data.get("username") ?? "");
     // Şifreler kırpılmaz: kullanıcı ne yazdıysa şifresi odur.
     const password = String(data.get("password") ?? "");
-    const displayName = String(data.get("displayName") ?? "").trim();
     const confirmPassword = String(data.get("confirmPassword") ?? "");
     const fieldErrors = isSignUp
-      ? validateSignUp({ email, password, displayName, confirmPassword })
-      : validateSignIn({ email, password });
+      ? validateSignUp({ username, password, confirmPassword })
+      : validateSignIn({ username, password });
 
     setSubmitError(undefined);
-    setSubmitMessage(undefined);
     setErrors(fieldErrors);
     const firstInvalidField = fieldNames.find((name) => fieldErrors[name]);
     if (firstInvalidField) {
@@ -53,13 +49,26 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
 
     setSubmitting(true);
     try {
-      const result = isSignUp ? await signUp(email, password, displayName) : await signIn(email, password);
+      if (isSignUp) {
+        const key = "futballion:registration-attempt";
+        const now = Date.now();
+        const remaining = 60_000 - (now - Number(window.localStorage.getItem(key)));
+        if (remaining > 0) {
+          setSubmitError(`Yeni başvuru için ${Math.ceil(remaining / 1000)} saniye bekle.`);
+          return;
+        }
+        window.localStorage.setItem(key, String(now));
+      }
+      const result = isSignUp
+        ? await signUp({ username, password, confirmPassword })
+        : await signIn(username, password);
       if (result.error) {
         setSubmitError(result.error);
-      } else if (result.message) {
-        setSubmitMessage(result.message);
-      } else {
-        router.push(isSignUp ? "/kulup-kur" : "/kulup");
+      } else if (result.fields) {
+        setErrors(result.fields);
+      } else if (result.destination) {
+        router.replace(result.destination);
+        router.refresh();
       }
     } catch {
       setSubmitError("İşlem tamamlanamadı. Lütfen tekrar dene.");
@@ -97,11 +106,6 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
             {submitError}
           </p>
         )}
-        {submitMessage && (
-          <p role="status" className="rounded-lg bg-brand-deep/40 px-3 py-2.5 text-sm text-brand-silver">
-            {submitMessage}
-          </p>
-        )}
         <button
           type="submit"
           disabled={submitting}
@@ -113,7 +117,7 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
       <p className="mt-4 text-center text-sm">
         {isSignUp ? "Zaten hesabın var mı?" : "Hesabın yok mu?"}{" "}
         <Link href={isSignUp ? "/giris" : "/kayit"} className={`rounded font-semibold text-brand-lime underline underline-offset-4 ${focusClass}`}>
-          {isSignUp ? "Giriş yap" : "Kayıt ol"}
+          {isSignUp ? "Giriş yap" : "Üye ol"}
         </Link>
       </p>
     </section>
