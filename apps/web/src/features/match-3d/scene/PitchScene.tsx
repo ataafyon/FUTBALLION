@@ -6,6 +6,7 @@ import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, SRGBColorSp
 import { BROADCAST_FOV, BROADCAST_POSITION, MOBILE_BROADCAST_FOV, mobileBroadcastPosition } from "../camera/camera-path";
 import { pitchPixelRatio } from "../quality/render-quality";
 import type { MowingPattern } from "../stadium/pitch/grass";
+import type { PerimeterConfig } from "../stadium/perimeter/Perimeter";
 import { Field, type SceneColors } from "./Field";
 import { FollowShadow } from "./FollowShadow";
 import { pitchOrigin } from "./geometry";
@@ -52,12 +53,13 @@ function CameraLens({ portrait }: { portrait: boolean }) {
 
 const FLOODLIGHTS = [[-64, 18, -45], [64, 18, 45], [-64, 18, 45], [64, 18, -45]] as const;
 
-export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, animate = children != null, className = "aspect-[16/10] w-full" }: {
+export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, perimeter, animate = children != null, className = "aspect-[16/10] w-full" }: {
   children?: ReactNode | ((colors: SceneColors, mobile: boolean) => ReactNode);
   lowQuality?: boolean;
   ultra?: boolean;
   pattern?: MowingPattern;
   teamColors?: readonly [string, string];
+  perimeter?: PerimeterConfig;
   animate?: boolean;
   className?: string;
 }) {
@@ -107,7 +109,7 @@ export function PitchScene({ children, lowQuality, ultra = false, pattern, teamC
               intensity={simplified ? 1.2 : 0.55} />
           ))}
           <group position={pitchOrigin}>
-            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} />
+            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} perimeter={perimeter} />
             <Field colors={colors} lowQuality={simplified} ultra={ultra} pattern={pattern} />
             <PlayerMeshes lowQuality={simplified} shadowColor={colors.charcoal}>
               {typeof children === "function" ? children(colors, mobile) : children}
