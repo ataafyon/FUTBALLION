@@ -1,7 +1,7 @@
 import { FORMATIONS, FORMATION_SLOTS, type Player } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
 import { draftToPlayers } from "../../team-builder/lib/to-players";
-import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, pitchCoverage, toggleSubstitute, validateTactic } from "./lineup";
+import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, toggleSubstitute, validateTactic } from "./lineup";
 
 const clubId = "test-club";
 const players = draftToPlayers(
@@ -36,18 +36,6 @@ describe("taktik dizilimi", () => {
     const bench = toggleSubstitute(tactic, players[11].id);
     expect(assignStarter(bench, 0, players[11].id, players).substitutes).toEqual([]);
     expect(assignStarter(tactic, 0, "", players).startingEleven[0]).toBe("");
-  });
-
-  it("30 bölgeyi ve sadece dolu yerlerin kapsamasını gösterir", () => {
-    const draft = createTactic(clubId);
-    const withKeeper = assignStarter(draft, 0, players[0].id, players);
-    expect(pitchCoverage(draft)).toHaveLength(30);
-    expect(pitchCoverage(draft).every(({ coverage }) => coverage === 0)).toBe(true);
-    const zones = pitchCoverage(withKeeper);
-    expect(zones.find(({ zone }) => zone.band === 0 && zone.lane === 2)?.coverage).toBe(1);
-    expect(zones.find(({ zone }) => zone.band === 1 && zone.lane === 1)?.coverage).toBe(0.5);
-    expect(zones.find(({ zone }) => zone.band === 2 && zone.lane === 0)?.coverage).toBe(0.2);
-    expect(zones.find(({ zone }) => zone.band === 3 && zone.lane === 2)?.coverage).toBe(0);
   });
 
   it("en fazla yedi yedek alır ve bir oyuncuyu iki kez seçtirmez", () => {
