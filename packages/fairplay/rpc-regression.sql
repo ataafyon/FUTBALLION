@@ -14,8 +14,21 @@ declare
   auction uuid;
   flag text;
 begin
-  insert into auth.users(id, raw_app_meta_data) values
-    (seller, '{}'), (buyer, '{}'), (duplicate_device, '{}'), (administrator, '{"role":"admin"}');
+  if has_function_privilege('authenticated', 'public.join_world(text,jsonb,jsonb)', 'EXECUTE')
+    or has_function_privilege('authenticated', 'public.join_world_fairplay(text,jsonb,jsonb,uuid,text)', 'EXECUTE')
+    or not has_function_privilege('service_role', 'public.join_world_fairplay(text,jsonb,jsonb,uuid,text)', 'EXECUTE') then
+    raise exception 'Dünyaya katılım RPC izinleri hatalı.';
+  end if;
+
+  insert into auth.users(id, email, raw_user_meta_data, raw_app_meta_data) values
+    (seller, 'fairplay_seller@uye.futballion.invalid', '{"username":"fairplay_seller"}', '{}'),
+    (buyer, 'fairplay_buyer@uye.futballion.invalid', '{"username":"fairplay_buyer"}', '{}'),
+    (duplicate_device, 'fairplay_duplicate@uye.futballion.invalid', '{"username":"fairplay_duplicate"}', '{}'),
+    (administrator, 'fairplay_admin@uye.futballion.invalid', '{"username":"fairplay_admin"}', '{"role":"admin"}');
+  if to_regprocedure('public.is_approved()') is not null then
+    update public.profiles set approval_status = 'approved'
+      where id in (seller, buyer, duplicate_device, administrator);
+  end if;
   perform public.record_fairplay_session(seller, repeat('a',64), repeat('b',64));
   perform public.record_fairplay_session(buyer, repeat('c',64), repeat('b',64));
   perform public.record_fairplay_session(duplicate_device, repeat('a',64), null);
@@ -28,7 +41,7 @@ begin
     values (world, league, 'Güney Yeli', 'GNY', '{}', '{}', '{}', buyer, 100000) returning id into second_club;
 
   begin
-    perform public.join_world('TESTFP', '{}', '[]', duplicate_device, repeat('a',64));
+    perform public.join_world_fairplay('TESTFP', '{}', '[]', duplicate_device, repeat('a',64));
     raise exception 'Aynı cihazla ikinci kulüp engellenmedi.';
   exception when sqlstate 'P2001' then
     if sqlerrm <> 'Bu cihazdan bu dünyada zaten bir kulüp kurulmuş.' then raise; end if;

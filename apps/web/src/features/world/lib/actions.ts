@@ -101,7 +101,7 @@ export async function joinWorld(inviteCode: string, payload: ReturnType<typeof b
   return runWorldAction(async (_supabase, managerId) => {
     const device = await recordFairplaySession(managerId).catch(() => null);
     if (!device) return { error: "Cihaz doğrulanamadı. Çerezlerin açık olduğundan emin ol ve tekrar dene." };
-    const { data, error } = await getSupabaseAdminClient().rpc("join_world", {
+    const { data, error } = await getSupabaseAdminClient().rpc("join_world_fairplay", {
       ...payload, p_invite_code: code, p_manager: managerId, p_device: device,
     });
     if (error) return rpcError(error);
