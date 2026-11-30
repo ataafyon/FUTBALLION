@@ -259,10 +259,11 @@ create or replace function public.finish_segmented_matchday(
 returns boolean language plpgsql security definer set search_path = ''
 as $$
 declare
+  fixture public.fixtures;
   checkpoint jsonb;
   updated integer;
 begin
-  perform 1 from public.fixtures where id = target_fixture and result is null for update;
+  select * into fixture from public.fixtures where id = target_fixture and result is null for update;
   if not found then return false; end if;
 
   select s.state into checkpoint from public.fixture_segments s
@@ -274,17 +275,25 @@ begin
       and s.published_at + interval '4 minutes' <= statement_timestamp();
   if not found then return false; end if;
 
-  -- Maç başladıktan sonra transfer olan oyuncunun maç etkileri kendi kaydına işlenir.
-  update public.players p set condition = s.condition, injury = s.injury,
-      suspension_matches = s.suspension_matches, yellow_cards = s.yellow_cards
-    from jsonb_to_recordset(player_states) as s(
-      id uuid, condition smallint, injury jsonb, suspension_matches smallint, yellow_cards smallint
-    )
-    where p.id = s.id and exists (
-      select 1 from jsonb_array_elements(
-        (checkpoint #> '{home,players}') || (checkpoint #> '{away,players}')
-      ) as roster where roster->>'id' = p.id::text
-    );
+  -- Maç sırasında işlenen antrenman seansının kondisyon ve sakatlık etkisi korunur
+  -- (20261201180000_saatli_antrenman). Maç başladıktan sonra transfer olan oyuncunun
+  -- maç etkileri de kendi kaydına işlenir.
+  perform 1 from public.training_schedules where club_id in (fixture.home_club_id, fixture.away_club_id)
+    order by club_id for update;
+  update public.players p
+  set condition = case when s.condition_change is null then s.condition
+      else greatest(0, least(100, p.condition + s.condition_change)) end,
+    injury = case when coalesce((s.injury->>'matchesRemaining')::integer, 0) >=
+        coalesce((p.injury->>'matchesRemaining')::integer, 0) then nullif(s.injury, 'null'::jsonb)
+      when coalesce(p.injury, 'null'::jsonb) is distinct from coalesce(roster->'injury', 'null'::jsonb)
+        then p.injury
+      else nullif(s.injury, 'null'::jsonb)
+    end,
+    suspension_matches = s.suspension_matches, yellow_cards = s.yellow_cards
+  from jsonb_to_recordset(player_states) as s(
+    id uuid, condition smallint, condition_change smallint, injury jsonb, suspension_matches smallint, yellow_cards smallint
+  ), jsonb_array_elements((checkpoint #> '{home,players}') || (checkpoint #> '{away,players}')) as roster
+  where p.id = s.id and roster->>'id' = p.id::text;
   get diagnostics updated = row_count;
   if updated <> jsonb_array_length(player_states) then
     raise exception 'Maçın oyuncu durumları kaydedilemedi.';
