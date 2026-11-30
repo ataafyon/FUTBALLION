@@ -17,6 +17,7 @@ type DueFixtureRow = {
   away_club_id: string;
   seed: number;
   result: null;
+  two_halves?: boolean;
   previous: Checkpoint | null;
   home_change: SegmentIntervention | null;
   away_change: SegmentIntervention | null;
@@ -25,16 +26,18 @@ type DueFixtureRow = {
 export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
   let usesSessions = true;
   return {
-    async nextDue(now) {
-      const { data, error } = await client.rpc("next_due_matchday_segment", { cutoff: now })
+    async nextDue(now, fixtureId) {
+      const { data, error } = await client.rpc("next_due_matchday_segment", { cutoff: now, ...(fixtureId && { target_fixture: fixtureId }) })
         .maybeSingle()
         .overrideTypes<DueFixtureRow, { merge: false }>();
+      if (fixtureId && error?.code === "PGRST202") return null;
       if (error) throw error;
       if (!data) return null;
       return {
         id: data.id, leagueId: data.league_id, season: data.season, round: data.round,
         kickoffAt: data.kickoff_at, homeClubId: data.home_club_id, awayClubId: data.away_club_id,
         seed: data.seed, result: data.result,
+        twoHalves: data.two_halves,
         previous: data.previous ?? undefined,
         homeChange: data.home_change ?? undefined,
         awayChange: data.away_change ?? undefined,
@@ -71,12 +74,20 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       } : undefined;
       return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic };
     },
-    async saveSegment(id, segment, state, events) {
+    async saveSegment(id, segment, state, events, broadcast) {
       const { data, error } = await client.rpc("save_matchday_segment", {
         target_fixture: id, target_segment: segment, segment_state: state, segment_events: events,
+        ...(broadcast && { broadcast }),
       });
       if (error) throw error;
       return data === true;
+    },
+    async secondHalfStarted(id) {
+      const { data, error } = await client.from("fixture_segments").select("duration_ms")
+        .eq("fixture_id", id).eq("segment", 2).maybeSingle();
+      if (error?.code === "42703") return false;
+      if (error) throw error;
+      return data !== null;
     },
     async saveMatch(id, result, players) {
       const { data, error } = await client.rpc("finish_segmented_matchday", {
