@@ -30,6 +30,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
   const script = useMemo(() => source.matchId === "demo" ? placeDemoLineups(source) : source, [source]);
   const clock = useMatchClock(script, { startAt, serverNow });
   const elapsedMs = clock.waiting ? -1 : clock.position;
+  const pausedPosition = clock.playing && !clock.waiting ? undefined : elapsedMs;
   const frame = matchFrame(script, elapsedMs);
   const [mode, setMode] = useState<CameraMode>("broadcast");
   const quality = useQualityPreference();
@@ -54,7 +55,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref }: {
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
-        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…

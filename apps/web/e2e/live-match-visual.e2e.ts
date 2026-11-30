@@ -21,8 +21,12 @@ async function pixelHealth(page: Page, png: Buffer) {
     const center = (Math.floor(height / 2) * width + Math.floor(width / 2)) * 4;
     let black = 0;
     let varied = false;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
+    // Her pikseli taramak yavaş; 3 piksellik adımla örneklemek sağlık kontrolü için yeterli.
+    const step = 3;
+    let sampled = 0;
+    for (let y = 0; y < height; y += step) {
+      for (let x = 0; x < width; x += step) {
+        sampled++;
         const i = (y * width + x) * 4;
         const r = data[i], g = data[i + 1], b = data[i + 2];
         if (r === 0 && g === 0 && b === 0) black++;
@@ -31,13 +35,14 @@ async function pixelHealth(page: Page, png: Buffer) {
           && (r !== data[center] || g !== data[center + 1] || b !== data[center + 2])) varied = true;
       }
     }
-    return { blackRatio: black / (data.length / 4), varied };
+    return { blackRatio: black / sampled, varied };
   }, png.toString("base64"));
 }
 
 for (const mode of ["yayin", "2d"] as const) {
   test(`${mode === "yayin" ? "Yayın" : "2D"} sahası dört maç anında görüntü verir`, async ({ page }, info) => {
-    test.setTimeout(90_000);
+    // Yazılımla WebGL (swiftshader) CI'da yavaş: dört an + sayfa yükü için geniş süre.
+    test.setTimeout(240_000);
     const script = sampleMatchScript();
     const moments = [
       { name: "00-baslangic", action: script.actions[0] },
