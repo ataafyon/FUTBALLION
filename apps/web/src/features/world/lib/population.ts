@@ -3,6 +3,28 @@ import { MATCH_TIMEZONE, type Club, type Fixture, type Player } from "@futballio
 import { ECONOMY_BALANCE } from "@futballion/economy";
 import { generateWorldBots } from "@futballion/worldgen";
 
+/** Bot oyuncusunun veritabanı satırı. Rol de yazılır; yoksa tetikleyici her bek/kanadı CB/CM/ST yapar. */
+export function toPlayerRow(player: Player) {
+  return {
+    club_id: player.clubId,
+    first_name: player.firstName,
+    last_name: player.lastName,
+    position: player.position,
+    role: player.role,
+    age: player.age,
+    shirt_number: player.shirtNumber,
+    appearance: player.appearance,
+    attributes: player.attributes,
+    condition: player.condition,
+    morale: player.morale,
+    injury: player.injury,
+    suspension_matches: player.suspensionMatches,
+    yellow_cards: player.yellowCards,
+    salary: player.salary,
+    contract_years: player.contractYears,
+  };
+}
+
 export interface WorldPopulationWriter {
   insertClubs(clubs: readonly Club[]): Promise<ReadonlyMap<string, string>>;
   insertPlayers(players: readonly Player[]): Promise<void>;
