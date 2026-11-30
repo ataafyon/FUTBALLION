@@ -24,11 +24,10 @@ begin
     (seller, 'fairplay_seller@uye.futballion.invalid', '{"username":"fairplay_seller"}', '{}'),
     (buyer, 'fairplay_buyer@uye.futballion.invalid', '{"username":"fairplay_buyer"}', '{}'),
     (duplicate_device, 'fairplay_duplicate@uye.futballion.invalid', '{"username":"fairplay_duplicate"}', '{}'),
-    (administrator, 'fairplay_admin@uye.futballion.invalid', '{"username":"fairplay_admin"}', '{"role":"admin"}');
-  if to_regprocedure('public.is_approved()') is not null then
-    update public.profiles set approval_status = 'approved'
-      where id in (seller, buyer, duplicate_device, administrator);
-  end if;
+    (administrator, 'fairplay_admin@uye.futballion.invalid', '{"username":"fairplay_admin"}', '{}');
+  update public.profiles set approval_status = 'approved'
+    where id in (seller, buyer, duplicate_device, administrator);
+  update public.profiles set is_admin = true where id = administrator;
   perform public.record_fairplay_session(seller, repeat('a',64), repeat('b',64));
   perform public.record_fairplay_session(buyer, repeat('c',64), repeat('b',64));
   perform public.record_fairplay_session(duplicate_device, repeat('a',64), null);
