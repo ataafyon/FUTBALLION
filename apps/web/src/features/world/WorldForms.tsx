@@ -1,3 +1,4 @@
+import { FairplayReviews } from "../transfers/FairplayReviews";
 import { WaitlistCard, WorldEntryForms } from "./WorldEntryForms";
 import { loadWaitlist } from "./lib/actions";
 
@@ -15,6 +16,7 @@ export async function WorldForms() {
         />
       ))}
       <WorldEntryForms />
+      <FairplayReviews />
     </div>
   );
 }

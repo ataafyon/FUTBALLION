@@ -1,6 +1,7 @@
 "use server";
 
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { recordFairplaySession } from "./fairplay-session";
 import { authErrorMessage } from "./errors";
 import { validateSignIn, validateSignUp } from "./validation";
 
@@ -18,8 +19,10 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   const { email: emailError, password: passwordError } = validateSignIn({ email, password });
   if (emailError || passwordError) return { error: emailError ?? passwordError };
 
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  return error ? { error: authErrorMessage(error.code) } : {};
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) return { error: authErrorMessage(error.code) };
+  await recordFairplaySession(data.user.id).catch(() => null);
+  return {};
 }
 
 export async function signUp(email: string, password: string, displayName: string): Promise<AuthResult> {
@@ -36,6 +39,7 @@ export async function signUp(email: string, password: string, displayName: strin
     options: { data: { display_name: displayName.trim() } },
   });
   if (error) return { error: authErrorMessage(error.code) };
+  if (data.user && data.session) await recordFairplaySession(data.user.id).catch(() => null);
   if (!data.session) {
     return { message: "Giriş yapmak için e-posta adresini gelen kutundaki bağlantıdan doğrula." };
   }

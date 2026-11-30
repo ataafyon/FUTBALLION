@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ensureFairplayDevice } from "../lib/fairplay-device";
 import { signIn, signUp } from "../lib/actions";
 import { validateSignIn, validateSignUp, type FieldErrors } from "../lib/validation";
 
@@ -53,6 +54,7 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
 
     setSubmitting(true);
     try {
+      ensureFairplayDevice();
       const result = isSignUp ? await signUp(email, password, displayName) : await signIn(email, password);
       if (result.error) {
         setSubmitError(result.error);
@@ -110,6 +112,14 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
           {submitting ? "Gönderiliyor…" : title}
         </button>
       </form>
+      <details className="mt-4 text-sm text-brand-silver">
+        <summary className="cursor-pointer text-brand-lime">Adil oyun ve gizlilik</summary>
+        <p className="mt-2">
+          Girişte ve kulüp kurarken, tarayıcının bir yıl sakladığı rastgele cihaz kimliğinin ve ağ önekinin anahtarlı özetini alırız.
+          Ham IP adresi ve cihaz kimliği adil oyun tablosuna yazılmaz. Özetleri son kayıttan 90 gün sonra sileriz.
+          Yetkili yöneticiler şüpheli kulüp eşleşmelerini ve teklifleri inceleyebilir.
+        </p>
+      </details>
       <p className="mt-4 text-center text-sm">
         {isSignUp ? "Zaten hesabın var mı?" : "Hesabın yok mu?"}{" "}
         <Link href={isSignUp ? "/giris" : "/kayit"} className={`rounded font-semibold text-brand-lime underline underline-offset-4 ${focusClass}`}>
