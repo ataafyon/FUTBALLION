@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { simulateMatch } from "@futballion/engine";
+import { createRng, simulateMatch } from "@futballion/engine";
 import { positionsAt } from "@futballion/match-motion";
 import { actionAt, DEMO_SCRIPT, type ScriptAction } from "@futballion/match-script";
 import { AWAY_TEAM, HOME_TEAM } from "../../demo-match/sample-teams";
 import { prepareMatchScript } from "../../live-match-data/script";
-import { ballRelease, playerFacing, stagedBallAt } from "../../live-match/lib/staging";
-import { advanceCameraFrame, getCameraPose, smoothCameraPose, type CameraFrame, type CameraMode, type CameraVector } from "./camera-path";
+import { PerspectiveCamera, Vector3 } from "three";
+import { BALL_RADIUS, ballRelease, playerFacing, stagedBallAt } from "../../live-match/lib/staging";
+import { advanceCameraFrame, BROADCAST_FOV, BROADCAST_POSITION, getCameraPose, MOBILE_BROADCAST_FOV, mobileBroadcastPosition, smoothCameraPose, type CameraFrame, type CameraMode, type CameraVector } from "./camera-path";
 
 const ball = { x: 52.5, y: 34 };
 const action: ScriptAction = {
@@ -14,11 +15,10 @@ const action: ScriptAction = {
 };
 
 describe("kamera yolu", () => {
-  it("yayında yandan takip eder ve merkezdeki küçük hareketleri yok sayar", () => {
+  it("yayında topu merkezleyerek yumuşak takip eder", () => {
     const first = getCameraPose("broadcast", ball);
     const next = getCameraPose("broadcast", { x: 72.5, y: 40 });
-    expect(first.position).toEqual([0, 21, 41]);
-    expect(getCameraPose("broadcast", { x: 51, y: 36 })).toEqual(first);
+    expect(first.position).toEqual(BROADCAST_POSITION);
     expect(next.target[0]).toBeGreaterThan(15);
 
     const partial = smoothCameraPose(first, next, 0.1);
@@ -38,11 +38,10 @@ describe("kamera yolu", () => {
     expect(current.target[0]).toBeCloseTo(next.target[0], 3);
   });
 
-  it.each(["shot", "header", "goal"] as const)("%s sırasında hücum yönüne bakar ve yumuşak yaklaşır", (kind) => {
+  it.each(["shot", "header", "goal"] as const)("%s sırasında hedefe bakar ve yumuşak yaklaşır", (kind) => {
     const normal = getCameraPose("broadcast", ball);
-    const zoom = getCameraPose("broadcast", ball, { ...action, kind });
+    const zoom = getCameraPose("broadcast", ball, { ...action, kind, ball: { from: ball, to: { x: 62, y: 34 }, height: 0 } });
     expect(zoom.target[0]).toBeGreaterThan(normal.target[0]);
-    expect(getCameraPose("broadcast", ball, { ...action, kind, side: "away" }).target[0]).toBeLessThan(0);
     expect(zoom.position[1]).toBeLessThan(normal.position[1]);
     const partial = smoothCameraPose(normal, zoom, 1 / 60);
     expect(partial.position[1]).toBeGreaterThan(zoom.position[1]);
@@ -52,6 +51,26 @@ describe("kamera yolu", () => {
   it("sakin top dolaşımında geniş yayın açısını korur", () => {
     expect(getCameraPose("broadcast", ball, { ...action, kind: "pass", highlight: false }))
       .toEqual(getCameraPose("broadcast", ball));
+  });
+
+  it.each(["home", "away"] as const)("%s ceza sahasında şutu ve iki kale direğini gösterir", (side) => {
+    const goalX = side === "home" ? 105 : 0;
+    const shooter = { x: side === "home" ? 90 : 15, y: 50 };
+    const destination = { x: goalX, y: 32 };
+    const shot = { ...action, side, ball: { from: shooter, to: destination, height: 1 } };
+    const pose = getCameraPose("broadcast", shooter, shot, { actorPosition: shooter });
+    const camera = new PerspectiveCamera(MOBILE_BROADCAST_FOV, 390 / 240, 1, 300);
+    camera.position.set(...mobileBroadcastPosition(pose.position).position);
+    camera.lookAt(...pose.target);
+    camera.updateMatrixWorld();
+    for (const point of [
+      new Vector3(shooter.x - 52.5, 1.8, shooter.y - 34),
+      new Vector3(goalX - 52.5, 2.44, -3.66),
+      new Vector3(goalX - 52.5, 2.44, 3.66),
+    ]) {
+      point.project(camera);
+      expect(Math.max(Math.abs(point.x), Math.abs(point.y))).toBeLessThan(1);
+    }
   });
 
   it("kuş bakışında topun üstüne, oyuncu modunda bakış yönünün arkasına geçer", () => {
@@ -125,6 +144,66 @@ const players = teams.flatMap((team) => team.lineup.map((player, index) => ({
   id: player.id, club_id: team.id, last_name: player.name, shirt_number: index + 1, position: player.position,
 })));
 
+it.each([[1280, 720, BROADCAST_FOV, 40], [390, 240, MOBILE_BROADCAST_FOV, 18]])(
+  "%i × %i yayında topu ve oyuncuyu kadrajda tutar",
+  (width, height, fov, minimumHeight) => {
+    const camera = new PerspectiveCamera(fov, width / height, 1, 300);
+    const rng = createRng(286);
+    const heights: number[] = [];
+    let ballExtent = 0;
+    let actorExtent = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const result = simulateMatch(HOME_TEAM, AWAY_TEAM, seed);
+      const { script, isDemo } = prepareMatchScript("m" + seed, seed, result, DEMO_SCRIPT, players);
+      expect(isDemo).toBe(false);
+      const samples = Array.from({ length: 25 }, () => Math.floor(rng() * script.durationMs)).sort((a, b) => a - b);
+      let time = 0;
+      let frame: CameraFrame | undefined;
+      let lastAction: ScriptAction | undefined;
+      let release: ReturnType<typeof ballRelease>;
+      for (const sample of samples) {
+        for (;;) {
+          const next = Math.min(sample, time + 1000 / 60);
+          const delta = (next - time) / 1000;
+          time = next;
+          const action = actionAt(script, time);
+          if (action !== lastAction) release = ballRelease(script, action);
+          lastAction = action;
+          const active = action && time < action.t + action.duration ? action : undefined;
+          const motion = positionsAt(script, time);
+          const staged = stagedBallAt(script, action, time, motion.ball, release);
+          const actor = active?.actor ? motion.players[active.actor] : undefined;
+          frame = advanceCameraFrame(frame, "broadcast", staged, time, delta, active, { actorPosition: actor });
+          if (time !== sample) continue;
+
+          camera.position.set(...(fov === MOBILE_BROADCAST_FOV ? mobileBroadcastPosition(frame.pose.position).position : frame.pose.position));
+          camera.lookAt(...frame.pose.target);
+          camera.updateMatrixWorld();
+          const project = (point: { x: number; y: number }, y: number) =>
+            new Vector3(point.x - 52.5, y, point.y - 34).project(camera);
+          const projectedBall = project(staged, staged.z + BALL_RADIUS);
+          ballExtent = Math.max(ballExtent, Math.abs(projectedBall.x), Math.abs(projectedBall.y));
+          if (actor) {
+            const projectedActor = project(actor, 0.9);
+            actorExtent = Math.max(actorExtent, Math.abs(projectedActor.x), Math.abs(projectedActor.y));
+          }
+          const outfielders = script.players.filter((player) => player.role !== "GK");
+          const outfielder = (outfielders.some((player) => player.id === active?.actor) ? actor : undefined)
+            ?? outfielders.map((player) => motion.players[player.id])
+            .sort((a, b) => Math.hypot(a.x - staged.x, a.y - staged.y) - Math.hypot(b.x - staged.x, b.y - staged.y))[0];
+          heights.push(Math.abs(project(outfielder, 1.8).y - project(outfielder, 0).y) * height / 2);
+          break;
+        }
+      }
+    }
+    expect(ballExtent).toBeLessThanOrEqual(0.7);
+    expect(actorExtent).toBeLessThanOrEqual(0.7);
+    heights.sort((a, b) => a - b);
+    expect(heights[heights.length / 2]).toBeGreaterThanOrEqual(minimumHeight);
+  },
+  30_000,
+);
+
 it.each([1, 2, 3, 4, 5, 6, 7, 8])("60 FPS kamera hareket sınırları, maç tohumu %i", (seed) => {
   const result = simulateMatch(HOME_TEAM, AWAY_TEAM, seed);
   const { script, isDemo } = prepareMatchScript("m" + seed, seed, result, DEMO_SCRIPT, players);
@@ -165,8 +244,10 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])("60 FPS kamera hareket sınırları, maç tohu
       }
       const cut = mode !== "broadcast" && active?.highlight && active.kind === "celebration" && action !== lastAction;
       if (previous && !cut) {
-        positionMax = Math.max(positionMax, distance(previous.pose.position, next.pose.position));
-        targetMax = Math.max(targetMax, distance(previous.pose.target, next.pose.target));
+        const from = previous.trackingPose ?? previous.pose;
+        const to = next.trackingPose ?? next.pose;
+        positionMax = Math.max(positionMax, distance(from.position, to.position));
+        targetMax = Math.max(targetMax, distance(from.target, to.target));
       }
       frames[mode] = next;
     }
