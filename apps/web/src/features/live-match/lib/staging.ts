@@ -1,5 +1,5 @@
 import { isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
-import { PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futballion/match-script";
+import { actionAt, PLAYER_ACCELERATION, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { blendPose, headerLift, impactAt, keeperPose, locomotionPose, poseFor, smoothWeight } from "../../match-3d/animation";
 import { bodyFor } from "../../match-3d/character/config";
 import { contactPoint } from "../../match-3d/character/pose";
@@ -96,19 +96,51 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withPlay
     contact: {
       x: player.x + forward * Math.cos(facing) + lateral * Math.sin(facing),
       y: player.y + forward * Math.sin(facing) - lateral * Math.cos(facing),
-      z: Math.max(0, height + (withPlayerLift ? playerLift(action, ms) : 0) - BALL_RADIUS),
+      z: action.kind === "header" && action.ball.shot ? action.ball.shot.startZ
+        : Math.max(0, height + (withPlayerLift ? playerLift(action, ms) : 0) - BALL_RADIUS),
     },
   };
 }
 
 export function stagedBallAt(
-  _script: MatchScript,
+  script: MatchScript,
   action: ScriptAction | undefined,
   ms: number,
   original: ReturnType<typeof positionsAt>["ball"],
   release: ReturnType<typeof ballRelease>,
 ) {
-  void _script;
+  if (action && (action.kind === "miss" || action.kind === "penalty_missed")) {
+    const stop = actionAt(script, action.t - 0.000001)?.ball?.shot?.stop;
+    if (stop) return { ...stop, z: 0 };
+  }
+  const ball = action?.ball;
+  if (action && ball?.shot && ms >= action.t && ms <= action.t + action.duration) {
+    const launch = strikeTime(action) ?? action.t;
+    release ??= { ms: launch, contact: { ...ball.from, z: ball.shot.startZ } };
+    if (ms >= launch) {
+      const progress = Math.min(1, (ms - launch) / (action.t + action.duration - launch));
+      const { crossing, netImpact, arc, stop } = ball.shot;
+      const end = { ...(stop ?? ball.to), z: 0, progress: 1 };
+      const first = crossing ?? end;
+      if (progress <= first.progress) {
+        const p = progress / first.progress;
+        const from = release.contact;
+        return {
+          x: from.x + (first.x - from.x) * p,
+          y: from.y + (first.y - from.y) * p,
+          z: from.z + (first.z - from.z) * p + 4 * arc * p * (1 - p),
+        };
+      }
+      const from = netImpact && progress > netImpact.progress ? netImpact : first;
+      const to = netImpact && progress <= netImpact.progress ? netImpact : end;
+      const p = (progress - from.progress) / (to.progress - from.progress);
+      return {
+        x: from.x + (to.x - from.x) * p,
+        y: from.y + (to.y - from.y) * p,
+        z: from.z + (to.z - from.z) * p,
+      };
+    }
+  }
   if (!action?.ball || !release || ms < action.t || ms >= action.t + action.duration) return original;
   if (ms <= release.ms) {
     const start = action.windupMs === undefined ? action.t : Math.max(action.t, release.ms - 150);

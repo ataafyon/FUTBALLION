@@ -271,7 +271,10 @@ function compile(script: MatchScript) {
   let before = initial;
   let time = 0;
 
-  function advance(until: number, possession: Possession, action?: ScriptAction, upcoming?: ScriptAction) {
+  function advance(
+    until: number, possession: Possession, action?: ScriptAction, upcoming?: ScriptAction,
+    goalKickoff?: ScriptAction,
+  ) {
     const actorIndex = action?.actor === undefined ? undefined : indices.get(action.actor);
     const ownerIndex = possession.owner === undefined ? undefined : indices.get(possession.owner);
     const ownerSide = ownerIndex === undefined ? undefined : players[ownerIndex]!.side;
@@ -318,12 +321,14 @@ function compile(script: MatchScript) {
           deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450;
         const holding = player.id === possession.owner && (!action?.ball || time < action.t + (action.windupMs ?? 0))
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
-        const assignedGoal = off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } : formation?.[player.id] ??
+        // Gol sevinci sürerken oyuncular santra dizilişine dönmeye başlar.
+        const returnSpot = goalKickoff?.kickoffPositions?.[player.id];
+        const assignedGoal = off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } : formation?.[player.id] ?? returnSpot ??
           (holding && !occupied ? ball : preparation ? nextPoint :
             destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, support));
         const previousGoal = previousGoals[i];
         const attackingBall = occupied || preparation || holding;
-        const freeMovement = !off[i] && !attackingBall && !formation && !tunnelWalk && player.role !== "GK"
+        const freeMovement = !off[i] && !attackingBall && !formation && !returnSpot && !tunnelWalk && player.role !== "GK"
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
         const goal = freeMovement && previousGoal
           ? between(previousGoal, assignedGoal, 1 - Math.exp(-dt / 0.42)) : assignedGoal;
@@ -385,7 +390,11 @@ function compile(script: MatchScript) {
     }
     const end = Math.min(action.t + action.duration, actions[i + 1]?.t ?? script.durationMs);
     const current = possessionDuring(action, previous);
-    advance(end, current, action, actions[i + 1]);
+    const restartIndex = action.kind === "goal" && actions[i + 1]?.kind === "celebration" ? i + 2
+      : action.kind === "celebration" ? i + 1 : undefined;
+    const goalKickoff = restartIndex !== undefined && actions[restartIndex]?.restart === "goal"
+      && actions[restartIndex + 1]?.kind === "kickoff" ? actions[restartIndex + 1] : undefined;
+    advance(end, current, action, actions[i + 1], goalKickoff);
     if (actor !== undefined && action.kind === "injury") off[actor] = true;
     const possession = { ...possessionAfter(action, current) };
     const owner = possession.owner === undefined ? undefined : indices.get(possession.owner);
