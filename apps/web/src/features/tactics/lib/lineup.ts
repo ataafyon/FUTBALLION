@@ -1,7 +1,7 @@
 import { arrangeSlots, canPlaySlot, isAvailable } from "@futballion/bot-manager";
 import {
   DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, FORMATION_SLOTS, PITCH_BANDS, PITCH_LANES,
-  roleLine, zoneDistance, type Formation, type Player, type Tactic, type Zone,
+  roleLine, type Formation, type Player, type Tactic,
 } from "@futballion/shared";
 import { instructionKeys, isInstructionValue } from "./instructions";
 
@@ -13,19 +13,6 @@ export function getSlots(formation: Formation) {
     x: (zone.lane + 0.5) * 100 / PITCH_LANES,
     y: (PITCH_BANDS - zone.band - 0.5) * 100 / PITCH_BANDS,
   }));
-}
-
-export function pitchCoverage(tactic: Tactic) {
-  const occupied = FORMATION_SLOTS[tactic.formation].filter((_, index) => tactic.startingEleven[index]);
-  const influence = [1, 0.5, 0.2];
-  return Array.from({ length: PITCH_BANDS * PITCH_LANES }, (_, index) => {
-    const zone = {
-      band: (PITCH_BANDS - 1 - Math.floor(index / PITCH_LANES)) as Zone["band"],
-      lane: (index % PITCH_LANES) as Zone["lane"],
-    };
-    const coverage = occupied.reduce((sum, slot) => sum + (influence[zoneDistance(slot.zone, zone)] ?? 0), 0);
-    return { zone, coverage };
-  });
 }
 
 export function createTactic(clubId: string): Tactic {
