@@ -7,7 +7,7 @@ import { ballRelease, stagedBallAt } from "./staging";
 const percentile = (samples: number[], fraction: number) =>
   [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * fraction) - 1]!;
 const stoppage = (action?: ScriptAction) => action &&
-  ["goal", "celebration", "half_time", "full_time"].includes(action.kind);
+  ["goal", "celebration", "half_time", "full_time", "miss", "penalty_missed"].includes(action.kind);
 const flight = (action: ScriptAction, ms: number) => action.ball && isStrike(action.kind)
   && ms > action.t + (action.windupMs ?? 0) && ms < action.t + action.duration;
 

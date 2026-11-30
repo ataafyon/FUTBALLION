@@ -58,6 +58,95 @@ const team = (side: "home" | "away") => ({
     .map(({ id, name, role }) => ({ id, name, position: role, rating: 50 })),
 });
 
+it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçer", () => {
+  const cells = new Set<string>();
+  const seen = new Set<string>();
+  for (const seed of [1, 2, 3, 42, 158, 5, 7, 19]) {
+    const result = simulateMatch(team("home"), team("away"), seed);
+    const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+    expect(buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed)).toEqual(script);
+    expect(script.actions.filter(({ kind }) => kind === "goal").map(({ minute, actor }) => [minute, actor]))
+      .toEqual(result.events.filter(({ type }) => type === "goal").map(({ minute, playerId }) => [minute, playerId]));
+    const strikes = result.events.filter(({ type }) => type === "goal" || type === "chance" || type === "penalty_missed");
+    let strikeIndex = 0;
+    script.actions.forEach((action, index) => {
+      const path = action.ball;
+      if (!path?.shot) return;
+      const event = strikes[strikeIndex++];
+      expect(action.minute).toBe(event.minute);
+      const { crossing, netImpact, stop, grazedPost } = path.shot;
+      const outcome = script.actions[index + 1];
+      seen.add(action.kind);
+      seen.add(outcome.kind);
+      if (grazedPost) seen.add("post");
+      const line = action.side === "home" ? 105 : 0;
+      const direction = action.side === "home" ? 1 : -1;
+      const windup = action.windupMs!;
+      const flight = action.duration - windup;
+      const launch = action.t + windup;
+      const release = ballRelease(script, action);
+      const end = stop ?? path.to;
+      const distance = crossing
+        ? Math.hypot(crossing.x - path.from.x, crossing.y - path.from.y) + Math.hypot(end.x - crossing.x, end.y - crossing.y)
+        : Math.hypot(end.x - path.from.x, end.y - path.from.y);
+      expect(distance * 1000 / flight).toBeGreaterThanOrEqual(18);
+      expect(distance * 1000 / flight).toBeLessThanOrEqual(32);
+      const at = (progress: number) => {
+        const ms = progress === 1 ? action.t + action.duration : launch + flight * progress;
+        return stagedBallAt(script, action, ms, { ...path.from, z: 0 }, release);
+      };
+      if (action.kind === "shot" && event.zone && !event.setPiece) {
+        const x = action.side === "home" ? path.from.x : 105 - path.from.x;
+        const y = action.side === "home" ? path.from.y : 68 - path.from.y;
+        expect(Math.floor(x / 17.5)).toBe(event.zone.band);
+        expect(Math.floor(y / 13.6)).toBe(event.zone.lane);
+        if (event.zone.band === 4) {
+          const range = Math.hypot(105 - x, 34 - y);
+          expect(range).toBeGreaterThanOrEqual(17.999999);
+          expect(range).toBeLessThanOrEqual(30.000001);
+        }
+      }
+      if (action.kind === "penalty") expect(Math.hypot(path.from.x - (line - 11 * direction), path.from.y - 34)).toBeLessThanOrEqual(0.3);
+      if (action.kind === "header") {
+        expect((line - path.from.x) * direction).toBeLessThanOrEqual(16.5);
+        expect(Math.abs(path.from.y - 34)).toBeLessThanOrEqual(20.16);
+        expect(at(0).z).toBeGreaterThanOrEqual(1.6);
+        expect(at(0).z).toBeLessThanOrEqual(2.6);
+        expect(at(0.5).z).toBeLessThan(at(0).z);
+      }
+      if (outcome.kind === "save") {
+        expect(action.target).toBe(outcome.actor);
+        expect(Math.abs(path.to.y - 34)).toBeLessThanOrEqual(1.8);
+        expect((line - path.to.x) * direction).toBe(1);
+        return;
+      }
+      expect(crossing).toBeDefined();
+      const actual = at(crossing!.progress);
+      expect(actual.x).toBeCloseTo(line);
+      expect(actual.y).toBeCloseTo(crossing!.y);
+      expect(actual.z).toBeCloseTo(crossing!.z);
+      if (outcome.kind === "goal") {
+        expect(actual.y).toBeGreaterThanOrEqual(30.8);
+        expect(actual.y).toBeLessThanOrEqual(37.2);
+        expect(actual.z).toBeGreaterThanOrEqual(0.1);
+        expect(actual.z).toBeLessThanOrEqual(2.2);
+        cells.add([actual.y, actual.z].map((n) => Math.round(n * 4)).join(","));
+        expect((at(netImpact!.progress).x - line) * direction).toBeCloseTo(2);
+        expect(at(netImpact!.progress).z).toBeCloseTo(netImpact!.z);
+      } else {
+        expect(Math.abs(actual.y - 34) > 3.9 || actual.z > 2.6).toBe(true);
+        expect((stop!.x - line) * direction).toBeGreaterThanOrEqual(3);
+        expect(Math.hypot(stop!.x - line, stop!.y - actual.y)).toBeLessThanOrEqual(8.000001);
+        expect(at(1).x).toBeCloseTo(stop!.x);
+        expect(at(1).z).toBeCloseTo(0);
+      }
+    });
+    expect(strikeIndex).toBe(strikes.length);
+  }
+  expect(cells.size).toBeGreaterThanOrEqual(20);
+  for (const kind of ["shot", "header", "penalty", "goal", "miss", "save", "post"]) expect(seen.has(kind), kind).toBe(true);
+}, 20_000);
+
 describe("motor senaryosunda oyuncu pozları", () => {
   it.each([1, 2, 3, 42, 158, 5, 7, 19])("adım fazını ve kaleci tepkisini doğrular (%i)", (seed) => {
     const result = simulateMatch(team("home"), team("away"), seed);
