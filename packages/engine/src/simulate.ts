@@ -1,7 +1,7 @@
-import type { MatchPlayer, Team } from "@futballion/shared";
+import type { MatchPlayer, Team, TeamInstructions } from "@futballion/shared";
 import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
 import { attackAccess, pitchStrength, playOpenAttack, preparePitchPlayer, slotPlayer, slotPlayers } from "./pitch";
-import { createRng } from "./rng";
+import { resumeRng } from "./rng";
 import { classifySetPiece, resolveSetPiece, type SimulationEvent, type SimulationResult } from "./set-pieces";
 import { resolveTactics, TACTIC_EFFECTS, type MatchSide, type SimulationTeam } from "./tactics";
 
@@ -40,47 +40,110 @@ export function simulateMatch(home: SimulationTeam, away: SimulationTeam, seed: 
 }
 
 export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed: number): SimulationResult {
-  const rng = createRng(seed);
-  // Olay çekilişleri atakların rastgele sayı dizisini değiştirmez.
-  const incidentRng = createRng(seed ^ 0x9e3779b9);
-  const setPieceRng = createRng(seed ^ 0x85ebca6b);
-  const pitchRng = createRng(seed ^ 0xc2b2ae35);
+  const { events, nextState } = simulateSpan(createMatchState(home, away, seed), {}, {}, 90);
+  return finishMatch(nextState, events);
+}
+
+type SlottedPlayer = ReturnType<typeof slotPlayers>[number];
+type SideState = {
+  lineup: SlottedPlayer[];
+  entered: [string, number][];
+  minutes: Record<string, number>;
+  bench: NonNullable<SimulationTeam["substitutes"]>;
+  changes: number;
+  windows: number[];
+  booked: string[];
+  injuries: [string, number][];
+  startingSize: number;
+  goals: number;
+};
+
+export interface MatchState {
+  minute: number;
+  home: MatchSide;
+  away: MatchSide;
+  homeState: SideState;
+  awayState: SideState;
+  random: { cursor: number }[];
+}
+
+export interface SegmentIntervention {
+  instructions?: TeamInstructions;
+  substitutions?: { outgoingId: string; incomingId: string }[];
+}
+
+export function createMatchState(home: MatchSide, away: MatchSide, seed: number): MatchState {
+  function start({ team, formation = "4-4-2" }: MatchSide): SideState {
+    const lineup = slotPlayers(team.lineup, formation);
+    return {
+      lineup, entered: lineup.map(({ id }) => [id, 0]), minutes: {},
+      bench: (team.substitutes ?? []).slice(0, 7)
+        .filter(({ id }) => !team.lineup.some((player) => player?.id === id)),
+      changes: 0, windows: [], booked: [], injuries: [], startingSize: lineup.length, goals: 0,
+    };
+  }
+  // Her çekiliş akışı sonraki parçaya kendi konumundan devam eder.
+  return {
+    minute: 0, home, away, homeState: start(home), awayState: start(away),
+    random: [seed, seed ^ 0x9e3779b9, seed ^ 0x85ebca6b, seed ^ 0xc2b2ae35]
+      .map((value) => ({ cursor: value >>> 0 })),
+  };
+}
+
+export function simulateSegment(
+  state: MatchState, tacticsHome: SegmentIntervention, tacticsAway: SegmentIntervention, segment: number,
+) {
+  if (!Number.isInteger(segment) || segment < 1 || segment > 6 || state.minute !== (segment - 1) * 15) {
+    throw new RangeError("Maç parçası sıra dışında.");
+  }
+  return simulateSpan(state, tacticsHome, tacticsAway, segment * 15);
+}
+
+function simulateSpan(state: MatchState, changeHome: SegmentIntervention, changeAway: SegmentIntervention, end: number) {
+  const home = { ...state.home, instructions: changeHome.instructions ?? state.home.instructions };
+  const away = { ...state.away, instructions: changeAway.instructions ?? state.away.instructions };
+  const random = state.random.map(({ cursor }) => ({ cursor }));
+  const rng = resumeRng(random[0]!);
+  const incidentRng = resumeRng(random[1]!);
+  const setPieceRng = resumeRng(random[2]!);
+  const pitchRng = resumeRng(random[3]!);
   const homeTactics = resolveTactics(home);
   const awayTactics = resolveTactics(away);
   const tempo = homeTactics.tempo * awayTactics.tempo;
   const events: SimulationEvent[] = [];
 
   function prepareAttack(
-    { team, formation = "4-4-2" }: MatchSide,
+    { team }: MatchSide,
+    previous: SideState,
     homeBonus: number,
     own: typeof homeTactics,
     opponent: typeof homeTactics,
   ) {
     const attacksPerMinute = (ATTACKS_PER_TEAM / 90) * tempo * own.style.attacks *
       own.passing.attacks * opponent.defensiveLine.opponentAttacks;
+    const lineupShare = previous.startingSize === 0 ? 1 : previous.lineup.length / previous.startingSize;
     function preparePlayer(player: ReturnType<typeof slotPlayers>[number]) {
       const riskAtShare = prepareIncidentRisk(player, own.pressingLevel);
-      return { ...player, pitchPlayer: preparePitchPlayer(player, own.instructions), riskAtShare, risk: riskAtShare(1) };
+      return { ...player, original: player, pitchPlayer: preparePitchPlayer(player, own.instructions),
+        riskAtShare, risk: riskAtShare(lineupShare) };
     }
-    const lineup = slotPlayers(team.lineup, formation).map(preparePlayer);
-    const entered = new Map(lineup.map(({ id }) => [id, 0]));
-    const bench = new Map(team.substitutes?.slice(0, 7)
-      .filter(({ id }) => !team.lineup.some((player) => player.id === id)).map((player) => [player.id, player]));
+    const lineup = previous.lineup.map(preparePlayer);
     return {
       id: team.id,
       lineup,
-      entered,
-      minutes: Object.create(null) as Record<string, number>,
-      bench,
+      entered: new Map(previous.entered),
+      minutes: Object.assign(Object.create(null) as Record<string, number>, previous.minutes),
+      bench: new Map(previous.bench.map((player) => [player.id, player])),
       plan: team.substitutionPlan?.slice(0, 5) ?? [],
       preparePlayer,
-      changes: 0,
-      windows: new Set<number>(),
+      changes: previous.changes,
+      windows: new Set(previous.windows),
       pitch: pitchStrength(lineup.map(({ pitchPlayer }) => pitchPlayer)),
-      booked: new Set<string>(),
-      startingSize: lineup.length,
-      lineupShare: 1,
-      goals: 0,
+      booked: new Set(previous.booked),
+      injuries: new Map(previous.injuries),
+      startingSize: previous.startingSize,
+      lineupShare,
+      goals: previous.goals,
       homeBonus,
       instructions: own.instructions,
       earlyAttacks: attacksPerMinute * own.pressing.early,
@@ -88,11 +151,11 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     };
   }
 
-  const homeAttack = prepareAttack(home, HOME_ADVANTAGE, homeTactics, awayTactics);
-  const awayAttack = prepareAttack(away, 0, awayTactics, homeTactics);
+  const homeAttack = prepareAttack(home, state.homeState, HOME_ADVANTAGE, homeTactics, awayTactics);
+  const awayAttack = prepareAttack(away, state.awayState, 0, awayTactics, homeTactics);
   function refresh(side: typeof homeAttack) {
     side.pitch = pitchStrength(side.lineup.map(({ pitchPlayer }) => pitchPlayer));
-    side.lineupShare = side.lineup.length / side.startingSize;
+    side.lineupShare = side.startingSize === 0 ? 1 : side.lineup.length / side.startingSize;
     for (const player of side.lineup) player.risk = player.riskAtShare(side.lineupShare);
   }
 
@@ -100,7 +163,8 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     side.minutes[id] = minute - (side.entered.get(id) ?? 0);
   }
 
-  function substitute(side: typeof homeAttack, index: number, minute: number, incomingId?: string, halftime = false) {
+  function substitute(side: typeof homeAttack, index: number, minute: number, incomingId?: string,
+    halftime = false, elapsed = halftime ? 45 : minute) {
     const outgoing = side.lineup[index];
     if (!outgoing || side.changes >= 5 ||
       (!halftime && side.windows.size >= 3 && !side.windows.has(minute))) return false;
@@ -112,7 +176,6 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     }, undefined);
     if (!incoming) return false;
 
-    const elapsed = halftime ? 45 : minute;
     recordExit(side, outgoing.id, elapsed);
     side.entered.set(incoming.id, elapsed);
     side.bench.delete(incoming.id);
@@ -146,6 +209,7 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     const { id: playerId, risk } = player;
     if (roll < risk.injury) {
       const matchesOut = 1 + Math.floor(severityRoll * INCIDENT_EFFECTS.maxInjuryMatchesOut);
+      side.injuries.set(playerId, matchesOut);
       events.push({ type: "injury", playerId, matchesOut, minute, teamId });
       if (substitute(side, index, minute)) return;
     } else {
@@ -208,7 +272,16 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     }
   }
 
-  for (let minute = 1; minute <= 90; minute++) {
+  function intervene(side: typeof homeAttack, change: SegmentIntervention) {
+    for (const { outgoingId, incomingId } of change.substitutions ?? []) {
+      const index = side.lineup.findIndex(({ id }) => id === outgoingId);
+      substitute(side, index, state.minute + 1, incomingId, state.minute === 45, state.minute);
+    }
+  }
+  intervene(homeAttack, changeHome);
+  intervene(awayAttack, changeAway);
+
+  for (let minute = state.minute + 1; minute <= end; minute++) {
     if (minute === 46) {
       playPlan(homeAttack, awayAttack, minute);
       playPlan(awayAttack, homeAttack, minute);
@@ -224,18 +297,34 @@ export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed:
     playAttack(awayAttack, homeAttack, minute, early);
   }
 
-  for (const side of [homeAttack, awayAttack]) {
-    for (const { id } of side.lineup) recordExit(side, id, 90);
+  function snapshot(side: typeof homeAttack): SideState {
+    if (end === 90) {
+      for (const { id } of side.lineup) recordExit(side, id, end);
+    }
+    return {
+      lineup: side.lineup.map(({ original }) => original),
+      entered: [...side.entered], minutes: { ...side.minutes }, bench: [...side.bench.values()],
+      changes: side.changes, windows: [...side.windows], booked: [...side.booked],
+      injuries: [...side.injuries], startingSize: side.startingSize, goals: side.goals,
+    };
   }
+
+  return {
+    events,
+    nextState: { minute: end, home, away, random, homeState: snapshot(homeAttack), awayState: snapshot(awayAttack) },
+  };
+}
+
+export function finishMatch({ home, away, homeState, awayState }: MatchState, events: SimulationEvent[]): SimulationResult {
   const bench = [...(home.team.substitutes ?? []), ...(away.team.substitutes ?? [])];
 
   return {
-    playerMinutes: { ...homeAttack.minutes, ...awayAttack.minutes },
+    playerMinutes: { ...homeState.minutes, ...awayState.minutes },
     substitutes: Object.fromEntries(bench.map(({ id, name, number }) => [id, { name, number }])),
     homeTeamId: home.team.id,
     awayTeamId: away.team.id,
-    homeGoals: homeAttack.goals,
-    awayGoals: awayAttack.goals,
+    homeGoals: homeState.goals,
+    awayGoals: awayState.goals,
     events,
   };
 }
