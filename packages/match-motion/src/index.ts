@@ -1,5 +1,4 @@
-import { createRng } from "@futballion/engine";
-import { approachMs, ballProgress, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, PLAYER_ACCELERATION as ACCELERATION, PLAYER_MAX_SPEED as MAX_SPEED, type MatchScript, type PitchPoint, type ScriptAction, type ScriptPlayer, type Side } from "@futballion/match-script";
+import { approachMs, ballProgress, createRng, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, PLAYER_ACCELERATION as ACCELERATION, PLAYER_MAX_SPEED as MAX_SPEED, type MatchScript, type PitchPoint, type ScriptAction, type ScriptPlayer, type Side } from "@futballion/match-script";
 
 export interface PlayerPosition extends PitchPoint {
   /** +x ekseninden +y yönüne, radyan. */

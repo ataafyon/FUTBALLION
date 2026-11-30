@@ -13,7 +13,6 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@futballion/engine": "workspace:*",
     "@futballion/match-script": "workspace:*"
   },
   "devDependencies": {
