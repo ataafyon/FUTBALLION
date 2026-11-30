@@ -5,6 +5,7 @@ import { parseQualityPreference, type QualityPreference } from "./quality";
 const options = {
   auto: "Otomatik",
   high: "Yüksek",
+  ultra: "Ultra",
   low: "Düşük",
   "2d": "2D",
 } satisfies Record<QualityPreference, string>;

@@ -4,8 +4,11 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ACESFilmicToneMapping, PCFSoftShadowMap, PerspectiveCamera, SRGBColorSpace } from "three";
 import { BROADCAST_FOV, BROADCAST_POSITION, MOBILE_BROADCAST_FOV, mobileBroadcastPosition } from "../camera/camera-path";
+import { pitchPixelRatio } from "../quality/render-quality";
+import type { MowingPattern } from "../stadium/pitch/grass";
 import { Field, type SceneColors } from "./Field";
-import { CENTER, MIDFIELD } from "./geometry";
+import { FollowShadow } from "./FollowShadow";
+import { pitchOrigin } from "./geometry";
 import { PlayerMeshes } from "./PlayerMeshes";
 import { Stadium } from "./Stadium";
 
@@ -49,9 +52,11 @@ function CameraLens({ portrait }: { portrait: boolean }) {
 
 const FLOODLIGHTS = [[-64, 18, -45], [64, 18, 45], [-64, 18, 45], [64, 18, -45]] as const;
 
-export function PitchScene({ children, lowQuality, teamColors, animate = children != null, className = "aspect-[16/10] w-full" }: {
-  children?: ReactNode | ((colors: SceneColors) => ReactNode);
+export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, animate = children != null, className = "aspect-[16/10] w-full" }: {
+  children?: ReactNode | ((colors: SceneColors, mobile: boolean) => ReactNode);
   lowQuality?: boolean;
+  ultra?: boolean;
+  pattern?: MowingPattern;
   teamColors?: readonly [string, string];
   animate?: boolean;
   className?: string;
@@ -79,7 +84,8 @@ export function PitchScene({ children, lowQuality, teamColors, animate = childre
       className={className + " overflow-hidden rounded-xl bg-brand-charcoal"}>
       {colors && (
         <Canvas camera={{ position: [...BROADCAST_POSITION], fov: BROADCAST_FOV, near: 1, far: 300 }}
-          dpr={simplified ? 1 : [1, 1.5]}
+          dpr={pitchPixelRatio(window.devicePixelRatio, mobile, simplified)}
+          gl={{ antialias: true }}
           shadows={simplified ? false : { type: PCFSoftShadowMap }}
           frameloop={animate ? "always" : "demand"}
           onCreated={({ camera, gl }) => {
@@ -95,18 +101,16 @@ export function PitchScene({ children, lowQuality, teamColors, animate = childre
             <meshBasicMaterial color={colors.deep} />
           </mesh>
           <hemisphereLight args={[colors.silver, colors.deep, 1.65]} />
-          {FLOODLIGHTS.slice(0, simplified ? 2 : 4).map((position, index) => (
+          {!simplified && <FollowShadow color={colors.silver} />}
+          {(simplified ? FLOODLIGHTS.slice(0, 2) : FLOODLIGHTS.slice(1)).map((position, index) => (
             <directionalLight key={index} position={[...position]} color={colors.silver}
-              intensity={simplified ? 1.2 : index === 0 ? 1.65 : 0.55} castShadow={!simplified && index === 0}
-              shadow-mapSize={[2048, 2048]} shadow-camera-left={-64} shadow-camera-right={64}
-              shadow-camera-top={40} shadow-camera-bottom={-40} shadow-camera-far={165}
-              shadow-normalBias={0.035} />
+              intensity={simplified ? 1.2 : 0.55} />
           ))}
-          <group position={[-MIDFIELD, 0, -CENTER]}>
+          <group position={pitchOrigin}>
             <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} />
-            <Field colors={colors} lowQuality={simplified} />
+            <Field colors={colors} lowQuality={simplified} ultra={ultra} pattern={pattern} />
             <PlayerMeshes lowQuality={simplified} shadowColor={colors.charcoal}>
-              {typeof children === "function" ? children(colors) : children}
+              {typeof children === "function" ? children(colors, mobile) : children}
             </PlayerMeshes>
           </group>
         </Canvas>

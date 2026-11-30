@@ -10,6 +10,7 @@ import { advanceCameraFrame, type CameraContext, type CameraFrame, type CameraMo
 import type { FigureActor, FigurePlacement } from "../match-3d/figure/batches";
 import { CharacterBatch } from "../match-3d/character/CharacterBatch";
 import type { QualityPreference } from "../match-3d/quality/quality";
+import { pitchPixelRatio } from "../match-3d/quality/render-quality";
 import { MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { PitchScene } from "../match-3d/scene/PitchScene";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
@@ -24,7 +25,9 @@ type Props = {
   fpsOutput: RefObject<HTMLOutputElement | null>;
 };
 
-function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preference" | "fpsOutput"> & { playing: boolean }) {
+function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "preference" | "fpsOutput"> & {
+  playing: boolean; mobile: boolean;
+}) {
   const get = useThree((state) => state.get);
   const sampler = useRef<((delta: number) => void) | null>(null);
   useLayoutEffect(() => {
@@ -44,14 +47,16 @@ function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preferenc
       });
     }
     // PitchScene ayarı değiştiğinde Canvas, alt bileşenlerin efektlerinden önce yapılandırılır.
-    if (preference === "high") setShadows(true);
+    if (preference === "high" || preference === "ultra") setShadows(true);
     if (preference === "low") {
       setShadows(false);
-      if (get().viewport.dpr !== 1) get().setDpr(1);
     }
     const { enabled } = gl.shadowMap;
-    const preferredDpr = get().viewport.dpr;
-    let reducedDpr = false;
+    const setResolution = (stage: number) => {
+      const dpr = pitchPixelRatio(window.devicePixelRatio, mobile, preference === "low", stage);
+      if (get().viewport.dpr !== dpr) get().setDpr(dpr);
+    };
+    setResolution(0);
     let resumed = false;
     const measurement = createFrameQuality();
     const reset = () => {
@@ -67,14 +72,9 @@ function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preferenc
         return;
       }
       const sampled = sampleFrame(measurement, delta * 1000);
-      if (preference === "auto") {
-        if (measurement.stage >= 1) setShadows(false);
-        if (measurement.stage === 2 && get().viewport.dpr > 1) {
-          reducedDpr = true;
-          get().setDpr(1);
-        }
-      }
       if (!sampled) return;
+      if (preference === "auto" && measurement.stage >= 1) setShadows(false);
+      if (mobile || preference === "auto") setResolution(measurement.stage);
       if (fpsOutput.current) fpsOutput.current.textContent = Math.round(measurement.fps) + " FPS";
     }
 
@@ -83,9 +83,8 @@ function FrameQuality({ preference, fpsOutput, playing }: Pick<Props, "preferenc
       sampler.current = null;
       document.removeEventListener("visibilitychange", reset);
       if (preference === "auto") setShadows(enabled);
-      if (reducedDpr && get().viewport.dpr === 1) get().setDpr(preferredDpr);
     };
-  }, [get, preference, fpsOutput]);
+  }, [get, preference, fpsOutput, mobile]);
 
   useFrame((_, delta) => {
     if (playing) sampler.current?.(delta);
@@ -191,10 +190,10 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
 export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
   const lowQuality = preference === "auto" ? undefined : preference === "low";
   return (
-    <PitchScene lowQuality={lowQuality} animate={props.pausedPosition === undefined} className="h-full w-full">
-      {(colors) => (
+    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} animate={props.pausedPosition === undefined} className="h-full w-full">
+      {(colors, mobile) => (
         <>
-          <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} />
+          <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
           <PlayersAndBall {...props} ballColor={colors.silver} />
         </>
       )}
