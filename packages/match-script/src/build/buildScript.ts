@@ -189,8 +189,9 @@ export function buildScript(
       && previous.kind !== "dribble" ? Math.min(2200, previous.duration * (lastDraft ? 1 : speed)) : 0;
     const actorDistance = actor ? metresBetween(at(actor), position) : 0;
     const parriedCorner = kind === "corner" && previous?.kind === "save";
+    const approachMargin = parriedCorner ? 3 : shot ? (actor === holder ? 1.75 : 3.5) : 1;
     const actorRun = actor && (actor !== holder || shot || parriedCorner)
-      ? approachMs(actorDistance + (parriedCorner ? 3 : shot ? 3.5 : 1)) - lead : 0;
+      ? approachMs(actorDistance + approachMargin) - lead : 0;
     const receiverRun = target && to ? approachMs(metresBetween(at(target), to) + 1) : 0;
     const saveRun = shot && target && to
       ? Math.max(approachMs(metresBetween(at(target), to) + 1),

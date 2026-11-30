@@ -365,7 +365,8 @@ function compile(script: MatchScript) {
         const desiredFacing = length > 1e-6 ? Math.atan2(bounded.y - start.y, bounded.x - start.x) : undefined;
         // Hedef oyuncunun konumunu geçerken bile direksiyon bir karede tersine dönmesin.
         const previousFacing = steering[i];
-        const targetFacing = desiredFacing === undefined || !freeMovement || previousFacing === undefined
+        const limitSteering = freeMovement || tunnelWalk || action?.kind === "half_time";
+        const targetFacing = desiredFacing === undefined || !limitSteering || previousFacing === undefined
           ? desiredFacing
           : previousFacing + clamp(angleBetween(desiredFacing, previousFacing), -STEERING_RATE * dt, STEERING_RATE * dt);
         steering[i] = targetFacing ?? previousFacing;
