@@ -35,6 +35,12 @@ export interface TeamInstructions {
   passing: PassingStyle;
 }
 
+export type SubstitutionRule = {
+  outgoingId: string;
+  incomingId: string;
+  minute: number;
+} & ({ condition: "minute" | "leading" } | { condition: "fitness"; threshold: number });
+
 export interface Tactic {
   clubId: string;
   formation: Formation;
@@ -42,6 +48,7 @@ export interface Tactic {
   startingEleven: string[];
   /** Yedek oyuncu id'leri. */
   substitutes: string[];
+  substitutionPlan?: SubstitutionRule[];
   instructions: TeamInstructions;
 }
 

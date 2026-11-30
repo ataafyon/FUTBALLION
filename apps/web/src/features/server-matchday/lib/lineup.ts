@@ -24,5 +24,8 @@ export function resolveMatchTactic(
   });
   if (!startingEleven.every((id) => id !== undefined)) return;
 
-  return { ...tactic, startingEleven, substitutes: reserves.map(({ id }) => id) };
+  const substitutes = reserves.map(({ id }) => id);
+  const substitutionPlan = tactic.substitutionPlan?.filter(({ outgoingId, incomingId }) =>
+    startingEleven.includes(outgoingId) && substitutes.includes(incomingId));
+  return { ...tactic, startingEleven, substitutes, ...(substitutionPlan && { substitutionPlan }) };
 }

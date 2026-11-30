@@ -4,7 +4,7 @@ import type { Database } from "../../../lib/supabase/database.types";
 import { validateTactic } from "./lineup";
 
 type Tables = Database["public"]["Tables"];
-type TacticRow = Omit<Tables["tactics"]["Row"], "updated_at">;
+type TacticRow = Omit<Tables["tactics"]["Row"], "updated_at"> & { substitution_plan?: unknown };
 
 export function toTactic(row: TacticRow, clubId: string, players: readonly Player[]): Tactic | null {
   const tactic = {
@@ -13,6 +13,7 @@ export function toTactic(row: TacticRow, clubId: string, players: readonly Playe
     startingEleven: row.starting_eleven,
     substitutes: row.substitutes,
     instructions: row.instructions,
+    ...(row.substitution_plan !== undefined && { substitutionPlan: row.substitution_plan }),
   };
   return validateTactic(tactic, clubId, players) ? tactic : null;
 }

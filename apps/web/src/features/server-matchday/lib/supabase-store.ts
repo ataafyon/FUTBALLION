@@ -36,7 +36,7 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       const [club, squad, tactics] = await Promise.all([
         client.from("clubs").select("id, name, manager_id").eq("id", id).single(),
         client.from("players").select("*").eq("club_id", id).order("id"),
-        client.from("tactics").select("formation, instructions, starting_eleven, substitutes")
+        client.from("tactics").select("*")
           .eq("club_id", id).maybeSingle(),
       ]);
       if (club.error) throw club.error;
@@ -47,6 +47,7 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       const tactic: Tactic | undefined = saved ? {
         clubId: id, formation: saved.formation, instructions: saved.instructions,
         startingEleven: saved.starting_eleven, substitutes: saved.substitutes,
+        ...(saved.substitution_plan !== undefined && { substitutionPlan: saved.substitution_plan }),
       } : undefined;
       return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic };
     },

@@ -3,6 +3,7 @@ import type { MatchEventType } from "@futballion/shared";
 interface EventContext {
   team: string;
   player: string;
+  replacement: string;
 }
 
 type Template = (context: EventContext) => string;
@@ -47,6 +48,14 @@ export const EVENT_TEMPLATES = {
     ({ player }) => `Sakatlık! ${player} için maç erken sona erdi.`,
     ({ player, team }) => `${team} cephesinde sakatlık üzüntüsü. ${player} oyun dışı.`,
     ({ player }) => `${player} sakatlık sonucu sahayı terk ediyor.`,
+  ],
+  substitution: [
+    ({ player, replacement }) => `Oyuncu değişikliği: ${player} çıkıyor, ${replacement} giriyor.`,
+    ({ player, replacement, team }) => `${team} oyuncu değiştiriyor. ${player} yerine ${replacement} oyunda.`,
+    ({ player, replacement }) => `${player} kenara geliyor ve ${replacement} sahaya giriyor.`,
+    ({ player, replacement, team }) => `${team} kulübesinden hamle geldi. ${player} çıkıyor, ${replacement} oyuna katılıyor.`,
+    ({ player, replacement }) => `${player} sahadan ayrılıyor. Yerine ${replacement} giriyor.`,
+    ({ player, replacement, team }) => `${team} değişikliğini yaptı. ${player} yerini ${replacement} adlı oyuncuya bıraktı.`,
   ],
   corner: [
     ({ team }) => `${team} korner kazandı.`,
