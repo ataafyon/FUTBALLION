@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { planWorldPopulation, writeWorldPopulation, type WorldPopulationWriter } from "./population";
+import { planWorldPopulation, toPlayerRow, writeWorldPopulation, type WorldPopulationWriter } from "./population";
 
 function createWriter(admin: ReturnType<typeof getSupabaseAdminClient>): WorldPopulationWriter {
   return {
@@ -26,23 +26,7 @@ function createWriter(admin: ReturnType<typeof getSupabaseAdminClient>): WorldPo
       }));
     },
     async insertPlayers(players) {
-      const { error } = await admin.from("players").insert(players.map((player) => ({
-        club_id: player.clubId,
-        first_name: player.firstName,
-        last_name: player.lastName,
-        position: player.position,
-        age: player.age,
-        shirt_number: player.shirtNumber,
-        appearance: player.appearance,
-        attributes: player.attributes,
-        condition: player.condition,
-        morale: player.morale,
-        injury: player.injury,
-        suspension_matches: player.suspensionMatches,
-        yellow_cards: player.yellowCards,
-        salary: player.salary,
-        contract_years: player.contractYears,
-      })));
+      const { error } = await admin.from("players").insert(players.map(toPlayerRow));
       if (error) throw error;
     },
     async insertFixtures(fixtures) {
