@@ -12,9 +12,15 @@ export const grassRunoff = [
   ...[-GRASS_MARGIN / 2, PITCH_LENGTH + GRASS_MARGIN / 2].map((x) =>
     box(x, -0.035, CENTER, GRASS_MARGIN, 0.01, PITCH_WIDTH)),
 ];
-export const TUNNEL_TARGET: Point = [MIDFIELD, 0, -7.35];
+export const TUNNEL_FRONT = -7.35;
+export const TUNNEL_DEPTH = 4;
+export const TUNNEL_HEIGHT = 2.8;
+export const TUNNEL_TARGET: Point = [MIDFIELD, 0, TUNNEL_FRONT - 0.25];
 export const TUNNEL_WIDTH = 5.6;
 export const BENCH_WIDTH = 10;
+export const BENCH_DEPTH = 1.8;
+export const BENCH_TOP = 2.16;
+const BENCH_HEIGHT = 2.18;
 export const benches = [-10, 10].map((offset) => ({
   x: MIDFIELD + offset,
   z: -6,
@@ -46,6 +52,7 @@ export const barriers = [
 
 export const BOARD_HEIGHT = 0.82;
 export const BOARD_DEPTH = 0.25;
+export const BOARD_SCREEN_OFFSET = BOARD_DEPTH / 2 + 0.004;
 export const boards = [
   ...farSections.map(([a, b]) => ({ start: a, length: b - a, cross: -5.2, yaw: 0, end: false })),
   { start: 0, length: PITCH_LENGTH, cross: PITCH_WIDTH + 5.2, yaw: Math.PI, end: false },
@@ -58,14 +65,21 @@ export const boards = [
     const along = start + (i + 0.5) * span;
     const width = span - 0.06;
     const at: Point = [end ? cross : along, BOARD_HEIGHT / 2, end ? along : cross];
-    return { at, width, yaw, bounds: box(...at, end ? BOARD_DEPTH : width, BOARD_HEIGHT, end ? width : BOARD_DEPTH) };
+    const depth = BOARD_DEPTH / 2 + BOARD_SCREEN_OFFSET;
+    const centerOffset = (depth - BOARD_DEPTH) / 2;
+    const bounds = box(at[0] + Math.sin(yaw) * centerOffset, at[1], at[2] + Math.cos(yaw) * centerOffset,
+      end ? depth : width, BOARD_HEIGHT, end ? width : depth);
+    return { at, width, yaw, bounds };
   });
 });
 
+export const tunnelBounds = box(MIDFIELD, (TUNNEL_HEIGHT - 0.04) / 2,
+  TUNNEL_FRONT - (TUNNEL_DEPTH - 0.01) / 2, TUNNEL_WIDTH, TUNNEL_HEIGHT + 0.04, TUNNEL_DEPTH + 0.01);
+
 export const perimeterBounds = [
   ...walkways, ...barriers, ...technicalLines, ...boards.map(({ bounds }) => bounds),
-  ...benches.map(({ x, z }) => box(x, 1.02, z, BENCH_WIDTH, 2.34, 1.8)),
-  box(MIDFIELD, 1.4, -9.25, TUNNEL_WIDTH, 2.8, 4.1),
+  ...benches.map(({ x, z }) => box(x, BENCH_HEIGHT / 2, z + 0.02, BENCH_WIDTH, BENCH_HEIGHT, BENCH_DEPTH + 0.04)),
+  tunnelBounds,
 ];
 
 export function pitchClearance({ at: [x, , z], size: [w, , d] }: Box) {
