@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { canPlaySlot, isAvailable, naturalRole } from "@futballion/bot-manager";
-import { FORMATIONS, ROLE_LABELS, roleFit, type Player, type SubstitutionRule, type Tactic } from "@futballion/shared";
+import { FORMATIONS, ROLE_LABELS, type Player, type SubstitutionRule, type Tactic } from "@futballion/shared";
 import { useToast } from "../notifications/ToastProvider";
 import { loadClub, type SavedClub } from "../team-builder/lib/storage";
 import { fullName } from "../squad/lib/squad";
@@ -14,9 +14,6 @@ import { loadTactic, saveTactic } from "./lib/storage";
 
 const control = "min-h-11 rounded-lg border border-brand-green bg-brand-charcoal px-3 text-brand-silver";
 const panel = "min-w-0 space-y-3 rounded-xl border border-brand-green bg-brand-deep p-4";
-function fitColor(fit: number) {
-  return fit >= 95 ? "text-brand-lime" : fit >= 75 ? "text-brand-gold" : "text-brand-silver underline";
-}
 
 function Pitch({ tactic, players, selected, onSelect, showCoverage }: {
   tactic: Tactic; players: Player[]; selected: number; showCoverage: boolean; onSelect: (index: number) => void;
@@ -42,17 +39,13 @@ function Pitch({ tactic, players, selected, onSelect, showCoverage }: {
       {getSlots(tactic.formation).map((slot, index) => {
         const { role, x, y } = slot;
         const player = players.find((p) => p.id === tactic.startingEleven[index]);
-        const fit = player && Math.round(roleFit(naturalRole(player), slot) * 100);
         return (
           <button key={index} type="button" onClick={() => onSelect(index)} aria-pressed={index === selected}
-            aria-label={`${index + 1}. yuva, ${ROLE_LABELS[role]}: ${player ? fullName(player) : "Boş"}${fit !== undefined ? ", uyum %" + fit : ""}`}
+            aria-label={`${index + 1}. yuva, ${ROLE_LABELS[role]}: ${player ? fullName(player) : "Boş"}`}
             className={`absolute min-h-11 w-[19%] max-w-20 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-1 text-xs font-semibold ${index === selected ? "border-brand-lime bg-brand-lime text-brand-charcoal" : "border-brand-green bg-brand-charcoal text-brand-silver"}`}
             title={ROLE_LABELS[role]} style={{ left: `${x}%`, top: `${y}%` }}>
             <span className="block truncate">{ROLE_LABELS[role]}</span>
             <span className="block truncate">{player ? player.lastName : "Boş"}</span>
-            {fit !== undefined && (
-              <span className={"rounded bg-brand-charcoal px-1 " + fitColor(fit)}>%{fit}</span>
-            )}
           </button>
         );
       })}
@@ -68,7 +61,6 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
   const toast = useToast();
   const slot = getSlots(tactic.formation)[selected];
   const starter = players.find((p) => p.id === tactic.startingEleven[selected]);
-  const starterFit = starter && Math.round(roleFit(naturalRole(starter), slot) * 100);
   const benchOptions = players.filter((p) => isAvailable(p) && !tactic.startingEleven.includes(p.id) && !tactic.substitutes.includes(p.id));
   function update(next: Tactic) {
     setTactic(reconcileSubstitutionPlan(next));
@@ -133,8 +125,8 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
               {players.filter((p) => p.id === starter?.id || (isAvailable(p) && canPlaySlot(p, slot.role))).map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]}</option>)}
             </select>
           </label>
-          {starter && starterFit !== undefined && (
-            <p role="status" className="text-sm font-semibold">{fullName(starter)} · Asıl rolü {ROLE_LABELS[naturalRole(starter)]} · <span className={fitColor(starterFit)}>Uyum %{starterFit}</span></p>
+          {starter && (
+            <p role="status" className="text-sm font-semibold">{fullName(starter)} · Asıl rolü {ROLE_LABELS[naturalRole(starter)]}</p>
           )}
         </div>
         <div className="space-y-4">
