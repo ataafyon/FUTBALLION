@@ -208,7 +208,7 @@ export function smoothWeight(value: number): number {
   return p * p * (3 - 2 * p);
 }
 
-export function locomotionPose(distance: number, speed: number, offset = 0, lateralSpeed = 0): Pose {
+export function locomotionPose(distance: number, speed: number, offset = 0, lateralSpeed = 0, backwardSpeed = 0): Pose {
   const cycle = distance / 2.65 + offset;
   const walk = gait(cycle, unit(speed / 1.8), 0.45, 0.62, 0.09);
   const jog = gait(cycle, 1, 0.7, 0.92, 0.18);
@@ -216,12 +216,15 @@ export function locomotionPose(distance: number, speed: number, offset = 0, late
   const pace = blendPose(blendPose(walk, jog, smoothWeight((speed - 1.6) / 2)),
     sprint, smoothWeight((speed - 4.3) / 2.8));
   const shuffle = Math.min(1, Math.abs(lateralSpeed) / 2.5);
-  return blendPose(pace, {
+  const sideways = blendPose(pace, {
     ...pace, hipL: pace.hipL * 0.35, hipR: pace.hipR * 0.35,
     kneeL: pace.kneeL + 0.12, kneeR: pace.kneeR + 0.12,
     shoulderL: 0.6, shoulderR: 0.6, elbowL: 0.9, elbowR: 0.9,
     torsoLean: 0.16,
   }, shuffle);
+  if (backwardSpeed <= 0) return sideways;
+  const backward = gait(offset - distance / 2.65, unit(speed / 1.8), 0.45, 0.62, -0.09);
+  return blendPose(sideways, backward, smoothWeight(backwardSpeed / 1.2));
 }
 
 export function headerLift(msFromImpact: number): number {
