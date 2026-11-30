@@ -6,9 +6,9 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { headerLift, poseFor, type AnimationKind } from "@/features/match-3d/animation";
-import { FigureBatch } from "@/features/match-3d/figure/MechPlayer";
+import { CharacterBatch } from "@/features/match-3d/character/CharacterBatch";
 import type { FigureActor, FigurePlacement } from "@/features/match-3d/figure/batches";
-import { HAIR_COLORS, HAIR_STYLES, SKIN_COLORS, type HairStyle, type MechRole } from "@/features/match-3d/figure/model";
+import type { MechRole } from "@/features/match-3d/figure/model";
 
 const roles: { value: MechRole; label: string }[] = [
   { value: "player", label: "Oyuncu" },
@@ -19,7 +19,6 @@ const animations = [
   ["idle", "Duruş"], ["walk", "Yürüyüş"], ["run", "Koşu"], ["shot", "Şut"],
   ["header", "Kafa vuruşu"], ["save", "Kurtarış"], ["show_card", "Kart gösterme"],
 ] as const;
-const hairstyles = ["Kısa", "Orta", "Çok kısa", "Hacimli"];
 const selectClass = "rounded-lg border border-brand-green bg-brand-charcoal px-2 py-1.5 text-brand-silver";
 
 const demoKits = kitColors(DEMO_SCRIPT.home, DEMO_SCRIPT.away);
@@ -51,15 +50,12 @@ function Preview({ actors, animation }: { actors: readonly FigureActor[]; animat
     placements.current[0].y = animation === "header" ? headerLift((seconds - cycle * 0.49) * 1000) : 0;
     placements.current[0].pose = { ...pose, hipL: -pose.hipL, hipR: -pose.hipR, head: pose.headTilt };
   }, -2);
-  return <FigureBatch actors={actors} readPlacements={() => placements.current} />;
+  return <CharacterBatch actors={actors} readPlacements={() => placements.current} />;
 }
 
 export function FigureDemo() {
   const [role, setRole] = useState<MechRole>("player");
   const [animation, setAnimation] = useState<AnimationKind>("idle");
-  const [skin, setSkin] = useState("");
-  const [hair, setHair] = useState("");
-  const [style, setStyle] = useState<HairStyle>();
   const [colorOverride, setColor] = useState<string>();
   const color = colorOverride ?? (role === "goalkeeper" ? demoKits.homeGoalkeeper.color : DEMO_SCRIPT.home.primaryColor);
   const [secondary, setSecondary] = useState(DEMO_SCRIPT.home.secondaryColor);
@@ -69,8 +65,7 @@ export function FigureDemo() {
   const actors = useMemo<FigureActor[]>(() => [{
     id: fixtures[role]?.id ?? "assistant-referee", role, color, secondary,
     name: fixtures[role]?.name, number: fixtures[role]?.number,
-    skin: skin || undefined, hair: hair || undefined, style,
-  }], [role, color, secondary, skin, hair, style]);
+  }], [role, color, secondary]);
 
   return (
     <>
@@ -89,19 +84,6 @@ export function FigureDemo() {
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <div className="flex items-center gap-1"><label htmlFor="figure-skin">Ten</label> <select id="figure-skin" className={selectClass} value={skin} onChange={(e) => setSkin(e.target.value)}>
-          <option value="">Varsayılan</option>
-          {SKIN_COLORS.map((value, i) => <option key={value} value={value}>Ton {i + 1}</option>)}
-        </select></div>
-        <div className="flex items-center gap-1"><label htmlFor="figure-hair-style">Saç biçimi</label> <select id="figure-hair-style" className={selectClass} value={style ?? ""} onChange={(e) =>
-          setStyle(HAIR_STYLES.find((value) => value === e.target.value))}>
-          <option value="">Varsayılan</option>
-          {HAIR_STYLES.map((value, i) => <option key={value} value={value}>{hairstyles[i]}</option>)}
-        </select></div>
-        <div className="flex items-center gap-1"><label htmlFor="figure-hair-color">Saç rengi</label> <select id="figure-hair-color" className={selectClass} value={hair} onChange={(e) => setHair(e.target.value)}>
-          <option value="">Varsayılan</option>
-          {HAIR_COLORS.map((value, i) => <option key={value} value={value}>{["Siyah", "Koyu kahve", "Kahve", "Sarı", "Kızıl"][i]}</option>)}
-        </select></div>
         <label className="inline-flex items-center gap-1">Forma <input type="color" value={color} disabled={role === "referee"}
           onChange={(e) => setColor(e.target.value)} /></label>
         <label className="inline-flex items-center gap-1">Şort <input type="color" value={secondary} disabled={role === "referee"}
