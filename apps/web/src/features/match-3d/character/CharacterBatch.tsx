@@ -10,16 +10,24 @@ import { shadowGeometry } from "../figure/geometry";
 import { usePlayerMeshQuality } from "../scene/PlayerMeshes";
 import { characterConfigFor, type CharacterRole } from "./config";
 import { colorsFor, createCharacter, type Character } from "./factory";
-import { applyPose } from "./pose";
+import { applyCharacterAnimation, applyPreviewPose, type CharacterAnimation } from "./animation-controller";
+import type { FootPlants } from "./foot-lock";
+
+export interface CharacterPlacement extends FigurePlacement {
+  animation?: CharacterAnimation;
+  animationTime?: number;
+  timeline?: object;
+}
 
 const ROLE: Record<FigureActor["role"], CharacterRole> = { player: "player", goalkeeper: "goalkeeper", referee: "referee" };
 
 export function CharacterBatch({ actors, readPlacements }: {
   actors: readonly FigureActor[];
-  readPlacements: () => readonly FigurePlacement[];
+  readPlacements: () => readonly CharacterPlacement[];
 }) {
   const group = useRef<Group>(null);
-  const characters = useRef<Character[]>([]);
+  const characters = useRef<(Character & { body: ReturnType<typeof characterConfigFor>["body"] })[]>([]);
+  const gait = useRef(new WeakMap<Character, { plants: FootPlants; time: number; timeline?: object }>());
   const shadow = useRef<InstancedMesh | null>(null);
   const { lowQuality, shadowColor } = usePlayerMeshQuality();
   const invalidate = useThree((state) => state.invalidate);
@@ -43,7 +51,7 @@ export function CharacterBatch({ actors, readPlacements }: {
       const character = createCharacter(config, lod, colorsFor(config, theme));
       character.mesh.castShadow = !lowQuality;
       parent.add(character.mesh);
-      return character;
+      return { ...character, body: config.body };
     });
     // Düşük kalitede gerçek gölge yerine zemin lekesi.
     const disc = lowQuality && actors.length ? new InstancedMesh(shadowGeometry,
@@ -74,12 +82,21 @@ export function CharacterBatch({ actors, readPlacements }: {
   const spot = useRef(new Matrix4());
   useFrame(() => {
     const placements = read.current();
-    characters.current.forEach(({ mesh, bones }, index) => {
+    characters.current.forEach((character, index) => {
+      const { mesh, bones, body } = character;
       const place = placements[index];
       if (!place) return;
       mesh.position.set(place.x, place.y, place.z);
       mesh.rotation.y = place.yaw;
-      applyPose(bones, place.pose ?? {});
+      if (place.animation && place.animationTime !== undefined) {
+        const previous = gait.current.get(character);
+        const gap = previous ? place.animationTime - previous.time : Infinity;
+        const plants = applyCharacterAnimation(bones, body, place.animation,
+          previous?.timeline === place.timeline && gap >= 0 && gap <= 100 ? previous?.plants : undefined);
+        gait.current.set(character, { plants, time: place.animationTime, timeline: place.timeline });
+      } else {
+        applyPreviewPose(bones, place.pose ?? {});
+      }
       shadow.current?.setMatrixAt(index, spot.current.makeTranslation(place.x, 0.02, place.z));
     });
     if (shadow.current) shadow.current.instanceMatrix.needsUpdate = true;
