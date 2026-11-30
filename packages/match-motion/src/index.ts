@@ -257,25 +257,20 @@ function compile(script: MatchScript) {
     const possessionSide = (action?.ball || action?.kind === "save" || action?.kind === "interception" || action?.kind === "tackle")
       ? action.side ?? ownerSide : ownerSide;
     const restart = action?.restart;
-    const kickoff = restart === "goal" || restart === "half_time" ? upcoming
+    const kickoff = restart === "half_time_exit"
+      ? actions.find((item) => item.t > action!.t && item.kind === "kickoff")
+      : restart === "goal" || restart === "half_time" ? upcoming
       : action?.kind === "kickoff" ? action : undefined;
     const formation = kickoff?.kickoffPositions;
-    const tunnelWalk = restart === "half_time_exit";
-    const limit = tunnelWalk ? 2 : formation ? 6 : MAX_SPEED;
-    if (restart === "half_time" && formation) {
-      // Devre arasındaki uzun tünel yolunu bir sahne geçişiyle kısalt.
-      const previous = frames.at(-1)!;
-      before = before.map((point, index) => {
-        const goal = formation[players[index]!.id];
-        return goal ? { x: goal.x, y: goal.y - 12 } : point;
-      });
-      frames.push({ ...previous, points: before, speeds: players.map(() => 0), curves: [], stopTimes: [] });
-    }
+    // Sekiz saniyelik arada tünel yönündeki ilk adımları göster, ardından santraya dön.
+    const tunnelWalkUntil = restart === "half_time_exit" ? time + 750 : time;
     while (time < until) {
       const nextTime = Math.min(until, time + STEP_MS);
       const ball = action?.ball
         ? between(action.ball.from, action.ball.to, travelProgress(action, time))
         : possession.point;
+      const tunnelWalk = time < tunnelWalkUntil;
+      const limit = tunnelWalk ? 2 : formation ? 6 : MAX_SPEED;
       const after: PitchPoint[] = [];
       const frame = frames.at(-1)!;
       const dt = (nextTime - time) / 1000;
@@ -298,13 +293,12 @@ function compile(script: MatchScript) {
           deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450;
         const holding = player.id === possession.owner && (!action?.ball || time < action.t + (action.windupMs ?? 0))
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
-        const goal = off[i] ? parked[i]! : formation?.[player.id] ?? (tunnelWalk
-          ? { x: CENTER.x + (player.side === "home" ? -1 : 1) * (1 + i % 11 * 1.3), y: -2 }
-          : holding && !occupied ? ball : preparation ? nextPoint :
-          destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, possessionSide));
+        const goal = off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } : formation?.[player.id] ??
+          (holding && !occupied ? ball : preparation ? nextPoint :
+            destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, possessionSide));
         const keeperSide = !off[i] && !tunnelWalk && player.role === "GK" ? player.side : undefined;
         const bounded = keeperSide ? inPenaltyArea(goal, keeperSide, KEEPER_INSET)
-          : off[i] || tunnelWalk ? goal : { x: clamp(goal.x, 0, 105), y: clamp(goal.y, 0, 68) };
+          : off[i] ? goal : { x: clamp(goal.x, 0, 105), y: clamp(goal.y, 0, 68) };
         const length = Math.hypot(bounded.x - start.x, bounded.y - start.y);
         const canStop = speed > 0 && length <= speed * dt / 2 &&
           length + 1e-9 >= speed ** 2 / (2 * ACCELERATION);
@@ -362,14 +356,8 @@ function compile(script: MatchScript) {
   for (let i = 0; i < frames.length - 1; i++) {
     const start = frames[i]!;
     const end = frames[i + 1]!;
-    if (start.time === end.time) {
-      end.distances = start.distances;
-      continue;
-    }
-    const prior = frames[i - 1];
-    const following = frames[i + 2];
-    const before = prior && prior.time < start.time ? prior : start;
-    const after = following && following.time > end.time ? following : end;
+    const before = frames[i - 1] ?? start;
+    const after = frames[i + 2] ?? end;
     start.curves = start.points.map((point, j) => curveFor(before.points[j]!, point, end.points[j]!, after.points[j]!));
     end.distances = start.distances.map((distance, j) => distance + arcLength(start.curves[j]!, 1));
   }

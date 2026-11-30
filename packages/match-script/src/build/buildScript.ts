@@ -112,7 +112,7 @@ export function buildScript(
       && previous.kind !== "dribble" ? Math.min(2200, previous.duration * (lastDraft ? 1 : speed)) : 0;
     const actorRun = actor && actor !== holder ? approachMs(metresBetween(at(actor), position) + 1) - lead : 0;
     const receiverRun = target && to ? approachMs(metresBetween(at(target), to) + 1) : 0;
-    const windup = kick ? Math.ceil(Math.max(650, actorRun, receiverRun - travel + 300))
+    const windup = kick ? Math.ceil(Math.max(kind === "long_ball" ? 850 : 650, actorRun, receiverRun - travel + 300))
       : kind === "dribble" && highlight ? Math.ceil(approachMs(distance) - travel) : 0;
     // Koşu süresini vuruş hazırlığına ekle, topun hareket hızı aynı kalsın.
     const duration = takeover
