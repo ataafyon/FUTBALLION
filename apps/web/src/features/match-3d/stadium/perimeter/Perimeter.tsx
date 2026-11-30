@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { CanvasTexture, Object3D, Shape, SRGBColorSpace, type InstancedMesh } from "three";
+import { CanvasTexture, ExtrudeGeometry, Object3D, Shape, SRGBColorSpace, type InstancedMesh } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneColors } from "../../scene/Field";
 import { MIDFIELD } from "../../scene/geometry";
 import { AdvertisingBoard } from "./AdvertisingBoard";
 import type { Advertisement } from "./advertising";
-import { barriers, benches, BENCH_WIDTH, box, grassRunoff, technicalLines, TUNNEL_TARGET, TUNNEL_WIDTH, walkways, type Box, type Point } from "./layout";
+import { barriers, benches, BENCH_DEPTH, BENCH_TOP, BENCH_WIDTH, box, grassRunoff, technicalLines, TUNNEL_DEPTH, TUNNEL_FRONT, TUNNEL_HEIGHT, TUNNEL_TARGET, TUNNEL_WIDTH, walkways, type Box, type Point } from "./layout";
 
 export type PerimeterClub = { shortName: string; primaryColor: string };
 export type PerimeterConfig = {
@@ -70,19 +71,29 @@ function Crest({ club, colors, at }: { club?: PerimeterClub; colors: SceneColors
 }
 
 const canopy = new Shape();
-canopy.moveTo(-0.9, 1.72);
-canopy.quadraticCurveTo(0, 2.4, 0.9, 1.72);
-canopy.lineTo(0.9, 1.64);
-canopy.quadraticCurveTo(0, 2.32, -0.9, 1.64);
+const halfBenchDepth = BENCH_DEPTH / 2;
+canopy.moveTo(-halfBenchDepth, 1.72);
+canopy.quadraticCurveTo(0, BENCH_TOP * 2 - 1.72, halfBenchDepth, 1.72);
+canopy.lineTo(halfBenchDepth, 1.64);
+canopy.quadraticCurveTo(0, BENCH_TOP * 2 - 1.8, -halfBenchDepth, 1.64);
 canopy.closePath();
 
 function TeamBench({ bench: { x, z, seats }, colors, club }: {
   bench: typeof benches[number]; colors: SceneColors; club?: PerimeterClub;
 }) {
+  const ribs = useMemo(() => {
+    const parts = Array.from({ length: 10 }, (_, index) =>
+      new ExtrudeGeometry(canopy, { depth: 0.055, bevelEnabled: false, curveSegments: 12 })
+        .translate(0, 0.012, (BENCH_WIDTH - 0.055) * index / 9));
+    const geometry = mergeGeometries(parts);
+    parts.forEach((part) => part.dispose());
+    return geometry;
+  }, []);
+  useEffect(() => () => ribs?.dispose(), [ribs]);
   const frame = [
-    box(x, 0.11, z, BENCH_WIDTH, 0.22, 1.8),
+    box(x, 0.11, z, BENCH_WIDTH, 0.22, BENCH_DEPTH),
     box(x, 0.93, z - 0.85, BENCH_WIDTH, 1.65, 0.1),
-    ...[-4.94, 4.94].map((dx) => box(x + dx, 0.95, z, 0.12, 1.58, 1.8)),
+    ...[-4.94, 4.94].map((dx) => box(x + dx, 0.95, z, 0.12, 1.58, BENCH_DEPTH)),
     ...seats.map(({ at: [sx] }) => box(sx, 0.78, z - 0.27, 0.68, 0.67, 0.19)),
   ];
   return (
@@ -91,44 +102,57 @@ function TeamBench({ bench: { x, z, seats }, colors, club }: {
       <Boxes boxes={seats.map(({ at }) => box(...at, 0.61, 0.12, 0.57))} color={colors.lime} />
       <mesh position={[x - BENCH_WIDTH / 2, 0, z]} rotation-y={Math.PI / 2}>
         <extrudeGeometry args={[canopy, { depth: BENCH_WIDTH, bevelEnabled: false, curveSegments: 12 }]} />
-        <meshLambertMaterial color={colors.silver} transparent opacity={0.36} depthWrite={false} />
+        <meshStandardMaterial color={colors.silver} roughness={0.28} transparent opacity={0.28} depthWrite={false} />
       </mesh>
+      {ribs && <mesh geometry={ribs} position={[x - BENCH_WIDTH / 2, 0, z]} rotation-y={Math.PI / 2}>
+        <meshStandardMaterial color={colors.charcoal} roughness={0.48} />
+      </mesh>}
       <Crest club={club} colors={colors} at={[x, 1.84, z + 0.92]} />
     </group>
   );
 }
 
-function arch(halfWidth: number, rise: number) {
-  const shape = new Shape().moveTo(-halfWidth, 0).lineTo(-halfWidth, 1.35);
-  shape.quadraticCurveTo(-halfWidth, 1.35 + rise, 0, 1.35 + rise);
-  shape.quadraticCurveTo(halfWidth, 1.35 + rise, halfWidth, 1.35);
-  return shape.lineTo(halfWidth, 0).closePath();
+function archTop(shape: Shape, halfWidth: number, height: number, direction: 1 | -1) {
+  const side = halfWidth * direction;
+  shape.lineTo(-side, 1.35);
+  shape.quadraticCurveTo(-side, height, 0, height);
+  shape.quadraticCurveTo(side, height, side, 1.35);
+  return shape.lineTo(side, 0);
 }
 
-const tunnel = arch(TUNNEL_WIDTH / 2, 1.45);
-const opening = arch(2.37, 1.1);
-const trim = arch(2.46, 1.19);
-tunnel.holes.push(opening);
-trim.holes.push(opening);
+function arch(halfWidth: number, height: number) {
+  return archTop(new Shape().moveTo(-halfWidth, 0), halfWidth, height, 1).closePath();
+}
+
+// Zemine açık kemer tek dış hatla çizilir.
+function archFrame(outerWidth: number, outerHeight: number, innerWidth: number, innerHeight: number) {
+  const shape = archTop(new Shape().moveTo(-outerWidth, 0), outerWidth, outerHeight, 1);
+  shape.lineTo(innerWidth, 0);
+  return archTop(shape, innerWidth, innerHeight, -1).closePath();
+}
+
+const tunnel = archFrame(TUNNEL_WIDTH / 2, TUNNEL_HEIGHT, 2.37, 2.45);
+const opening = arch(2.37, 2.45);
+const trim = archFrame(2.51, 2.59, 2.37, 2.45);
 
 function PlayerTunnel({ colors, club }: { colors: SceneColors; club?: PerimeterClub }) {
   return (
     <group name="PlayerTunnel">
       <object3D name="PlayerTunnelTarget" position={TUNNEL_TARGET} />
-      <mesh position={[MIDFIELD, 0, -11.3]}>
-        <extrudeGeometry args={[tunnel, { depth: 4, bevelEnabled: false }]} />
+      <mesh position={[MIDFIELD, 0, TUNNEL_FRONT - TUNNEL_DEPTH]}>
+        <extrudeGeometry args={[tunnel, { depth: TUNNEL_DEPTH, bevelEnabled: false }]} />
         <meshLambertMaterial color={colors.charcoal} />
       </mesh>
-      <mesh position={[MIDFIELD, 0, -7.28]}>
+      <mesh position={[MIDFIELD, 0, TUNNEL_FRONT + 0.005]}>
         <shapeGeometry args={[trim]} />
         <meshBasicMaterial color={colors.lime} />
       </mesh>
-      <mesh position={[MIDFIELD, 0, -11.29]}>
+      <mesh position={[MIDFIELD, 0, TUNNEL_FRONT - TUNNEL_DEPTH + 0.005]}>
         <shapeGeometry args={[opening]} />
         <meshBasicMaterial color={colors.charcoal} />
       </mesh>
-      <Boxes boxes={[box(MIDFIELD, -0.02, -9.3, 4.74, 0.04, 4)]} color={colors.charcoal} />
-      <Crest club={club} colors={colors} at={[MIDFIELD, 2.46, -7.26]} />
+      <Boxes boxes={[box(MIDFIELD, -0.02, TUNNEL_FRONT - TUNNEL_DEPTH / 2, 4.74, 0.04, TUNNEL_DEPTH)]} color={colors.charcoal} />
+      <Crest club={club} colors={colors} at={[MIDFIELD, 2.46, TUNNEL_FRONT + 0.01]} />
     </group>
   );
 }

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CanvasTexture, InstancedBufferAttribute, LinearFilter, MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace, type InstancedMesh } from "three";
 import type { SceneColors } from "../../scene/Field";
 import { advertisingAtlas, paintAdvertisingAtlas, TILE_HEIGHT, TILE_WIDTH, type Advertisement } from "./advertising";
-import { BOARD_DEPTH, BOARD_HEIGHT, boards } from "./layout";
+import { BOARD_DEPTH, BOARD_HEIGHT, BOARD_SCREEN_OFFSET, boards } from "./layout";
 
 export function AdvertisingBoard({ colors, ads }: { colors: SceneColors; ads?: readonly Advertisement[] }) {
   const cases = useRef<InstancedMesh>(null);
@@ -28,7 +28,7 @@ export function AdvertisingBoard({ colors, ads }: { colors: SceneColors; ads?: r
         return [v, height, speed];
       })), 3,
     ));
-    const material = new MeshBasicMaterial({ map: texture, color: colors.silver });
+    const material = new MeshBasicMaterial({ map: texture });
     const time = { value: 0 };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.adTime = time;
@@ -42,7 +42,7 @@ export function AdvertisingBoard({ colors, ads }: { colors: SceneColors; ads?: r
         `);
     };
     return { texture, geometry, material, updateTime: (seconds: number) => { time.value = seconds; } };
-  }, [colors.silver, tiles]);
+  }, [tiles]);
   useEffect(() => () => {
     display?.texture.dispose();
     display?.geometry.dispose();
@@ -58,7 +58,7 @@ export function AdvertisingBoard({ colors, ads }: { colors: SceneColors; ads?: r
       transform.scale.set(width, BOARD_HEIGHT, BOARD_DEPTH);
       transform.updateMatrix();
       cases.current?.setMatrixAt(i, transform.matrix);
-      transform.translateZ(BOARD_DEPTH / 2 + 0.004);
+      transform.translateZ(BOARD_SCREEN_OFFSET);
       transform.scale.set(width - 0.12, BOARD_HEIGHT - 0.1, 1);
       transform.updateMatrix();
       screens.current?.setMatrixAt(i, transform.matrix);

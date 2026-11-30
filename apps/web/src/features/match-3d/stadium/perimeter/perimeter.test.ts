@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { MIDFIELD } from "../../scene/geometry";
 import { advertisingAtlas, paintAdvertisingAtlas } from "./advertising";
-import { benches, boards, GRASS_MARGIN, grassRunoff, perimeterBounds, pitchClearance, TUNNEL_TARGET } from "./layout";
+import { benches, boards, GRASS_MARGIN, grassRunoff, perimeterBounds, pitchClearance, tunnelBounds, TUNNEL_FRONT, TUNNEL_TARGET } from "./layout";
 
 describe("Saha çevresi", () => {
   it("nesneleri çizgilerden en az üç metre uzağa yerleştirir", () => {
@@ -9,7 +9,9 @@ describe("Saha çevresi", () => {
     expect(GRASS_MARGIN).toBe(5);
     for (const strip of grassRunoff) expect(pitchClearance(strip)).toBe(0);
     expect(TUNNEL_TARGET[0]).toBe(MIDFIELD);
-    expect(TUNNEL_TARGET[2]).toBeLessThan(-3);
+    expect(pitchClearance(tunnelBounds)).toBeCloseTo(-TUNNEL_FRONT - 0.01);
+    expect(TUNNEL_TARGET[2]).toBeLessThan(TUNNEL_FRONT);
+    expect(TUNNEL_TARGET[2]).toBeGreaterThan(tunnelBounds.at[2] - tunnelBounds.size[2] / 2);
     expect(benches.map(({ x }) => x - MIDFIELD)).toEqual([-10, 10]);
     for (const { z, seats } of benches) {
       expect(z).toBeLessThan(-3);

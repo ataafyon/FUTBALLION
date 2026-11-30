@@ -6,7 +6,7 @@ import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Mesh } from "three";
-import { advanceCameraFrame, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
+import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
 import type { QualityPreference } from "../match-3d/quality/quality";
@@ -207,7 +207,14 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     }
     const previousCamera = newScript || pausedPosition !== undefined ? undefined : current.camera;
     current.camera = advanceCameraFrame(previousCamera, mode, ball, position, delta, active, context);
-    if (mode === "broadcast" && (position <= 1_200 || action?.kind === "half_time" || action?.kind === "full_time")) {
+    if (mode === "broadcast" && (action?.kind === "half_time" || action?.kind === "full_time")) {
+      const targetZ = -17;
+      const scale = 2.3;
+      camera.position.set(0, BROADCAST_POSITION[1] * scale, targetZ + BROADCAST_POSITION[2] * scale);
+      camera.lookAt(0, 0, targetZ);
+      return;
+    }
+    if (mode === "broadcast" && position <= 1_200) {
       camera.position.set(0, 61, 98);
       camera.lookAt(0, 0, -5);
       return;
