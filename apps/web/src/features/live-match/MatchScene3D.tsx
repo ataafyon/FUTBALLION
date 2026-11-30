@@ -7,12 +7,12 @@ import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Mesh } from "three";
 import { advanceCameraFrame, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
-import type { FigureActor } from "../match-3d/figure/batches";
-import { CharacterBatch, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
+import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
 import type { QualityPreference } from "../match-3d/quality/quality";
 import { pitchPixelRatio } from "../match-3d/quality/render-quality";
-import { MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
+import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
+import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { PitchScene } from "../match-3d/scene/PitchScene";
 import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
@@ -94,7 +94,11 @@ function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "p
   return null;
 }
 
-const assistantReferee = { x: MIDFIELD, y: 0, z: PITCH_WIDTH + 0.7, yaw: Math.PI };
+const officials = [
+  { id: "referee", characterRole: "referee", x: MIDFIELD - 9, y: 0, z: CENTER - 5, yaw: 0 },
+  { id: "assistant-referee", characterRole: "assistantReferee", x: MIDFIELD, y: 0, z: PITCH_WIDTH + 0.7, yaw: Math.PI },
+  { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
+] as const;
 
 const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
   const invalidate = useThree((state) => state.invalidate);
@@ -103,7 +107,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   const goals = useMemo(() => prepareGoalStaging(script), [script]);
   useLayoutEffect(() => () => showNetImpact(scene), [scene]);
   const kits = useMemo(() => kitColors(script.home, script.away), [script.home, script.away]);
-  const actors = useMemo<FigureActor[]>(() => [...script.players.map((player) => {
+  const actors = useMemo<CharacterActor[]>(() => [...script.players.map((player) => {
     const goalkeeper = player.role === "GK";
     const kit = !goalkeeper ? kits[player.side]
       : player.side === "home" ? kits.homeGoalkeeper : kits.awayGoalkeeper;
@@ -112,7 +116,11 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       role: goalkeeper ? "goalkeeper" as const : "player" as const,
       color: kit.color, secondary: script[player.side].secondaryColor,
     };
-  }), { id: "assistant-referee", role: "referee", color: "", secondary: "" }], [script, kits]);
+  }), ...officials.map(({ id, characterRole }) => ({ id, characterRole, role: "referee" as const, color: "", secondary: "" })),
+  ...benchCharacters.map((seat) => {
+    const side = seat.side === 0 ? "home" : "away";
+    return benchActor(seat, kits[side].color, script[side].secondaryColor);
+  })], [script, kits]);
   const placements = useRef<CharacterPlacement[]>([]);
   const frame = useRef<{
     script?: MatchScript;
@@ -162,7 +170,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
         placement.y = 0;
         placement.z = location.y;
         placement.yaw = Math.PI / 2 - playerFacing(location);
-        placement.animation = playerAnimationFrame(action, time, location, player.id,
+        placement.animation = () => playerAnimationFrame(action, time, location, player.id,
           action?.side === player.side && action.actor !== player.id, previousMotion.players[player.id]);
         placement.animationTime = time;
         placement.timeline = script;
@@ -173,7 +181,18 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
         official.layers[0]!.weight = 1 - signal.weight;
         official.layers.push(signal);
       }
-      placements.current[script.players.length] = { ...assistantReferee, animation: official, animationTime: time, timeline: script };
+      officials.forEach((placement, index) => {
+        placements.current[script.players.length + index] = {
+          ...placement, animation: index < 2 ? official : neutralAnimation("idle", 0), animationTime: time, timeline: script,
+        };
+      });
+      benchCharacters.forEach(({ placement }, index) => {
+        placements.current[script.players.length + officials.length + index] = {
+          ...placement, animation: () => neutralAnimation("idle", (time / 3000 + index / 8) % 1),
+          animationTime: time, timeline: script,
+        };
+      });
+      placements.current.length = actors.length;
     }
     if (!current.ball) return;
     const { action, ball, context, direction } = current;
@@ -199,7 +218,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
 
   return (
     <>
-      <CharacterBatch actors={actors} readPlacements={() => placements.current} />
+      <CharacterBatch actors={actors} adaptive readPlacements={() => placements.current} />
       <mesh ref={ballRef}>
         <sphereGeometry args={[BALL_RADIUS, 12, 8]} />
         <meshLambertMaterial color={ballColor} />
