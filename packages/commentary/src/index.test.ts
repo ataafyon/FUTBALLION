@@ -69,6 +69,20 @@ describe("commentate", () => {
     }
   });
 
+  it("değişiklikte çıkan ve giren oyuncuyu Türkçe anlatır", () => {
+    const events: MatchResult["events"] = [
+      { minute: 60, type: "substitution", teamId: "home", playerId: "efe", replacementId: "can" },
+      { minute: 75, type: "substitution", teamId: "away", playerId: "mert", replacementId: "toString" },
+    ];
+    const lines = commentate({ ...result, events }, options).filter(({ kind }) => kind === "substitution");
+
+    expect(lines.map(({ minute }) => minute)).toEqual([60, 75]);
+    expect(lines[0]?.text).toContain("Efe Kaya");
+    expect(lines[0]?.text).toContain("Can Sarı");
+    expect(lines[1]?.text).toContain("Mert Demir");
+    expect(lines[1]?.text).toContain("bir yedek oyuncu");
+  });
+
   it("olay olmayan maçta başlangıç, devre arası ve maç sonunu üretir", () => {
     const lines = commentate({ ...result, homeGoals: 0, awayGoals: 0, events: [] }, options);
 
