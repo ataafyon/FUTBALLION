@@ -1,10 +1,11 @@
 import "server-only";
 
-import { type Fixture, type Tactic } from "@futballion/shared";
+import type { SegmentIntervention } from "@futballion/engine";
+import type { Tactic } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runMatchdayTraining } from "../../server-training/lib/run";
 import { toTacticPlayer } from "../../tactics/lib/remote-tactic";
-import type { MatchdayStore } from "./run";
+import type { Checkpoint, MatchdayStore } from "./run";
 
 type DueFixtureRow = {
   id: string;
@@ -16,22 +17,27 @@ type DueFixtureRow = {
   away_club_id: string;
   seed: number;
   result: null;
+  previous: Checkpoint | null;
+  home_change: SegmentIntervention | null;
+  away_change: SegmentIntervention | null;
 };
 
 export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
   return {
     async nextDue(now) {
-      const { data, error } = await client.rpc("next_due_matchday_fixture", { cutoff: now })
+      const { data, error } = await client.rpc("next_due_matchday_segment", { cutoff: now })
         .maybeSingle()
         .overrideTypes<DueFixtureRow, { merge: false }>();
       if (error) throw error;
       if (!data) return null;
-      const fixture: Fixture = {
+      return {
         id: data.id, leagueId: data.league_id, season: data.season, round: data.round,
         kickoffAt: data.kickoff_at, homeClubId: data.home_club_id, awayClubId: data.away_club_id,
         seed: data.seed, result: data.result,
+        previous: data.previous ?? undefined,
+        homeChange: data.home_change ?? undefined,
+        awayChange: data.away_change ?? undefined,
       };
-      return fixture;
     },
     async train(fixture) {
       await runMatchdayTraining(client, fixture);
@@ -55,9 +61,16 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       } : undefined;
       return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic };
     },
+    async saveSegment(id, segment, state, events) {
+      const { data, error } = await client.rpc("save_matchday_segment", {
+        target_fixture: id, target_segment: segment, segment_state: state, segment_events: events,
+      });
+      if (error) throw error;
+      return data === true;
+    },
     async saveMatch(id, result, players) {
-      const { data, error } = await client.rpc("save_matchday_result", {
-        fixture_id: id, match_result: result,
+      const { data, error } = await client.rpc("finish_segmented_matchday", {
+        target_fixture: id, match_result: result,
         player_states: players.map((player) => ({
           id: player.id, condition: player.condition, injury: player.injury,
           suspension_matches: player.suspensionMatches, yellow_cards: player.yellowCards,

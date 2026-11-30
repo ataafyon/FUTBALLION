@@ -22,8 +22,9 @@ describe("maç günü için seed okuma", () => {
     await expect(store.nextDue(cutoff)).resolves.toEqual({
       id: "match", leagueId: "league", season: 1, round: 2, kickoffAt: cutoff,
       homeClubId: "home", awayClubId: "away", seed: row.seed, result: null,
+      previous: undefined, homeChange: undefined, awayChange: undefined,
     });
-    expect(rpc).toHaveBeenCalledWith("next_due_matchday_fixture", { cutoff });
+    expect(rpc).toHaveBeenCalledWith("next_due_matchday_segment", { cutoff });
   });
 
   it("oynanacak maç yoksa null döndürür", async () => {
@@ -31,5 +32,16 @@ describe("maç günü için seed okuma", () => {
     const store = createMatchdayStore({ rpc } as unknown as SupabaseClient);
 
     await expect(store.nextDue(cutoff)).resolves.toBeNull();
+  });
+
+  it("maç sonunu parça yayınını denetleyen RPC ile kaydeder", async () => {
+    const rpc = vi.fn(async () => ({ data: true, error: null }));
+    const store = createMatchdayStore({ rpc } as unknown as SupabaseClient);
+    const result = { homeTeamId: "home", awayTeamId: "away", homeGoals: 0, awayGoals: 0, events: [] };
+
+    await expect(store.saveMatch("match", result, [])).resolves.toBe(true);
+    expect(rpc).toHaveBeenCalledWith("finish_segmented_matchday", {
+      target_fixture: "match", match_result: result, player_states: [],
+    });
   });
 });

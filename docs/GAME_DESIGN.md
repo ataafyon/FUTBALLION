@@ -87,7 +87,8 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - Yeni saatler yeni oluşturulan sezonlarda kullanılır. Mevcut fikstür kayıtları kendi saatlerinde oynanır.
 - Çift devreli lig: 16 takım → **30 hafta** → sezon yaklaşık **60 gün** sürer.
 - Maçlar sunucuda, seed ile oynanır; sonuç tekrar hesaplansa da değişmez.
-- Kadro ve taktik her maçın kendi başlama saatinde kilitlenir.
+- Başlangıç kadrosu ve maç öncesi taktik her maçın kendi başlama saatinde kilitlenir.
+- Online maç altı 15 dakikalık parça halinde sunucuda hesaplanır. Başlama anından sonra takım talimatları ve oyuncu değişiklikleri bir sonraki açık parça sınırında uygulanır. Devre arası da bir sınırdır. İki takımın süresi eşittir ve yalnız yayımlanan parça olayları üyeye açılır. Ayrıntılar [karar 0007'de](decisions/0007-mac-ici-mudahale.md).
 - Öneri: sezon arası 4 gün.
 
 ## 6. Sezon sonu — Kesin
