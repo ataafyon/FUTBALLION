@@ -6,7 +6,7 @@ import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Mesh, type Group } from "three";
-import { getCameraPose, type CameraContext, type CameraMode } from "../match-3d/camera/camera-path";
+import { advanceCameraFrame, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { MechPlayer } from "../match-3d/figure/MechPlayer";
 import type { QualityPreference } from "../match-3d/quality/quality";
 import { PitchScene } from "../match-3d/scene/PitchScene";
@@ -96,7 +96,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
   const frame = useRef<{
     script?: MatchScript;
     position: number;
-    mode?: CameraMode;
+    camera?: CameraFrame;
     action?: ReturnType<typeof actionAt>;
     release?: ReturnType<typeof ballRelease>;
     actor?: ReturnType<typeof positionsAt>["players"][string];
@@ -105,7 +105,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
     context: CameraContext;
   }>({ position: NaN, direction: { x: 0, y: 0 }, context: {} });
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera }, delta) => {
     const position = readPosition();
     const current = frame.current;
     const newScript = current.script !== script;
@@ -136,8 +136,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
         poses.current[i] = playerPose(animation, time, location, action);
       }
     }
-    if ((!changed && mode === current.mode) || !current.ball) return;
-    current.mode = mode;
+    if (!current.ball) return;
     const { action, ball, context, direction } = current;
     const active = action && position < action.t + action.duration ? action : undefined;
     const actor = active ? current.actor : undefined;
@@ -148,9 +147,9 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, mode
       direction.x = Math.cos(facing);
       direction.y = Math.sin(facing);
     }
-    const target = getCameraPose(mode, ball, active, context);
-    camera.position.set(...target.position);
-    camera.lookAt(...target.target);
+    current.camera = advanceCameraFrame(newScript ? undefined : current.camera, mode, ball, position, delta, active, context);
+    camera.position.set(...current.camera.pose.position);
+    camera.lookAt(...current.camera.pose.target);
   }, -2);
 
   return (
