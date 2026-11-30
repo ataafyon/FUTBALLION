@@ -1,6 +1,7 @@
-import type { Crest, MatchEventType, MatchResult, Player } from "@futballion/shared";
+import type { Crest, MatchEventType, Player } from "@futballion/shared";
 import { ClubCrest } from "../../crest/components/ClubCrest";
 import { matchStatistics } from "../lib/statistics";
+import type { TrainingMatchResult } from "../lib/training-absences";
 
 type ReportClub = {
   name: string;
@@ -22,7 +23,7 @@ const EVENT_LABELS: Record<MatchEventType, string> = {
 };
 
 export function MatchReport({ result, homeClub, awayClub, minute }: {
-  result: MatchResult;
+  result: TrainingMatchResult;
   homeClub: ReportClub;
   awayClub: ReportClub;
   minute?: number;
@@ -33,6 +34,7 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
   const { home, away } = matchStatistics(result, events);
   const homeGoals = minute === undefined ? result.homeGoals : home.goals;
   const awayGoals = minute === undefined ? result.awayGoals : away.goals;
+  const absences = Object.entries(result.trainingAbsences ?? {}).sort(([, a], [, b]) => a.localeCompare(b, "tr"));
   const names = new Map(Object.entries(result.playerNames ?? {}));
   for (const club of [homeClub, awayClub]) {
     for (const player of club.players ?? []) names.set(player.id, `${player.firstName} ${player.lastName}`);
@@ -64,6 +66,14 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
         </div>
       </section>
 
+      {minute === undefined && absences.length > 0 && (
+        <section className="rounded-2xl border border-brand-green bg-brand-deep p-4 text-brand-silver">
+          <h2 className="font-display text-xl font-bold">Antrenmanda olduğu için oynamadı</h2>
+          <ul className="mt-2 list-disc pl-5">
+            {absences.map(([id, name]) => <li key={id}>{name}</li>)}
+          </ul>
+        </section>
+      )}
       <div className="grid items-start gap-4 md:grid-cols-2">
         <section className="rounded-2xl border border-brand-green/60 bg-brand-deep/40 p-4">
           <h2 className="font-display text-xl font-bold italic">Maç istatistikleri</h2>
