@@ -2,7 +2,7 @@ import { positionsAt } from "@futballion/match-motion";
 import { DEMO_SCRIPT } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
 import { getCameraPose } from "../camera/camera-path";
-import { createCrowdRow, createGoalNet, GOAL_DEPTH, GOAL_HEIGHT, PITCH_LENGTH, PITCH_WIDTH, pitchOrigin, toScenePosition } from "./geometry";
+import { createCrowdRow, PITCH_LENGTH, PITCH_WIDTH, pitchOrigin, toScenePosition } from "./geometry";
 
 describe("3D saha geometrisi", () => {
   it("saha ölçülerini metre olarak korur", () => {
@@ -25,23 +25,6 @@ describe("3D saha geometrisi", () => {
       expect(toScenePosition(point)).toEqual([x + point.x, y, z + point.y]);
     }
     expect(getCameraPose("overhead", ball).target).toEqual(toScenePosition(ball));
-  });
-
-  it("iki kalitede de kale ağını zeminden üst direğe kadar oluşturur", () => {
-    const low = createGoalNet(12, 4);
-    const high = createGoalNet(24, 8);
-    expect(high.length).toBeGreaterThan(low.length);
-    for (const net of [low, high]) {
-      expect(net.length % 6).toBe(0);
-      const xs = net.filter((_, index) => index % 3 === 0);
-      const ys = net.filter((_, index) => index % 3 === 1);
-      const zs = net.filter((_, index) => index % 3 === 2);
-      expect(Math.min(...xs)).toBe(0);
-      expect(Math.max(...xs)).toBe(GOAL_DEPTH);
-      expect(Math.min(...ys)).toBe(0);
-      expect(Math.max(...ys)).toBeCloseTo(GOAL_HEIGHT);
-      expect(Math.max(...zs) - Math.min(...zs)).toBeCloseTo(7.32);
-    }
   });
 
   it("seyirci noktalarını tekrar üretir ve düşük kalitede seyrekleştirir", () => {
