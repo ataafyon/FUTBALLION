@@ -1,3 +1,5 @@
+import { isAdminDemoPath } from "./admin-demo-paths";
+
 export interface MenuItem {
   href: string;
   label: string;
@@ -25,7 +27,7 @@ const ICON = {
   world: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
 };
 
-export const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
+const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
   {
     label: "Ana",
     items: [
@@ -42,6 +44,7 @@ export const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
     items: [
       { href: "/mac/izle", label: "2D Maç İzle", icon: ICON.pitch },
       { href: "/mac", label: "Maç Raporu", icon: ICON.replay },
+      { href: "/dostluk", label: "Dostluk Maçı", icon: "M7 11l3-3 4 4 3-3M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0" },
       { href: "/mac/3d-demo", label: "3D Saha", icon: ICON.cube },
       { href: "/mac/3d-demo/figur", label: "3D Oyuncu", icon: ICON.robot },
     ],
@@ -51,6 +54,7 @@ export const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
     items: [
       { href: "/antrenman", label: "Antrenman", icon: ICON.training },
       { href: "/tesisler", label: "Tesisler", icon: "M3 12v5c0 2 4 4 9 4s9-2 9-4v-5M21 12c0 2-4 4-9 4s-9-2-9-4 4-4 9-4 9 2 9 4ZM7 8V3l4 2-4 2m10 1V3l4 2-4 2" },
+      { href: "/akademi", label: "Akademi", icon: "m2 9 10-5 10 5-10 5-10-5Zm4 2v5c3 3 9 3 12 0v-5m4-2v7" },
       { href: "/transfer", label: "Transfer", icon: "M3 7h18m-4-4 4 4-4 4m4 6H3m4-4-4 4 4 4" },
     ],
   },
@@ -66,6 +70,16 @@ export const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
     ],
   },
 ];
+
+export function getGameMenu(isAdmin: boolean): readonly [MenuGroup, ...MenuGroup[]] {
+  if (isAdmin) return menuGroups;
+  const hideDemoLinks = (group: MenuGroup): MenuGroup => ({
+    ...group,
+    items: group.items.filter(({ href }) => !isAdminDemoPath(href)),
+  });
+  const [main, ...rest] = menuGroups;
+  return [hideDemoLinks(main), ...rest.map(hideDemoLinks)];
+}
 
 const mobileShortcutCount = 4;
 

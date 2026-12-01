@@ -1,10 +1,11 @@
 import "server-only";
 
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseAdminClient } from "../../lib/supabase/admin";
+import { getSupabaseServerClient } from "../../lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildLivePlayback, type Broadcast } from "./broadcast";
 import { displaySeed, prepareMatchScript } from "./script";
+import { liveMatchOpensAt } from "./timing";
 
 /** Yayın başlangıcı: maç başlama saatinden sonra oynandıysa oynandığı an, değilse başlama saati. */
 export function broadcastStartMs(kickoffAt: string, playedAt: string | null) {
@@ -25,9 +26,22 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   if (error) throw error;
   if (!fixture) return null;
 
+  const kickoff = Date.parse(fixture.kickoff_at);
+  const serverNowMs = Date.now();
+  const opensAt = liveMatchOpensAt(kickoff);
+  const clubIds = [fixture.home_club_id, fixture.away_club_id];
+  if (serverNowMs < opensAt) {
+    const { data: clubs, error } = await supabase.from("clubs").select("id, name").in("id", clubIds);
+    if (error) throw error;
+    const home = clubs.find((club) => club.id === fixture.home_club_id);
+    const away = clubs.find((club) => club.id === fixture.away_club_id);
+    if (!home || !away) return null;
+    return { kind: "closed" as const, homeName: home.name, awayName: away.name, kickoffMs: kickoff, opensAt, serverNowMs };
+  }
+
   const rpcClient: SupabaseClient = supabase;
   let broadcast: Broadcast | null = null;
-  if (Date.now() >= Date.parse(fixture.kickoff_at)) {
+  if (serverNowMs >= kickoff) {
     const live = await rpcClient.rpc("live_fixture_broadcast", { target_fixture: id });
     if (live.error && live.error.code !== "PGRST202") throw live.error;
     broadcast = live.data as Broadcast | null;
@@ -37,7 +51,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   let result = fixture.result;
   // Zamanlayıcı birkaç dakika gecikebilir. Yayın, maçın sunucuda oynandığı andan başlar ki seyirci baştan izlesin.
   let playedAt: string | null = null;
-  if (!broadcast && !result && Date.now() >= Date.parse(fixture.kickoff_at)) {
+  if (!broadcast && !result && serverNowMs >= kickoff) {
     try {
       const admin = getSupabaseAdminClient();
       const saved = await admin.from("fixtures").select("result, played_at").eq("id", fixture.id).maybeSingle();
@@ -48,7 +62,6 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
     }
   }
 
-  const clubIds = [fixture.home_club_id, fixture.away_club_id];
   const [clubs, players] = await Promise.all([
     supabase.from("clubs").select("id, name, short_name, kits, crest").in("id", clubIds),
     result && !broadcast
@@ -81,7 +94,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
       result = saved.data.result;
     }
     return {
-      script: playback.script, isDemo: false, kickoffMs: playback.startAt, serverNowMs: Date.parse(broadcast.now),
+      kind: "open" as const, script: playback.script, isDemo: false, kickoffMs: playback.startAt, serverNowMs: Date.parse(broadcast.now),
       report: includeReport && broadcast.finished && result ? { result, homeClub: home, awayClub: away } : null,
       hasResult: broadcast.finished,
       broadcast: broadcast.finished ? null : broadcast,
@@ -90,10 +103,9 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
 
   const prepared = prepareMatchScript(fixture.id, displaySeed(fixture.id), result, teams, players.data);
   const kickoffMs = broadcastStartMs(fixture.kickoff_at, playedAt);
-  const serverNowMs = Date.now();
   const report = includeReport && result && serverNowMs >= kickoffMs + prepared.script.durationMs
     ? { result, homeClub: home, awayClub: away }
     : null;
 
-  return { ...prepared, kickoffMs, serverNowMs, report, hasResult: result !== null };
+  return { kind: "open" as const, ...prepared, kickoffMs, serverNowMs, report, hasResult: result !== null };
 }

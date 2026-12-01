@@ -54,7 +54,7 @@ describe("maç saati (geçen süre)", () => {
       let last = 0;
       for (let ms = 0; ms <= script.durationMs; ms += 90) {
         const now = totalSeconds(matchTimeAt(script, ms));
-        expect(now, `seed ${seed} @${ms}ms`).toBeGreaterThanOrEqual(last);
+        if (!(now >= last)) throw new Error(`seed ${seed} @${ms}ms: maç saati ${last} → ${now}`);
         last = now;
       }
     }

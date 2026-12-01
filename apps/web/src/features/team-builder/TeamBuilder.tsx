@@ -65,11 +65,14 @@ export function TeamBuilder() {
     return (
       <div className="mx-auto max-w-lg space-y-4 text-center">
         <SummaryStep draft={draft} />
-        <p className="font-display text-2xl font-extrabold italic text-brand-lime">Kulübün hazır!</p>
+        <p className="font-display text-2xl font-extrabold italic text-brand-lime">Kulübün hazır.</p>
         <p className="text-sm text-brand-silver/70">
-          Şimdilik sadece bu tarayıcıda kayıtlı. Kulübün sunucuya kaydedilmesi ve bir dünyaya katılma yakında gelecek.
+          Dünyalar sayfasında davet koduyla bir dünyaya katıl.
         </p>
-        <Link href="/kadro" className="inline-block rounded-lg bg-brand-lime px-6 py-3 font-display font-extrabold italic text-brand-charcoal">
+        <Link href="/dunya" className="inline-block rounded-lg bg-brand-lime px-6 py-3 font-display font-extrabold italic text-brand-charcoal">
+          Dünyalar sayfasına git
+        </Link>
+        <Link href="/kadro" className="block text-sm text-brand-silver underline">
           Kadroma git
         </Link>
       </div>

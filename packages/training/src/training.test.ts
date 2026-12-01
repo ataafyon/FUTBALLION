@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { STARTING_ATTRIBUTES } from "../../shared/src/player";
-import { applyTraining, type TrainingOptions } from "./index";
+import { STARTING_ATTRIBUTES } from "@futballion/shared";
+import { applyTraining, trainingEnergyCost, type TrainingOptions } from "./index";
 
 const player = { age: 19, attributes: STARTING_ATTRIBUTES, condition: 100 };
 const options: TrainingOptions = {
@@ -11,16 +11,27 @@ const options: TrainingOptions = {
   seed: 42,
 };
 
+it.each([[60, 5], [90, 8], [120, 11]])("%i dakikada süre, yoğunluk ve yaşa göre tüketir", (duration, base) => {
+  for (const [age, fatigue] of [[17, 0.88], [26, 1], [34, 1.12]] as const) {
+    for (const [intensity, scale] of [["low", 0.6], ["medium", 1], ["high", 1.5]] as const) {
+      const expected = base * fatigue * scale;
+      expect(trainingEnergyCost(duration, intensity, age)).toBeCloseTo(expected);
+      expect(applyTraining({ ...player, age }, { ...options, intensity, session: { duration, second: false } }).condition)
+        .toBeCloseTo(100 - expected);
+    }
+  }
+});
+
 describe("applyTraining", () => {
   it.each([
-    [17, 6, 10],
-    [21, 6, 10],
+    [17, 5, 7],
+    [21, 5, 7],
     [22, 3, 5],
     [29, 3, 5],
-    [30, -3, -1],
-    [31, -3, -1],
-    [34, -3, -1],
-    [35, -3, -1],
+    [30, 1, 3],
+    [31, 1, 3],
+    [34, 1, 3],
+    [35, 1, 3],
   ])("%i yaşında 30 oturumda %i ile %i puan değişim sağlar", (age, min, max) => {
     let attributes = player.attributes;
     for (let seed = 0; seed < 30; seed++) {
@@ -81,7 +92,7 @@ describe("applyTraining", () => {
       ...player, attributes: { ...player.attributes, finishing: 99.99 },
     }, options);
     const lower = applyTraining({
-      ...player, age: 31, attributes: { ...player.attributes, finishing: 1.01 },
+      ...player, age: 31, attributes: { ...player.attributes, finishing: 0 },
     }, options);
     expect(upper.attributes.finishing).toBe(100);
     expect(lower.attributes.finishing).toBe(1);

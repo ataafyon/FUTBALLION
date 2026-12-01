@@ -36,6 +36,7 @@ export const MAX_CONCURRENT_LEAGUE_MATCHES = 2;
 /** @deprecated Kapsam dışındaki rehber ekranı için eski saat. */
 export const MATCH_KICKOFF_TIME = "21:00";
 export const MATCH_TIMEZONE = "Europe/Istanbul";
+export const LIVE_MATCH_OPENS_BEFORE_MS = 5 * 60_000;
 /** Her lig arasında düşen ve çıkan takım sayısı. */
 export const PROMOTION_RELEGATION_SPOTS = 3;
 export const POINTS_FOR_WIN = 3;
