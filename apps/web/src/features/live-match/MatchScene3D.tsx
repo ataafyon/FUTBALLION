@@ -4,25 +4,35 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { kitColors } from "@futballion/kits";
 import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
-import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Mesh } from "three";
 import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
+import { DEFAULT_KIT } from "../match-3d/character/config";
 import type { QualityPreference } from "../match-3d/quality/quality";
 import { pitchPixelRatio } from "../match-3d/quality/render-quality";
 import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { PitchScene } from "../match-3d/scene/PitchScene";
+import { lightingFor } from "../match-3d/stadium/lighting/environment";
 import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
+import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
+import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
 import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
 
-type Props = {
+type PlaybackProps = {
   script: MatchScript;
   readPosition: () => number;
   pausedPosition?: number;
   mode: CameraMode;
+};
+
+type Props = PlaybackProps & {
+  kickoffAt?: number;
+  score: string;
+  time: string;
   preference: QualityPreference;
   fpsOutput: RefObject<HTMLOutputElement | null>;
 };
@@ -100,7 +110,7 @@ const officials = [
   { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
 ] as const;
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: PlaybackProps & { ballColor: string }) {
   const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
   const scene = useThree((state) => state.scene);
@@ -111,10 +121,13 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     const goalkeeper = player.role === "GK";
     const kit = !goalkeeper ? kits[player.side]
       : player.side === "home" ? kits.homeGoalkeeper : kits.awayGoalkeeper;
+    const team = script[player.side];
+    const striped = !goalkeeper && kit.color === DEFAULT_KIT.primary && team.secondaryColor === DEFAULT_KIT.secondary;
     return {
       id: player.id, name: player.name, number: player.number,
       role: goalkeeper ? "goalkeeper" as const : "player" as const,
-      color: kit.color, secondary: script[player.side].secondaryColor,
+      color: kit.color, secondary: team.secondaryColor,
+      pattern: striped ? "vertical_stripes" as const : "solid" as const,
     };
   }), ...officials.map(({ id, characterRole }) => ({ id, characterRole, role: "referee" as const, color: "", secondary: "" })),
   ...benchCharacters.map((seat) => {
@@ -234,18 +247,39 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   );
 });
 
-export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
+const densityLabels = {
+  empty: "Boş", sparse: "Az", medium: "Orta", high: "Yüksek", full: "Tam dolu",
+} satisfies Record<CrowdDensity, string>;
+
+export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, ...props }: Props) {
+  const [density, setDensity] = useState<CrowdDensity>("high");
   const lowQuality = preference === "auto" ? undefined : preference === "low";
-  const perimeter = useMemo(() => ({ clubs: [props.script.home, props.script.away] as const }),
-    [props.script.home, props.script.away]);
+  const { home, away } = props.script;
+  const perimeter = useMemo(() => ({ clubs: [home, away] as const }), [home, away]);
+  const teamColors = useMemo(() => [home.primaryColor, away.primaryColor] as const, [home.primaryColor, away.primaryColor]);
+  const lighting = useMemo(() => lightingFor(kickoffAt), [kickoffAt]);
+  const cues = useMemo(() => crowdCues(props.script), [props.script]);
+  function readCrowdFrame() {
+    const ms = props.pausedPosition ?? props.readPosition();
+    return { seconds: ms / 1000, home: crowdReactionAt(cues, ms, "home"), away: crowdReactionAt(cues, ms, "away") };
+  }
   return (
-    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} animate={props.pausedPosition === undefined} className="h-full w-full">
-      {(colors, mobile) => (
-        <>
-          <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
-          <PlayersAndBall {...props} ballColor={colors.silver} />
-        </>
-      )}
-    </PitchScene>
+    <div className="relative h-full w-full">
+      <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} teamColors={teamColors}
+        lighting={lighting} rainEnabled={preference === "high" || preference === "ultra"} matchId={props.script.matchId} scoreboard={{ score, time, clubs: perimeter.clubs }}
+        crowdDensity={density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined} className="h-full w-full">
+        {(colors, mobile) => (
+          <>
+            <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
+            <PlayersAndBall {...props} ballColor={colors.silver} />
+          </>
+        )}
+      </PitchScene>
+      <select aria-label="Seyirci yoğunluğu" value={density}
+        className="absolute bottom-2 right-2 min-h-11 rounded bg-brand-charcoal/90 px-2 font-display text-sm text-brand-silver"
+        onChange={(event) => setDensity(event.currentTarget.value as CrowdDensity)}>
+        {Object.entries(densityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </div>
   );
 });

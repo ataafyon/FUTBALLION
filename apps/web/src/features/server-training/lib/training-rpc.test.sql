@@ -1,7 +1,10 @@
 -- Migration uygulanmış yerel Supabase üzerinde psql -v ON_ERROR_STOP=1 ile çalıştırılır.
 begin;
 
-insert into auth.users (id) values ('00000000-0000-4000-8000-000000000370');
+-- GEL-15: yeni üye geçerli kullanıcı adıyla eklenir ve korunan RPC'ler için onaylanır.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-4000-8000-000000000370', 'test370@uye.futballion.invalid', '{"username":"test370"}');
+update public.profiles set approval_status = 'approved' where id = '00000000-0000-4000-8000-000000000370';
 insert into public.worlds (id, name, invite_code) values ('00000000-0000-4000-8000-000000000371', 'Seans Testi', 'TST370');
 insert into public.leagues (id, world_id, tier, name) values
   ('00000000-0000-4000-8000-000000000372', '00000000-0000-4000-8000-000000000371', 1, 'Deneme Ligi');
