@@ -9,6 +9,7 @@ import { Mesh } from "three";
 import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
+import { DEFAULT_KIT } from "../match-3d/character/config";
 import type { QualityPreference } from "../match-3d/quality/quality";
 import { pitchPixelRatio } from "../match-3d/quality/render-quality";
 import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
@@ -113,10 +114,13 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     const goalkeeper = player.role === "GK";
     const kit = !goalkeeper ? kits[player.side]
       : player.side === "home" ? kits.homeGoalkeeper : kits.awayGoalkeeper;
+    const team = script[player.side];
+    const striped = !goalkeeper && kit.color === DEFAULT_KIT.primary && team.secondaryColor === DEFAULT_KIT.secondary;
     return {
       id: player.id, name: player.name, number: player.number,
       role: goalkeeper ? "goalkeeper" as const : "player" as const,
-      color: kit.color, secondary: script[player.side].secondaryColor,
+      color: kit.color, secondary: team.secondaryColor,
+      pattern: striped ? "vertical_stripes" as const : "solid" as const,
     };
   }), ...officials.map(({ id, characterRole }) => ({ id, characterRole, role: "referee" as const, color: "", secondary: "" })),
   ...benchCharacters.map((seat) => {

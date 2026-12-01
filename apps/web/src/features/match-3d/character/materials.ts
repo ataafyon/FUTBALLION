@@ -4,7 +4,7 @@
 import { Color, MeshStandardMaterial } from "three";
 import { REGION, REGION_COUNT } from "./dims";
 
-export const ROUGHNESS = { body: 0.75, cloth: 0.88, boot: 0.5 } as const;
+export const ROUGHNESS = { body: 0.67, cloth: 0.88, boot: 0.5 } as const;
 
 export interface CharacterColors {
   body: string;
@@ -25,6 +25,8 @@ export function regionPalette(colors: CharacterColors): { color: Color[]; roughn
     roughness[region] = rough;
   };
   set(REGION.torso, colors.shirt, ROUGHNESS.cloth);
+  set(REGION.sleeve, colors.shirt, ROUGHNESS.cloth);
+  set(REGION.shortLeg, colors.shorts, ROUGHNESS.cloth);
   set(REGION.shorts, colors.shorts, ROUGHNESS.cloth);
   set(REGION.sock, colors.socks, ROUGHNESS.cloth);
   set(REGION.boot, colors.boots, ROUGHNESS.boot);
