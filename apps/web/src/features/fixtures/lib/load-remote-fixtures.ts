@@ -30,5 +30,5 @@ export async function loadRemoteFixtures(): Promise<RemoteSchedule | null> {
   if (fixtures.error) throw fixtures.error;
   if (clubs.error) throw clubs.error;
 
-  return toRemoteSchedule(season, fixtures.data, clubs.data, club.id);
+  return { ...toRemoteSchedule(season, fixtures.data, clubs.data, club.id), serverNowMs: Date.now() };
 }

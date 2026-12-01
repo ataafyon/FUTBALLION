@@ -1,9 +1,11 @@
 import "server-only";
 
+import { liveMatchHref, liveMatchOpensAt } from "../../../../features/live-match-data/timing";
 import { selectLiveFixture } from "../../../../features/live-match/lib/select-live-fixture";
 import { getSupabaseServerClient } from "../../../../lib/supabase/server";
 
-type LiveFixtureTarget = { kind: "visitor" } | { kind: "no-fixture" } | { kind: "fixture"; id: string };
+type LiveFixtureTarget = { kind: "visitor" } | { kind: "no-fixture" } | { kind: "fixture"; href: string }
+  | { kind: "upcoming"; opponent: string; kickoffAt: string; delayMs: number };
 
 export async function loadLiveFixtureTarget(): Promise<LiveFixtureTarget> {
   const supabase = await getSupabaseServerClient();
@@ -24,7 +26,7 @@ export async function loadLiveFixtureTarget(): Promise<LiveFixtureTarget> {
   if (!club) return { kind: "no-fixture" };
 
   const { data: fixtures, error } = await supabase.from("member_fixtures")
-    .select("id, kickoff_at")
+    .select("id, kickoff_at, home_club_id, away_club_id")
     .eq("league_id", club.league_id)
     .eq("season", club.worlds.season_number)
     .or(`home_club_id.eq.${club.id},away_club_id.eq.${club.id}`)
@@ -32,6 +34,21 @@ export async function loadLiveFixtureTarget(): Promise<LiveFixtureTarget> {
     .order("kickoff_at").order("id");
   if (error) throw new Error("Fikstür okunamadı.", { cause: error });
 
-  const fixture = selectLiveFixture(fixtures, Date.now());
-  return fixture ? { kind: "fixture", id: fixture.id } : { kind: "no-fixture" };
+  const serverNowMs = Date.now();
+  const selected = selectLiveFixture(fixtures, serverNowMs);
+  const fixture = fixtures.find(({ id }) => id === selected?.id);
+  if (!fixture) return { kind: "no-fixture" };
+
+  const kickoffMs = Date.parse(fixture.kickoff_at);
+  const href = liveMatchHref(fixture.id, kickoffMs, serverNowMs);
+  if (href) return { kind: "fixture", href };
+
+  const opponentId = fixture.home_club_id === club.id ? fixture.away_club_id : fixture.home_club_id;
+  const { data: opponent, error: opponentError } = await supabase.from("clubs")
+    .select("name").eq("id", opponentId).maybeSingle();
+  if (opponentError) throw new Error("Rakip kulüp bilgisi okunamadı.", { cause: opponentError });
+  return {
+    kind: "upcoming", opponent: opponent?.name ?? "Rakip kulüp", kickoffAt: fixture.kickoff_at,
+    delayMs: liveMatchOpensAt(kickoffMs) - serverNowMs,
+  };
 }
