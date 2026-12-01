@@ -14,17 +14,24 @@ import { pitchPixelRatio } from "../match-3d/quality/render-quality";
 import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { PitchScene } from "../match-3d/scene/PitchScene";
+import { lightingFor } from "../match-3d/stadium/lighting/environment";
 import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
 import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
 import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
 
-type Props = {
+type PlaybackProps = {
   script: MatchScript;
   readPosition: () => number;
   pausedPosition?: number;
   mode: CameraMode;
+};
+
+type Props = PlaybackProps & {
+  kickoffAt?: number;
+  score: string;
+  time: string;
   preference: QualityPreference;
   fpsOutput: RefObject<HTMLOutputElement | null>;
 };
@@ -102,7 +109,7 @@ const officials = [
   { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
 ] as const;
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: PlaybackProps & { ballColor: string }) {
   const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
   const scene = useThree((state) => state.scene);
@@ -240,12 +247,13 @@ const densityLabels = {
   empty: "Boş", sparse: "Az", medium: "Orta", high: "Yüksek", full: "Tam dolu",
 } satisfies Record<CrowdDensity, string>;
 
-export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
+export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, ...props }: Props) {
   const [density, setDensity] = useState<CrowdDensity>("high");
   const lowQuality = preference === "auto" ? undefined : preference === "low";
   const { home, away } = props.script;
   const perimeter = useMemo(() => ({ clubs: [home, away] as const }), [home, away]);
   const teamColors = useMemo(() => [home.primaryColor, away.primaryColor] as const, [home.primaryColor, away.primaryColor]);
+  const lighting = useMemo(() => lightingFor(kickoffAt), [kickoffAt]);
   const cues = useMemo(() => crowdCues(props.script), [props.script]);
   function readCrowdFrame() {
     const ms = props.pausedPosition ?? props.readPosition();
@@ -254,6 +262,7 @@ export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: P
   return (
     <div className="relative h-full w-full">
       <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} teamColors={teamColors}
+        lighting={lighting} rainEnabled={preference === "high" || preference === "ultra"} matchId={props.script.matchId} scoreboard={{ score, time, clubs: perimeter.clubs }}
         crowdDensity={density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined} className="h-full w-full">
         {(colors, mobile) => (
           <>
