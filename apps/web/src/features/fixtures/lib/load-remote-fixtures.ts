@@ -23,12 +23,12 @@ export async function loadRemoteFixtures(): Promise<RemoteSchedule | null> {
   const season = club.worlds.season_number;
   const [fixtures, clubs] = await Promise.all([
     supabase.from("member_fixtures").select("*")
-      .eq("league_id", club.league_id).eq("season", season)
+      .eq("league_id", club.league_id).eq("season", season).gt("round", 0)
       .order("round").order("kickoff_at").order("id"),
     supabase.from("clubs").select("id, name, short_name, crest").eq("league_id", club.league_id),
   ]);
   if (fixtures.error) throw fixtures.error;
   if (clubs.error) throw clubs.error;
 
-  return toRemoteSchedule(season, fixtures.data, clubs.data, club.id);
+  return { ...toRemoteSchedule(season, fixtures.data, clubs.data, club.id), serverNowMs: Date.now() };
 }

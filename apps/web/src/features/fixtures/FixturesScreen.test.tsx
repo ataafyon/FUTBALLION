@@ -19,15 +19,29 @@ const schedule: RemoteSchedule = {
   ],
 } as never;
 
-// Uygulamanın "@/" yolu testte çözülmez; arma görseli bu testin konusu değil.
-vi.mock("@/features/crest/components/ClubCrest", () => ({ ClubCrest: () => null }));
-vi.mock("@/features/season/useSeason", () => ({
+vi.mock("../crest/components/ClubCrest", () => ({ ClubCrest: () => null }));
+vi.mock("../season/useSeason", () => ({
   useSeason: () => ({ season: { ...schedule, nextRound: 1 }, loading: false, playNextRound: vi.fn() }),
 }));
 
-it("sunucu fikstüründe maç satırı canlı izleme sayfasına gider (devre arası paneli orada)", () => {
-  const html = renderToStaticMarkup(createElement(FixturesScreen, { remoteSchedule: schedule }));
-  expect(html).toContain('href="/mac/6f1c2d3e-0000-4000-8000-000000000001/canli"');
+const [fixture] = schedule.fixtures;
+const kickoffMs = Date.parse(fixture.kickoffAt);
+const matchHref = 'href="/mac/6f1c2d3e-0000-4000-8000-000000000001/canli"';
+
+it("fikstür bağlantısı tam beş dakika kala açılır", () => {
+  const render = (serverNowMs: number) => renderToStaticMarkup(createElement(FixturesScreen, {
+    remoteSchedule: { ...schedule, serverNowMs },
+  }));
+  expect(render(kickoffMs - 5 * 60_000 - 1)).not.toContain(matchHref);
+  expect(render(kickoffMs - 5 * 60_000)).toContain(matchHref);
+});
+
+it("sonucu olan maçın fikstür bağlantısı kalır", () => {
+  const result = { homeTeamId: "ev", awayTeamId: "dep", homeGoals: 1, awayGoals: 0, events: [] };
+  const html = renderToStaticMarkup(createElement(FixturesScreen, {
+    remoteSchedule: { ...schedule, fixtures: [{ ...fixture, result }], serverNowMs: kickoffMs + 90 * 60_000 },
+  }));
+  expect(html).toContain(matchHref);
 });
 
 it("demo fikstürde sunucu sayfası olmadığı için link vermez", () => {

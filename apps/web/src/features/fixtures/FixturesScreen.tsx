@@ -4,8 +4,9 @@ import { formatCountdown, nextKickoff } from "@futballion/schedule";
 import { ROUNDS_PER_SEASON, type Fixture } from "@futballion/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ClubCrest } from "@/features/crest/components/ClubCrest";
-import { useSeason } from "@/features/season/useSeason";
+import { ClubCrest } from "../crest/components/ClubCrest";
+import { useSeason } from "../season/useSeason";
+import { liveMatchHref } from "../live-match-data/timing";
 import { clubFixtures, defaultRound, fixturesForRound, formatKickoffTr, outcomeFor, type Outcome } from "./lib/fixtures";
 import type { FixtureClub, RemoteSchedule } from "./lib/remote-fixtures";
 
@@ -90,7 +91,7 @@ function MatchRow({
 }
 
 export function FixturesScreen({ remoteSchedule }: { remoteSchedule: RemoteSchedule | null }) {
-  return remoteSchedule ? <FixtureBoard schedule={remoteSchedule} linkMatches /> : <DemoFixtures />;
+  return remoteSchedule ? <FixtureBoard schedule={remoteSchedule} /> : <DemoFixtures />;
 }
 
 function DemoFixtures() {
@@ -125,18 +126,24 @@ function DemoFixtures() {
   );
 }
 
-function NextMatchCountdown({ fixtures }: { fixtures: readonly Fixture[] }) {
-  const [now, setNow] = useState<Date>();
+function useFixtureClock(serverNowMs?: number) {
+  const [clock, setClock] = useState<{ base: number | undefined; now: number }>();
   useEffect(() => {
-    const tick = () => setNow(new Date());
+    const startedAt = performance.now();
+    const origin = serverNowMs ?? Date.now();
+    const tick = () => setClock({ base: serverNowMs, now: origin + (performance.now() - startedAt) });
     const initial = window.setTimeout(tick, 0);
     const interval = window.setInterval(tick, 1000);
     return () => {
       window.clearTimeout(initial);
       window.clearInterval(interval);
     };
-  }, []);
+  }, [serverNowMs]);
 
+  return clock?.base === serverNowMs ? (clock?.now ?? serverNowMs) : serverNowMs;
+}
+
+function NextMatchCountdown({ fixtures, now }: { fixtures: readonly Fixture[]; now?: Date }) {
   const upcoming = now && nextKickoff(fixtures, now);
   if (!now || !upcoming) return null;
   return (
@@ -150,12 +157,11 @@ function NextMatchCountdown({ fixtures }: { fixtures: readonly Fixture[] }) {
   );
 }
 
-function FixtureBoard({ schedule, playNextRound, linkMatches = false }: {
+function FixtureBoard({ schedule, playNextRound }: {
   schedule: RemoteSchedule;
   playNextRound?: () => void;
-  /** Sunucu maçları canlı izleme sayfasına bağlanır (devre arası paneli orada). */
-  linkMatches?: boolean;
 }) {
+  const nowMs = useFixtureClock(schedule.serverNowMs);
   const [view, setView] = useState<View>("round");
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const { season, rounds, nextRound, fixtures } = schedule;
@@ -211,7 +217,7 @@ function FixtureBoard({ schedule, playNextRound, linkMatches = false }: {
         )}
       </header>
 
-      {userClubId && <NextMatchCountdown fixtures={myFixtures} />}
+      {userClubId && <NextMatchCountdown fixtures={myFixtures} now={nowMs === undefined ? undefined : new Date(nowMs)} />}
 
       {rounds.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -271,7 +277,9 @@ function FixtureBoard({ schedule, playNextRound, linkMatches = false }: {
             clubs={clubs}
             userClubId={userClubId}
             showRound={view !== "round"}
-            href={linkMatches ? `/mac/${encodeURIComponent(f.id)}/canli` : undefined}
+            href={schedule.serverNowMs !== undefined && nowMs !== undefined
+              ? liveMatchHref(f.id, Date.parse(f.kickoffAt), nowMs, f.result !== null) ?? undefined
+              : undefined}
           />
         ))}
       </ul>

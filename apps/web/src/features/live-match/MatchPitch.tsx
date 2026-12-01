@@ -1,5 +1,6 @@
 "use client";
 
+import { refereeAt } from "@futballion/match-motion";
 import type { MatchScript } from "@futballion/match-script";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { actionProgress } from "./lib/clock";
@@ -30,6 +31,7 @@ export const MatchPitch = memo(function MatchPitch({ script, readPosition }: {
     const pitch = pitchRef.current;
     if (!pitch) return;
     const players = pitch.querySelectorAll<HTMLSpanElement>("[data-player]");
+    const refereeMarker = pitch.querySelector<HTMLSpanElement>("[data-referee]");
     const ballMarker = pitch.querySelector<HTMLSpanElement>("[data-ball]");
     const shadowMarker = pitch.querySelector<HTMLSpanElement>("[data-ball-shadow]");
     const track = createBallTracker(script);
@@ -40,6 +42,10 @@ export const MatchPitch = memo(function MatchPitch({ script, readPosition }: {
       if (position !== previous) {
         previous = position;
         const { ball, motion, action } = track(position);
+        if (refereeMarker) {
+          const referee = refereeAt(script, position, motion);
+          move(refereeMarker, referee.x, referee.y);
+        }
         const actor = action && position < action.t + action.duration ? action.actor : undefined;
         const holder = ballHolder(ball, motion.players);
         for (let i = 0; i < script.players.length; i++) {
@@ -99,6 +105,7 @@ export const MatchPitch = memo(function MatchPitch({ script, readPosition }: {
           </span>
         );
       })}
+      <span data-referee style={{ width: ballWidth }} className="absolute z-10 aspect-square -translate-1/2 rounded-full bg-brand-charcoal" />
       <span data-ball-shadow style={{ width: ballWidth, opacity: 0 }} className="absolute z-10 aspect-square -translate-1/2 rounded-full bg-brand-charcoal" />
       <span data-ball style={{ width: ballWidth }} className="absolute z-20 aspect-square -translate-1/2 rounded-full border border-brand-charcoal bg-brand-silver" />
     </div>

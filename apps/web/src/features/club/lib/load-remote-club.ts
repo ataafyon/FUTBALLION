@@ -27,6 +27,7 @@ export async function loadRemoteClub() {
       .select("round, kickoff_at, home_club_id, away_club_id")
       .eq("league_id", club.league_id)
       .eq("season", club.worlds.season_number)
+      .gt("round", 0)
       .or(`home_club_id.eq.${club.id},away_club_id.eq.${club.id}`)
       .is("result", null)
       .order("kickoff_at")

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { FullscreenButton } from "@/features/fullscreen/FullscreenButton";
 import { getAdminClient } from "@/features/auth/lib/membership";
+import { NotificationPanel } from "@/features/friendlies/NotificationPanel";
+import { loadNotifications } from "@/features/friendlies/lib/load-notifications";
 import { GameNav } from "./GameNav";
 import { getGameMenu } from "./lib/game-menu";
 import "./stadium-theme.css";
@@ -20,6 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <div className="flex items-center gap-2">
           <Suspense><MembershipBadge /></Suspense>
+          <Suspense><NotificationBell /></Suspense>
           <FullscreenButton />
           <Link
             href="/profil"
@@ -62,4 +65,9 @@ async function MembershipBadge() {
       {error ? "Üyelik başvuruları" : `Onay bekleyen: ${count ?? 0}`}
     </Link>
   );
+}
+
+async function NotificationBell() {
+  const notifications = await loadNotifications().catch(() => null);
+  return notifications ? <NotificationPanel {...notifications} /> : null;
 }

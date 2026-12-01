@@ -11,5 +11,6 @@ export const FACILITY_BALANCE = {
   physioClinic: { upgradeBase: 65_000, maintenanceBase: 1_000, durationReductionPerLevel: 0.04 },
   fitnessCenter: { upgradeBase: 55_000, maintenanceBase: 900, conditionPointsPerLevel: 1 },
   fanShop: { upgradeBase: 45_000, maintenanceBase: 750, incomePerLevel: 2_000 },
-  youthAcademy: { upgradeBase: 50_000, maintenanceBase: 800 },
+  // Gençlik akademisi (sahibin kuralı, 2026-12-01): seviye 1 → 240 saat ve 40 güç, seviye 10 → 72 saat ve 50 güç; aradakiler doğrusal.
+  youthAcademy: { upgradeBase: 50_000, maintenanceBase: 800, trainingHoursAtMin: 240, trainingHoursAtMax: 72, attributeAtMin: 40, attributeAtMax: 50, playerAge: 16 },
 } as const;
