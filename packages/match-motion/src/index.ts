@@ -133,8 +133,19 @@ function ballAlongAction(action: ScriptAction, previous: PitchPoint, time: numbe
   if (action.setPiecePositions && elapsed < windup) {
     // Oyun durduğunda topu önceki konumundan vuruş noktasına taşı.
     const settle = action.kind === "corner" ? 3000 / speed : 0;
-    const duration = Math.min(metresBetween(previous, path.from) * 100 / speed, Math.max(0, windup - settle));
+    const returningFromOut = previous.x < 0 || previous.x > 105 || previous.y < 0 || previous.y > 68;
+    const msPerMetre = returningFromOut ? 55 : 100;
+    const duration = Math.min(metresBetween(previous, path.from) * msPerMetre / speed, Math.max(0, windup - settle));
     return between(previous, path.from, duration ? clamp(elapsed / duration, 0, 1) : 1);
+  }
+  const crossing = path.shot?.crossing;
+  if (crossing && progress <= crossing.progress)
+    return between(path.from, crossing, progress / crossing.progress);
+  if (crossing) {
+    const impact = path.shot?.netImpact;
+    const from = impact && progress > impact.progress ? impact : crossing;
+    const to = impact && progress <= impact.progress ? impact : { ...(path.shot?.stop ?? path.to), progress: 1 };
+    return between(from, to, (progress - from.progress) / (to.progress - from.progress));
   }
   return between(path.from, path.to, progress);
 }
@@ -151,7 +162,7 @@ function lastAt<T>(items: readonly T[], time: number, timeOf: (item: T) => numbe
 }
 
 function possessionAfter(action: ScriptAction, previous: Possession): Possession {
-  const point = action.ball?.to ?? previous.point;
+  const point = action.ball?.shot?.stop ?? action.ball?.to ?? previous.point;
   if (saveContact(action) !== undefined && !isHeldSave(action)) return { owner: action.target, point };
   if (isStrike(action.kind) && action.target)
     return { owner: action.target, point };
@@ -466,8 +477,10 @@ function compile(script: MatchScript) {
     }
     const end = Math.min(action.t + action.duration, actions[i + 1]?.t ?? script.durationMs);
     const current = possessionDuring(action, previous);
-    const restartIndex = action.kind === "goal" && actions[i + 1]?.kind === "celebration" ? i + 2
-      : action.kind === "celebration" ? i + 1 : undefined;
+    const goalReturn = actions[i + 1]?.restart === "goal" && actions[i + 1]?.ball;
+    const celebrationIndex = action.kind === "goal" ? i + (goalReturn ? 2 : 1)
+      : action.restart === "goal" && action.ball ? i + 1 : i;
+    const restartIndex = actions[celebrationIndex]?.kind === "celebration" ? celebrationIndex + 1 : undefined;
     const goalKickoff = restartIndex !== undefined && actions[restartIndex]?.restart === "goal"
       && actions[restartIndex + 1]?.kind === "kickoff" ? actions[restartIndex + 1] : undefined;
     advance(end, current, action, actions[i + 1], goalKickoff);
@@ -643,9 +656,17 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
     const endZ = strikingKinds.has(action.kind) && action.target
       ? saveContact(script.actions[actionIndex + 1]) : undefined;
     const raisedDelivery = receivingKinds.has(action.kind) && path.shot;
-    const z = isHeldSave(action) ? startZ! : startZ !== undefined || endZ !== undefined || raisedDelivery
+    const crossing = path.shot?.crossing;
+    const impact = path.shot?.netImpact;
+    const first = crossing && p <= crossing.progress ? p / crossing.progress : undefined;
+    const shotZ = crossing && (first !== undefined
+      ? mix(path.shot!.startZ, crossing.z, first) + 4 * path.shot!.arc * first * (1 - first)
+      : impact && p <= impact.progress
+        ? mix(crossing.z, impact.z, (p - crossing.progress) / (impact.progress - crossing.progress))
+        : mix((impact ?? crossing).z, 0, (p - (impact ?? crossing).progress) / (1 - (impact ?? crossing).progress)));
+    const z = shotZ ?? (isHeldSave(action) ? startZ! : startZ !== undefined || endZ !== undefined || raisedDelivery
       ? mix(path.shot?.startZ ?? 0, endZ ?? 0, p) + 4 * (path.shot?.arc ?? 0) * p * (1 - p)
-      : 4 * path.height * p * (1 - p);
+      : 4 * path.height * p * (1 - p));
     return { players, possessionSide, ball: { ...ballAlongAction(action, possessions[actionIndex]!.point, time, script.speed ?? 1, p), z } };
   }
   const completed = !action || time >= action.t + action.duration;
