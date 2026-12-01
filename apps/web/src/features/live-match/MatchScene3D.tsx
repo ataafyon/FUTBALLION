@@ -4,8 +4,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { kitColors } from "@futballion/kits";
 import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
-import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Mesh, OrthographicCamera } from "three";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { CanvasTexture, Mesh, OrthographicCamera, SRGBColorSpace, Vector3, type MeshBasicMaterial } from "three";
 import { advanceCameraFrame, type CameraContext, type CameraFrame } from "../match-3d/camera/camera-path";
 import { createMatchCameraSystem } from "../match-3d/camera/MatchCameraSystem";
 import { cameraCues, cinematicReplayAt } from "../match-3d/camera/replay-timeline";
@@ -25,7 +25,7 @@ import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
 import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
-import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, playerLift, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
+import { BALL_RADIUS, ballRelease, ballShadowAt, officialAnimation, playerAnimationFrame, playerFacing, playerLift, prepareGoalStaging, stagedBallAt, stagedBallSpin, stagedGoalAt } from "./lib/staging";
 
 type PlaybackProps = {
   script: MatchScript;
@@ -128,9 +128,70 @@ const officials = [
   { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
 ] as const;
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, cameraPreference, ballColor }: PlaybackProps & { ballColor: string }) {
+function ballTextures(panelColor: string) {
+  const surface = document.createElement("canvas");
+  surface.width = 256;
+  surface.height = 128;
+  const ctx = surface.getContext("2d")!;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, surface.width, surface.height);
+  ctx.fillStyle = panelColor;
+
+  // On iki beşgenin merkezleri ikosahedronun köşelerine denk gelir.
+  const golden = (1 + Math.sqrt(5)) / 2;
+  const panels = [-1, 1].flatMap((a) => [-golden, golden].flatMap((b) =>
+    [new Vector3(0, a, b), new Vector3(b, 0, a), new Vector3(a, b, 0)],
+  )).map((normal) => {
+    normal.normalize();
+    const tangent = new Vector3(0, 1, 0).cross(normal).normalize();
+    return { normal, tangent, bitangent: normal.clone().cross(tangent) };
+  });
+  const point = new Vector3();
+  const sector = 2 * Math.PI / 5;
+  for (let y = 0; y < surface.height; y++) {
+    const polar = Math.PI * (y + 0.5) / surface.height;
+    const ring = Math.sin(polar);
+    for (let x = 0; x < surface.width; x++) {
+      const azimuth = 2 * Math.PI * (x + 0.5) / surface.width;
+      point.set(-ring * Math.cos(azimuth), Math.cos(polar), ring * Math.sin(azimuth));
+      if (panels.some(({ normal, tangent, bitangent }) => {
+        if (point.dot(normal) < 0.94) return false;
+        const u = point.dot(tangent);
+        const v = point.dot(bitangent);
+        const angle = (Math.atan2(v, u) + 3 * Math.PI) % sector - sector / 2;
+        return Math.hypot(u, v) * Math.cos(angle) < 0.27;
+      })) ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const map = new CanvasTexture(surface);
+  map.colorSpace = SRGBColorSpace;
+
+  const spot = document.createElement("canvas");
+  spot.width = spot.height = 32;
+  const shadow = spot.getContext("2d")!;
+  const gradient = shadow.createRadialGradient(16, 16, 1, 16, 16, 16);
+  gradient.addColorStop(0, "rgba(0, 0, 0, 1)");
+  gradient.addColorStop(0.5, "rgba(0, 0, 0, 0.45)");
+  gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+  shadow.fillStyle = gradient;
+  shadow.fillRect(0, 0, 32, 32);
+  return { map, spot: new CanvasTexture(spot) };
+}
+
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, cameraPreference, panelColor, quality }: PlaybackProps & {
+  panelColor: string;
+  quality: RenderQuality;
+}) {
   const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
+  const shadowRef = useRef<Mesh>(null);
+  const shadowMaterial = useRef<MeshBasicMaterial>(null);
+  const spinAxis = useMemo(() => new Vector3(), []);
+  const textures = useMemo(() => ballTextures(panelColor), [panelColor]);
+  useEffect(() => () => {
+    textures.map.dispose();
+    textures.spot.dispose();
+  }, [textures]);
   const scene = useThree((state) => state.scene);
   const { mode, behindPlayer, autoGoal, goalEnd } = cameraPreference;
   const get = useThree((state) => state.get);
@@ -209,7 +270,19 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       const ball = goal?.ball ?? stagedBallAt(script, action, time, motion.ball, current.release);
       current.ball = ball;
       current.actor = action?.actor ? motion.players[action.actor] : undefined;
-      ballRef.current?.position.set(ball.x, ball.z + BALL_RADIUS, ball.y);
+      const mesh = ballRef.current;
+      if (mesh) {
+        mesh.position.set(ball.x, ball.z + BALL_RADIUS, ball.y);
+        const spin = action && stagedBallSpin(action, time, current.release, script);
+        if (spin) spinAxis.set(spin.x, spin.y, spin.z);
+        const angle = spin ? spinAxis.length() : 0;
+        if (angle > 0) mesh.quaternion.setFromAxisAngle(spinAxis.multiplyScalar(1 / angle), angle);
+        else mesh.quaternion.identity();
+      }
+      const shadow = ballShadowAt(ball.z);
+      shadowRef.current?.position.set(ball.x, 0.018, ball.y);
+      shadowRef.current?.scale.setScalar(shadow.scale);
+      if (shadowMaterial.current) shadowMaterial.current.opacity = shadow.opacity;
 
       for (let i = 0; i < script.players.length; i++) {
         const player = script.players[i];
@@ -295,9 +368,13 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   return (
     <>
       <CharacterBatch actors={actors} adaptive readPlacements={() => placements.current} />
-      <mesh ref={ballRef}>
-        <sphereGeometry args={[BALL_RADIUS, 12, 8]} />
-        <meshLambertMaterial color={ballColor} />
+      <mesh ref={ballRef} castShadow={stadiumQuality[quality].shadows}>
+        <sphereGeometry args={quality === "low" ? [BALL_RADIUS, 12, 8] : [BALL_RADIUS, 24, 16]} />
+        <meshLambertMaterial map={textures.map} />
+      </mesh>
+      <mesh ref={shadowRef} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.95, 0.95]} />
+        <meshBasicMaterial ref={shadowMaterial} map={textures.spot} transparent depthWrite={false} />
       </mesh>
     </>
   );
@@ -329,7 +406,7 @@ export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, sc
             <>
               <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined}
                 quality={quality} showRenderStats={showRenderStats} />
-              <PlayersAndBall {...props} ballColor={colors.silver} />
+              <PlayersAndBall {...props} panelColor={colors.charcoal} quality={quality} />
             </>
           )}
         </PitchScene>
