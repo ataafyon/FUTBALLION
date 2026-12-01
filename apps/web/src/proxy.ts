@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseEnv } from "@/lib/supabase/env";
 import { allowsDemoTestPage } from "./features/auth/lib/demo-test-mode";
+import { isAdminDemoPath } from "./features/layout/lib/admin-demo-paths";
+import { supabaseEnv } from "./lib/supabase/env";
 
 const publicPaths = new Set([
   "/", "/giris", "/kayit", "/onay-bekleniyor", "/nasil-oynanir", "/vitrin",
@@ -57,7 +58,7 @@ export async function proxy(request: NextRequest) {
   const { data: profile, error } = await supabase.from("profiles")
     .select("approval_status, is_admin").eq("id", id).maybeSingle();
   if (error || profile?.approval_status !== "approved") return redirect("/onay-bekleniyor");
-  if (path === "/yonetim/uyeler" && profile.is_admin !== true) {
+  if ((path === "/yonetim/uyeler" || isAdminDemoPath(path)) && profile.is_admin !== true) {
     const notFound = new NextResponse("Sayfa bulunamadı.", {
       status: 404,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "private, no-store" },

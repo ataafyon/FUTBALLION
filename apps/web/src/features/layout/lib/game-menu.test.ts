@@ -1,14 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { getMobileMenu, menuGroups } from "./game-menu";
+import { getGameMenu, getMobileMenu } from "./game-menu";
+
+const menuGroups = getGameMenu(true);
 
 describe("Oyun menüsü", () => {
-  it("mevcut sayfaları masaüstü gruplarına sıralar", () => {
+  it("yöneticiye demo bağlantılarını masaüstü gruplarında gösterir", () => {
     expect(menuGroups.map(({ label, items }) => [label, items.map(({ href }) => href)])).toEqual([
       ["Ana", ["/kulup", "/kadro", "/taktik", "/mac/canli", "/fikstur", "/puan-durumu"]],
       ["Maç", ["/mac/izle", "/mac", "/mac/3d-demo", "/mac/3d-demo/figur"]],
       ["Yönetim", ["/antrenman", "/tesisler", "/transfer"]],
       ["Lig", ["/haberler", "/istatistik", "/karsilastir", "/rozetler", "/sezon-sonu", "/dunya"]],
     ]);
+  });
+
+  it.each([
+    { isAdmin: false, matchLinks: ["/mac"] },
+    { isAdmin: true, matchLinks: ["/mac/izle", "/mac", "/mac/3d-demo", "/mac/3d-demo/figur"] },
+  ])("masaüstü ve mobilde maç bağlantılarını yetkiye göre gösterir ($isAdmin)", ({ isAdmin, matchLinks }) => {
+    const groups = getGameMenu(isAdmin);
+    const { moreGroups } = getMobileMenu(groups);
+    for (const menu of [groups, moreGroups]) {
+      expect(menu.find(({ label }) => label === "Maç")?.items.map(({ href }) => href)).toEqual(matchLinks);
+    }
   });
 
   it("ilk dört ana bağlantıyı alt çubuğa, kalanları gruplarıyla panele koyar", () => {
