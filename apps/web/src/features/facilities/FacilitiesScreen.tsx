@@ -88,7 +88,7 @@ export function FacilitiesScreen() {
         {view && (
           <div className="rounded-xl border border-brand-green bg-brand-deep px-4 py-2">
             <p className="text-sm">Demo bütçesi</p>
-            <p className="font-display text-lg font-bold text-brand-lime">{money.format(view.demo.budget)} oyun parası</p>
+            <p className="font-display text-lg font-bold text-brand-lime">{money.format(view.demo.budget)} AS</p>
           </div>
         )}
       </header>
@@ -157,7 +157,7 @@ function FacilityCard({ type, demo, now, onUpgrade, selected }: {
         </div>
         {!atMax && (
           <div className="grid grid-cols-2 gap-2">
-            <div><dt>Maliyet</dt><dd>{money.format(upgradeCost(type, level + 1))} oyun parası</dd></div>
+            <div><dt>Maliyet</dt><dd>{money.format(upgradeCost(type, level + 1))} AS</dd></div>
             <div><dt>Süre</dt><dd>{upgradeDurationDays(level + 1)} gün</dd></div>
           </div>
         )}

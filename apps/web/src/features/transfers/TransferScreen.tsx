@@ -6,12 +6,11 @@ import { blockedAmount, minimumNextBid, timeLeftMs } from "@futballion/transfer"
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { loadClub, type SavedClub } from "@/features/team-builder/lib/storage";
-import { account, createListing, demoMarket, filterListings, highestPrice, openListings, submitBid, type Listing } from "./lib/market";
+import { account, createListing, demoMarket, filterListings, formatAslan, highestPrice, openListings, submitBid, type Listing } from "./lib/market";
 
 const field = "w-full rounded-lg border border-brand-green bg-brand-charcoal p-2 text-brand-silver focus-visible:outline-brand-lime";
 const button = "rounded-lg border border-brand-green px-4 py-2 font-semibold hover:bg-brand-green/30";
 const primary = "rounded-lg bg-brand-lime px-4 py-2 font-bold text-brand-charcoal";
-const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
 const filters = [["minAge", "En az yaş"], ["maxAge", "En çok yaş"], ["minPrice", "En düşük fiyat"], ["maxPrice", "En yüksek fiyat"]] as const;
 const initialFilters = { position: "", minAge: "", maxAge: "", minPrice: "", maxPrice: "", sort: "end" };
 
@@ -116,7 +115,7 @@ export function TransferScreen() {
       </header>
 
       {current && <p className="rounded-lg bg-brand-deep px-4 py-3 text-sm">
-        Bütçe {money.format(current.budget)} · Bloke {money.format(current.blocked)} · Kullanılabilir {money.format(current.budget - current.blocked)}
+        Bütçe {formatAslan(current.budget)} · Bloke {formatAslan(current.blocked)} · Kullanılabilir {formatAslan(current.budget - current.blocked)}
       </p>}
       <p role="status" className={notice ? "text-sm" : "sr-only"}>{notice}</p>
 
@@ -153,7 +152,7 @@ export function TransferScreen() {
                     <td>{POSITION_LABELS[player.position]}</td>
                     <td>{player.age}</td>
                     <td>{ratingFromAttributes(player.position, player.attributes)}</td>
-                    <td>{price ? money.format(price) : <>Teklif yok <span className="block text-xs">Başlangıç {money.format(auction.startPrice)}</span></>}</td>
+                    <td>{price ? formatAslan(price) : <>Teklif yok <span className="block text-xs">Başlangıç {formatAslan(auction.startPrice)}</span></>}</td>
                     <td className="tabular-nums">{countdown(timeLeftMs(auction, now))}</td>
                     <td>{club && (auction.sellerClubId === club.id ? "Satışta" :
                       <button className={button} onClick={() => setDialog({ kind: "bid", id: auction.id })}
@@ -169,16 +168,16 @@ export function TransferScreen() {
         <Dialog close={close} title={target ? `${target.player.firstName} ${target.player.lastName} için teklif ver` : "Oyuncu satışa çıkar"}>
           <form className="space-y-4" onSubmit={submit} noValidate>
             {target ? <div className="space-y-1 text-sm">
-              <p>En az teklif {money.format(minimumNextBid(target.auction))}</p>
-              <p>Bütçe {money.format(current.budget)} · Bloke {money.format(current.blocked)}</p>
-              <p>Bu teklif için kullanılabilir {money.format(current.budget - blockedAmount(club.id, current.open.filter(({ id }) => id !== target.auction.id)))}</p>
+              <p>En az teklif {formatAslan(minimumNextBid(target.auction))}</p>
+              <p>Bütçe {formatAslan(current.budget)} · Bloke {formatAslan(current.blocked)}</p>
+              <p>Bu teklif için kullanılabilir {formatAslan(current.budget - blockedAmount(club.id, current.open.filter(({ id }) => id !== target.auction.id)))}</p>
             </div> : <label className="block text-sm">Oyuncu
               <select className={field} name="playerId" defaultValue="">
                 <option value="" disabled>Oyuncu seçin</option>
                 {current.saleOptions.map((player) => <option key={player.id} value={player.id}>{player.firstName} {player.lastName}</option>)}
               </select>
             </label>}
-            <label className="block text-sm">{target ? "Teklif tutarı (₺)" : "Başlangıç fiyatı (₺)"}
+            <label className="block text-sm">{target ? "Teklif tutarı (AS)" : "Başlangıç fiyatı (AS)"}
               <input className={field} name="amount" type="number" min="1" step="1" required
                 defaultValue={target ? minimumNextBid(target.auction) : undefined} />
             </label>

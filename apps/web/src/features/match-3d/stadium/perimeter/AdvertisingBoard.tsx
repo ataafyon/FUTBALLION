@@ -1,11 +1,15 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CanvasTexture, InstancedBufferAttribute, LinearFilter, MeshBasicMaterial, Object3D, PlaneGeometry, SRGBColorSpace, type InstancedMesh } from "three";
+import { useStadiumSettings } from "../StadiumSettings";
+import { stadiumQuality } from "../../quality/quality";
 import type { SceneColors } from "../../scene/Field";
 import { advertisingAtlas, paintAdvertisingAtlas, TILE_HEIGHT, TILE_WIDTH, type Advertisement } from "./advertising";
 import { BOARD_DEPTH, BOARD_HEIGHT, BOARD_SCREEN_OFFSET, boards } from "./layout";
 
 export function AdvertisingBoard({ colors, ads }: { colors: SceneColors; ads?: readonly Advertisement[] }) {
+  const config = useStadiumSettings();
+  const animated = !config || stadiumQuality[config.quality].animatedAds;
   const cases = useRef<InstancedMesh>(null);
   const screens = useRef<InstancedMesh>(null);
   const tiles = useMemo(() => advertisingAtlas(colors, ads), [colors, ads]);
@@ -48,7 +52,7 @@ export function AdvertisingBoard({ colors, ads }: { colors: SceneColors; ads?: r
     display?.geometry.dispose();
     display?.material.dispose();
   }, [display]);
-  useFrame(({ clock }) => display?.updateTime(clock.elapsedTime));
+  useFrame(({ clock }) => display?.updateTime(animated ? clock.elapsedTime : 0));
 
   useLayoutEffect(() => {
     const transform = new Object3D();

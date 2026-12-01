@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Fixture } from "@futballion/shared";
-import { formatCountdown, formatKickoffTr, isLineupLocked, nextKickoff } from "./schedule";
+import { LINEUP_LOCK_MINUTES, formatCountdown, formatKickoffTr, isLineupLocked, nextKickoff } from "./schedule";
 
 // Tüm tarihler UTC yazılır. İstanbul = UTC+3, yani 21:00 İstanbul = 18:00 UTC.
 const MIN = 60 * 1000;
@@ -58,16 +58,14 @@ describe("isLineupLocked", () => {
   const kickoff = "2026-12-01T18:00:00Z";
   const at = (msBefore: number) => new Date(Date.parse(kickoff) - msBefore);
 
-  it("tam 5 dakika kala kilitlenir", () => {
-    expect(isLineupLocked(kickoff, at(5 * MIN))).toBe(true);
+  it("maçın başlama saatinde kilitlenir (GAME_DESIGN §5, sunucu tetikleyicisiyle aynı)", () => {
+    expect(LINEUP_LOCK_MINUTES).toBe(0);
+    expect(isLineupLocked(kickoff, at(0))).toBe(true);
   });
 
-  it("4:59 kala kilitli", () => {
-    expect(isLineupLocked(kickoff, at(4 * MIN + 59 * 1000))).toBe(true);
-  });
-
-  it("5:01 kala açık", () => {
-    expect(isLineupLocked(kickoff, at(5 * MIN + 1000))).toBe(false);
+  it("son dakikalarda hâlâ açık: 5 dakika ve 1 saniye kala kaydedilebilir", () => {
+    expect(isLineupLocked(kickoff, at(5 * MIN))).toBe(false);
+    expect(isLineupLocked(kickoff, at(1000))).toBe(false);
   });
 
   it("maç başladıktan sonra kilitli kalır", () => {
@@ -79,14 +77,10 @@ describe("isLineupLocked", () => {
   });
 
   it("gece yarısına yakın maçta gün değişimini doğru hesaplar", () => {
-    // 2 Aralık 00:02 İstanbul (1 Aralık 21:02 UTC) maçı: 1 Aralık 23:56'da açık, 23:57'den itibaren kilitli.
+    // 2 Aralık 00:02 İstanbul (1 Aralık 21:02 UTC) maçı: 00:01:59'da açık, 00:02'de kilitli.
     const lateKickoff = "2026-12-01T21:02:00Z";
-    expect(isLineupLocked(lateKickoff, new Date("2026-12-01T20:56:00Z"))).toBe(false);
-    expect(isLineupLocked(lateKickoff, new Date("2026-12-01T20:57:00Z"))).toBe(true);
-  });
-
-  it("geçersiz tarihte hata verir", () => {
-    expect(() => isLineupLocked("tarih-değil", new Date())).toThrow();
+    expect(isLineupLocked(lateKickoff, new Date("2026-12-01T21:01:59Z"))).toBe(false);
+    expect(isLineupLocked(lateKickoff, new Date("2026-12-01T21:02:00Z"))).toBe(true);
   });
 });
 

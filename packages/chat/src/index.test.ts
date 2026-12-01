@@ -96,4 +96,9 @@ describe("masum kelimeler", () => {
   it("şık kelimesini küfür saymaz", () => {
     expect(filterProfanity("Çok şık bir gol")).toBe("Çok şık bir gol");
   });
+
+  it("sık ve şik kelimelerini küfür saymaz, gerçek küfrü yine gizler", () => {
+    expect(filterProfanity("Sık sık gol attık, SIK maç, şik pas")).toBe("Sık sık gol attık, SIK maç, şik pas");
+    expect(filterProfanity("sik git")).toBe("*** git");
+  });
 });

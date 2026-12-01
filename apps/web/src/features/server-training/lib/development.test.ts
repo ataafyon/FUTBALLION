@@ -7,13 +7,23 @@ const adult = { ...young, id: "adult", age: 26 };
 const veteran = { ...young, id: "veteran", age: 32 };
 
 describe("Maç günü oyuncu gelişimi", () => {
-  it("genç oyuncuyu daha hızlı geliştirir ve kıdemli oyuncunun özelliklerini düşürür", () => {
+  it("enerjiyi seans bitişine kadar toparlayıp kesirli tüketimi uygular", () => {
+    const conditionUpdatedAt = "2026-12-01T10:00:00Z";
+    const player = { ...adult, condition: 50, conditionUpdatedAt };
+    const [result] = calculateTrainingUpdates([player], DEFAULT_TRAINING_PLAN, 1, "seans",
+      { duration: 60, second: false }, { at: "2026-12-01T13:00:00Z", hourlyBonus: 0 });
+    expect(result.condition).toBeCloseTo(46.5);
+    expect(result.previous_condition).toBe(50);
+    expect(result.previous_condition_updated_at).toBe(conditionUpdatedAt);
+  });
+  it("genç oyuncuyu daha hızlı geliştirir ve kıdemli oyuncuyu daha yavaş geliştirir", () => {
     const [youngUpdate, adultUpdate, veteranUpdate] = calculateTrainingUpdates(
       [young, adult, veteran], DEFAULT_TRAINING_PLAN, 1, "fixture",
     );
     expect(youngUpdate.attributes.finishing).toBeGreaterThan(adultUpdate.attributes.finishing);
     expect(adultUpdate.attributes.finishing).toBeGreaterThan(50);
-    expect(veteranUpdate.attributes.finishing).toBeLessThan(50);
+    expect(veteranUpdate.attributes.finishing).toBeGreaterThan(50);
+    expect(veteranUpdate.attributes.finishing).toBeLessThan(adultUpdate.attributes.finishing);
   });
 
   it("tesis seviyesini, antrenman odağını ve yoğunluğunu hesaba katar", () => {
