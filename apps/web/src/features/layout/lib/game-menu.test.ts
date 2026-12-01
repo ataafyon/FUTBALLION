@@ -8,7 +8,7 @@ describe("Oyun menüsü", () => {
     expect(menuGroups.map(({ label, items }) => [label, items.map(({ href }) => href)])).toEqual([
       ["Ana", ["/kulup", "/kadro", "/taktik", "/mac/canli", "/fikstur", "/puan-durumu"]],
       ["Maç", ["/mac/izle", "/mac", "/mac/3d-demo", "/mac/3d-demo/figur"]],
-      ["Yönetim", ["/antrenman", "/tesisler", "/transfer"]],
+      ["Yönetim", ["/antrenman", "/tesisler", "/akademi", "/transfer"]],
       ["Lig", ["/haberler", "/istatistik", "/karsilastir", "/rozetler", "/sezon-sonu", "/dunya"]],
     ]);
   });

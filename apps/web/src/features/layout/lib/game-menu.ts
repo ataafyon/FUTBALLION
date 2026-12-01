@@ -53,6 +53,7 @@ const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
     items: [
       { href: "/antrenman", label: "Antrenman", icon: ICON.training },
       { href: "/tesisler", label: "Tesisler", icon: "M3 12v5c0 2 4 4 9 4s9-2 9-4v-5M21 12c0 2-4 4-9 4s-9-2-9-4 4-4 9-4 9 2 9 4ZM7 8V3l4 2-4 2m10 1V3l4 2-4 2" },
+      { href: "/akademi", label: "Akademi", icon: "m2 9 10-5 10 5-10 5-10-5Zm4 2v5c3 3 9 3 12 0v-5m4-2v7" },
       { href: "/transfer", label: "Transfer", icon: "M3 7h18m-4-4 4 4-4 4m4 6H3m4-4-4 4 4 4" },
     ],
   },
