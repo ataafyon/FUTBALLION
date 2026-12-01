@@ -98,7 +98,9 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       const { data, error } = await client.rpc("finish_segmented_matchday", {
         target_fixture: id, match_result: result,
         player_states: players.map((player) => ({
-          id: player.id, condition: player.condition, condition_change: player.conditionChange, injury: player.injury,
+          id: player.id, condition: player.conditionUpdatedAt ? player.condition : Math.round(player.condition),
+          condition_change: player.conditionUpdatedAt ? player.conditionChange : Math.round(player.conditionChange),
+          previous_condition_updated_at: player.conditionUpdatedAt, injury: player.injury,
           suspension_matches: player.suspensionMatches, yellow_cards: player.yellowCards,
         })),
       });
