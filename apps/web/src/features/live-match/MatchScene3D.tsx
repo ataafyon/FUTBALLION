@@ -1,11 +1,12 @@
 "use client";
 
+import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { kitColors } from "@futballion/kits";
 import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import { Mesh } from "three";
+import { Mesh, type Group, type MeshBasicMaterial } from "three";
 import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
@@ -16,6 +17,7 @@ import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters"
 import { PitchScene } from "../match-3d/scene/PitchScene";
 import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
+import { labelHeights, labelText, nearestHolder, selectLabels, type LabelMode } from "./lib/labels";
 import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
 
 type Props = {
@@ -25,6 +27,8 @@ type Props = {
   mode: CameraMode;
   preference: QualityPreference;
   fpsOutput: RefObject<HTMLOutputElement | null>;
+  /** Oyuncu adları (GÖR-24): Kapalı / Top sahibi / Herkes. */
+  labelMode: LabelMode;
 };
 
 function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "preference" | "fpsOutput"> & {
@@ -100,7 +104,7 @@ const officials = [
   { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
 ] as const;
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, labelMode, ballColor }: Omit<Props, "preference" | "fpsOutput"> & { ballColor: string }) {
   const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
   const scene = useThree((state) => state.scene);
@@ -122,6 +126,10 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     return benchActor(seat, kits[side].color, script[side].secondaryColor);
   })], [script, kits]);
   const placements = useRef<CharacterPlacement[]>([]);
+  // Top sahibi halkası ve oyuncu etiketleri (GÖR-24). React'e her karede yazılmaz; doğrudan güncellenir.
+  const labelGroups = useRef<(Group | null)[]>([]);
+  const labelTags = useRef<(HTMLDivElement | null)[]>([]);
+  const ringRef = useRef<Mesh>(null);
   const frame = useRef<{
     script?: MatchScript;
     position: number;
@@ -132,20 +140,22 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     ball?: ReturnType<typeof stagedBallAt>;
     direction: { x: number; y: number };
     context: CameraContext;
+    labelMode?: LabelMode;
   }>({ position: NaN, direction: { x: 0, y: 0 }, context: {} });
 
   useLayoutEffect(() => {
     invalidate();
-  }, [invalidate, script, pausedPosition, mode]);
+  }, [invalidate, script, pausedPosition, mode, labelMode]);
 
   useFrame(({ camera }, delta) => {
     const position = pausedPosition ?? readPosition();
     const current = frame.current;
     const newScript = current.script !== script;
-    const changed = newScript || position !== current.position;
+    const changed = newScript || position !== current.position || current.labelMode !== labelMode;
     if (changed) {
       current.script = script;
       current.position = position;
+      current.labelMode = labelMode;
       const action = actionAt(script, position);
       if (newScript || action !== current.action) {
         current.action = action;
@@ -193,6 +203,30 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
         };
       });
       placements.current.length = actors.length;
+
+      // Kimin etiketi görünecek: aktör ve top sahibi; önemli anlarda şutçu ve kaleci.
+      const holder = nearestHolder(ball, motion.players);
+      const activeAction = action && time < action.t + action.duration ? action : undefined;
+      const shown = new Set(selectLabels(script, activeAction, holder, labelMode));
+      const labelled = script.players.filter(({ id }) => shown.has(id) && motion.players[id]);
+      const heights = labelHeights(labelled.map(({ id }) => motion.players[id]!));
+      script.players.forEach((player, index) => {
+        const tag = labelTags.current[index];
+        const order = labelled.indexOf(player);
+        if (tag) tag.style.display = order >= 0 ? "" : "none";
+        const location = motion.players[player.id];
+        if (order >= 0 && location) labelGroups.current[index]?.position.set(location.x, heights[order]!, location.y);
+      });
+      const ring = ringRef.current;
+      const holderLocation = holder ? motion.players[holder] : undefined;
+      if (ring) {
+        ring.visible = Boolean(holderLocation);
+        if (holderLocation) {
+          ring.position.set(holderLocation.x, 0.03, holderLocation.y);
+          const side = script.players.find(({ id }) => id === holder)?.side;
+          (ring.material as MeshBasicMaterial).color.set(side ? kits[side].color : ballColor);
+        }
+      }
     }
     if (!current.ball) return;
     const { action, ball, context, direction } = current;
@@ -230,6 +264,22 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
         <sphereGeometry args={[BALL_RADIUS, 12, 8]} />
         <meshLambertMaterial color={ballColor} />
       </mesh>
+      {/* Top sahibinin ayağının altında takım renginde ince halka. */}
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={1}>
+        <ringGeometry args={[0.55, 0.75, 40]} />
+        <meshBasicMaterial transparent opacity={0.9} depthWrite={false} />
+      </mesh>
+      {labelMode !== "off" && script.players.map((player, index) => (
+        <group key={player.id} ref={(group) => { labelGroups.current[index] = group; }}>
+          {/* Ekrana dik (DOM) etiket: her açıdan okunur, boyutu sabit. */}
+          <Html center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+            <div ref={(tag) => { labelTags.current[index] = tag; }} data-player-label={player.id} style={{ display: "none" }}
+              className="whitespace-nowrap rounded bg-brand-charcoal/85 px-1.5 py-0.5 font-display text-[11px] font-bold leading-none text-brand-silver shadow">
+              {labelText(player)}
+            </div>
+          </Html>
+        </group>
+      ))}
     </>
   );
 });
