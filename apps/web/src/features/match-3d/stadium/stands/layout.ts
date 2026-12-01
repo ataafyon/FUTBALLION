@@ -58,8 +58,8 @@ export function seatNoise(index: number) {
   return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
 }
 
-export function occupiedSeats<T extends { rank: number }>(seats: readonly T[], density: CrowdDensity) {
-  return [...seats].sort((a, b) => a.rank - b.rank).slice(0, Math.round(seats.length * crowdDensities[density]));
+export function occupiedSeats<T extends { rank: number }>(seats: readonly T[], density: CrowdDensity, ratio = 1) {
+  return [...seats].sort((a, b) => a.rank - b.rank).slice(0, Math.round(seats.length * crowdDensities[density] * ratio));
 }
 
 type Seat = {
@@ -71,10 +71,10 @@ type Seat = {
   yaw: number;
 };
 
-export function standSeats(lowQuality: boolean) {
+export function standSeats(lowQuality: boolean, rows = rowCount) {
   const seats: Seat[] = [];
   for (const section of sections) {
-    for (let row = 0; row < rowCount; row++) {
+    for (let row = 0; row < rows; row++) {
       const { depth, height } = rowAt(row);
       for (const [start, end] of standBays(section, row < 4)) {
         const aisle = Math.min(0.22 * (end - start), 1.25 / section.length);

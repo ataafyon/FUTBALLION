@@ -4,6 +4,7 @@ import type { SceneColors } from "../../scene/Field";
 import { MIDFIELD } from "../../scene/geometry";
 import type { PerimeterClub } from "../perimeter/Perimeter";
 import { roofHeight } from "../stands/layout";
+import { useStadiumSettings } from "../StadiumSettings";
 import { redrawOnTextChange } from "./text";
 
 export type ScoreboardProps = {
@@ -35,7 +36,7 @@ function drawCrest(ctx: CanvasRenderingContext2D, x: number, club: PerimeterClub
   ctx.restore();
 }
 
-function createDisplay(colors: SceneColors, clubs: ScoreboardProps["clubs"]) {
+function createDisplay(colors: SceneColors, clubs: ScoreboardProps["clubs"], brand: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 768;
   canvas.height = 320;
@@ -56,7 +57,7 @@ function createDisplay(colors: SceneColors, clubs: ScoreboardProps["clubs"]) {
     ctx.textAlign = "center";
     ctx.fillStyle = colors.silver;
     ctx.font = `italic 800 43px ${font}`;
-    ctx.fillText("FUTBALLION", 384, 83);
+    ctx.fillText(brand, 384, 83, 680);
     ctx.font = `800 106px ${font}`;
     ctx.fillText(score, 384, 208, 390);
     ctx.fillStyle = colors.lime;
@@ -70,12 +71,16 @@ function createDisplay(colors: SceneColors, clubs: ScoreboardProps["clubs"]) {
 }
 
 export function StadiumScoreboard({ colors, clubs, score, time }: ScoreboardProps & { colors: SceneColors }) {
-  const display = useMemo(() => createDisplay(colors, clubs), [colors, clubs]);
+  const config = useStadiumSettings();
+  const brand = config?.scoreboardBrand ?? "FUTBALLION";
+  const scale = config?.structure.roofScale ?? 1;
+  const display = useMemo(() => scale ? createDisplay(colors, clubs, brand) : null, [colors, clubs, brand, scale]);
   useLayoutEffect(() => { display?.redraw(score, time); }, [display, score, time]);
   useEffect(() => () => display?.texture.dispose(), [display]);
 
+  if (scale === 0) return null;
   return (
-    <group name="StadiumScoreboard" position={[MIDFIELD + 16, roofHeight - 3.5, -19]}>
+    <group name="StadiumScoreboard" position={[MIDFIELD + 16, roofHeight * scale - 3.5, -19]}>
       <mesh>
         <boxGeometry args={[19.2, 8, 0.48]} />
         <meshBasicMaterial color={colors.charcoal} />
