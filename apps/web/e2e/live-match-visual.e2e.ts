@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { sampleMatchScript } from "../src/app/(game)/mac/sample-script";
 
 test.use({
+  viewport: { width: 1280, height: 720 },
   launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
   storageState: process.env.FUTBALLION_FIGURE_E2E_STORAGE_STATE,
 });
@@ -109,7 +110,7 @@ for (const mode of ["yayin", "2d"] as const) {
 
         const png = await field.screenshot({ path: info.outputPath(`${mode}-${name}.png`) });
         const { blackRatio, varied } = await pixelHealth(page, png);
-        expect.soft(blackRatio, `${name}: saf siyah piksel oranı`).toBeLessThanOrEqual(0.5);
+        expect.soft(blackRatio, `${name}: saf siyah piksel oranı`).toBeLessThanOrEqual(mode === "yayin" ? 0.03 : 0.5);
         expect.soft(varied, `${name}: saha boş veya tek renk`).toBe(true);
         if (mode === "yayin" && name === "01-ilk-sut") {
           const broadcastCalls = Number(await field.getAttribute("data-character-draw-calls"));
@@ -136,6 +137,23 @@ for (const mode of ["yayin", "2d"] as const) {
           await player.getByText("Yayın ayarları", { exact: true }).click();
         }
       });
+    }
+
+    if (mode === "yayin") {
+      for (const [angle, label] of [["taktik", "Kuş bakışı"], ["oyuncu", "Oyuncu arkası"]]) {
+        await player.getByText("Yayın ayarları", { exact: true }).click();
+        await player.getByRole("button", { name: label, exact: true }).click();
+        await player.getByText("Yayın ayarları", { exact: true }).click();
+        await field.evaluate(() => new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }));
+        const png = await field.screenshot({ path: info.outputPath(`yayin-${angle}.png`) });
+        const { blackRatio, varied } = await pixelHealth(page, png);
+        expect.soft(blackRatio, `${label}: saf siyah piksel oranı`).toBeLessThanOrEqual(0.03);
+        expect.soft(varied, `${label}: saha boş veya tek renk`).toBe(true);
+      }
+      await player.getByRole("combobox", { name: "Seyirci yoğunluğu" }).selectOption("empty");
+      await expect(player.getByRole("combobox", { name: "Seyirci yoğunluğu" })).toHaveValue("empty");
     }
   });
 }

@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { kitColors } from "@futballion/kits";
 import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
-import { memo, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Mesh } from "three";
 import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
@@ -16,6 +16,8 @@ import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { PitchScene } from "../match-3d/scene/PitchScene";
 import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
+import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
+import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
 import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
 
@@ -238,18 +240,37 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   );
 });
 
+const densityLabels = {
+  empty: "Boş", sparse: "Az", medium: "Orta", high: "Yüksek", full: "Tam dolu",
+} satisfies Record<CrowdDensity, string>;
+
 export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
+  const [density, setDensity] = useState<CrowdDensity>("high");
   const lowQuality = preference === "auto" ? undefined : preference === "low";
-  const perimeter = useMemo(() => ({ clubs: [props.script.home, props.script.away] as const }),
-    [props.script.home, props.script.away]);
+  const { home, away } = props.script;
+  const perimeter = useMemo(() => ({ clubs: [home, away] as const }), [home, away]);
+  const teamColors = useMemo(() => [home.primaryColor, away.primaryColor] as const, [home.primaryColor, away.primaryColor]);
+  const cues = useMemo(() => crowdCues(props.script), [props.script]);
+  function readCrowdFrame() {
+    const ms = props.pausedPosition ?? props.readPosition();
+    return { seconds: ms / 1000, home: crowdReactionAt(cues, ms, "home"), away: crowdReactionAt(cues, ms, "away") };
+  }
   return (
-    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} animate={props.pausedPosition === undefined} className="h-full w-full">
-      {(colors, mobile) => (
-        <>
-          <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
-          <PlayersAndBall {...props} ballColor={colors.silver} />
-        </>
-      )}
-    </PitchScene>
+    <div className="relative h-full w-full">
+      <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} teamColors={teamColors}
+        crowdDensity={density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined} className="h-full w-full">
+        {(colors, mobile) => (
+          <>
+            <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
+            <PlayersAndBall {...props} ballColor={colors.silver} />
+          </>
+        )}
+      </PitchScene>
+      <select aria-label="Seyirci yoğunluğu" value={density}
+        className="absolute bottom-2 right-2 min-h-11 rounded bg-brand-charcoal/90 px-2 font-display text-sm text-brand-silver"
+        onChange={(event) => setDensity(event.currentTarget.value as CrowdDensity)}>
+        {Object.entries(densityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </div>
   );
 });
