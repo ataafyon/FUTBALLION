@@ -9,9 +9,10 @@ import { MatchAudio } from "../match-3d/audio/MatchAudio";
 import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useQualityPreference } from "./useQualityPreference";
-import { matchFrame, matchTimeLabel } from "./lib/clock";
+import { matchFrame } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
 import { MatchPitch } from "./MatchPitch";
+import { scoreboardText } from "../match-3d/stadium/scoreboard/text";
 import { useMatchClock } from "./useMatchClock";
 
 const Scene3D = dynamic(() => import("./MatchScene3D"), {
@@ -21,9 +22,10 @@ const Scene3D = dynamic(() => import("./MatchScene3D"), {
 const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
 
-export function LiveMatch({ script: source, startAt, serverNow, reportHref, liveIsGrowing = false }: {
+export function LiveMatch({ script: source, startAt, kickoffAt = startAt, serverNow, reportHref, liveIsGrowing = false }: {
   script: ZonedScript;
   startAt?: number;
+  kickoffAt?: number;
   serverNow?: number;
   reportHref?: string;
   liveIsGrowing?: boolean;
@@ -33,6 +35,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
   const elapsedMs = clock.waiting ? -1 : clock.position;
   const pausedPosition = clock.playing && !clock.waiting ? undefined : elapsedMs;
   const frame = matchFrame(script, elapsedMs);
+  const display = scoreboardText(frame);
   const [mode, setMode] = useState<CameraMode>("broadcast");
   const quality = useQualityPreference();
   const using3D = quality.preference !== "2d";
@@ -49,14 +52,14 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
       <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-display font-extrabold">
         <h2 className="min-w-0 break-words">{script.home.name}</h2>
         <div>
-          <p aria-label={`Skor ${frame.score.home} – ${frame.score.away}`} className="text-2xl tabular-nums leading-none">{frame.score.home} – {frame.score.away}</p>
-          <p className="text-sm tabular-nums text-brand-lime">{matchTimeLabel(frame)}</p>
+          <p aria-label={`Skor ${display.score}`} className="text-2xl tabular-nums leading-none">{display.score}</p>
+          <p className="text-sm tabular-nums text-brand-lime">{display.time}</p>
         </div>
         <h2 className="min-w-0 break-words">{script.away.name}</h2>
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
-        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
