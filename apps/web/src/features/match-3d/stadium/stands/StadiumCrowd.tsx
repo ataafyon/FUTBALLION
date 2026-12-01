@@ -4,7 +4,7 @@ import { BoxGeometry, CircleGeometry, Color, DoubleSide, InstancedMesh, MeshBasi
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { useStadiumSettings } from "../StadiumSettings";
 import { stadiumQuality } from "../../quality/quality";
-import { occupiedSeats, rowCount, standSeats, sections, standPoint, type CrowdDensity, type Supporters } from "./layout";
+import { occupiedSeats, sections, standPoint, type CrowdDensity, type Supporters } from "./layout";
 import type { SeatingProps } from "./StadiumStand";
 
 export type CrowdFrame = { seconds: number; home: number; away: number };
@@ -64,7 +64,6 @@ export function StadiumCrowd({ seats, colors, teamColors, lowQuality, density, r
   readFrame?: () => CrowdFrame;
 }) {
   const config = useStadiumSettings();
-  const rows = config?.structure.rows ?? rowCount;
   const quality = config ? stadiumQuality[config.quality] : undefined;
   const lod = quality?.crowdLod ?? (lowQuality ? 0 : 44);
   const ratio = quality?.crowdRatio ?? 1;
@@ -76,7 +75,7 @@ export function StadiumCrowd({ seats, colors, teamColors, lowQuality, density, r
       home: { near: spectatorMaterial(false, "home", cue), far: spectatorMaterial(true, "home", cue) },
       away: { near: spectatorMaterial(false, "away", cue), far: spectatorMaterial(true, "away", cue) },
     };
-    const filled = occupiedSeats(rows === rowCount ? seats : standSeats(lowQuality, rows), density, ratio);
+    const filled = occupiedSeats(seats, density, ratio);
     const groups = lod === 0 ? [filled.filter(({ side }) => side === "home"), filled.filter(({ side }) => side === "away")]
       : sections.map(({ index }) => filled.filter((seat) => seat.section === index));
     const transform = new Object3D();
@@ -101,7 +100,7 @@ export function StadiumCrowd({ seats, colors, teamColors, lowQuality, density, r
       return [{ mesh, palette, center: new Vector3(...standPoint(index, 0.5, 8, 5)) }];
     });
     return { near, far, materials, cue, batches };
-  }, [seats, colors, teamColors, lowQuality, density, rows, ratio, lod]);
+  }, [seats, colors, teamColors, density, ratio, lod]);
   useEffect(() => () => {
     crowd.batches.forEach(({ mesh }) => mesh.dispose());
     crowd.near.dispose();

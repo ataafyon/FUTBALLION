@@ -5,14 +5,14 @@ import { PITCH_WIDTH } from "../../scene/geometry";
 import { useStadiumSettings } from "../StadiumSettings";
 import { CORNERS } from "./goal-layout";
 
-function flagTexture(lime: string, charcoal: string, crest?: string) {
+function flagTexture(background: string, foreground: string, crest?: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = lime;
+  ctx.fillStyle = background;
   ctx.fillRect(0, 0, 256, 128);
-  ctx.fillStyle = charcoal;
+  ctx.fillStyle = foreground;
   ctx.textAlign = "center";
   ctx.font = "italic 900 36px sans-serif";
   if (crest) {
@@ -24,10 +24,10 @@ function flagTexture(lime: string, charcoal: string, crest?: string) {
     ctx.quadraticCurveTo(100, 58, 95, 47);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = lime;
+    ctx.fillStyle = background;
     ctx.font = "bold 26px sans-serif";
     ctx.fillText(crest, 128, 39, 65);
-    ctx.fillStyle = charcoal;
+    ctx.fillStyle = foreground;
   } else {
     ctx.fillText("///", 128, 57, 200);
   }
@@ -42,7 +42,7 @@ export function CornerFlags({ lime, charcoal, silver, lowQuality }: {
   lime: string; charcoal: string; silver: string; lowQuality: boolean;
 }) {
   const flag = useStadiumSettings()?.cornerFlag;
-  const map = useMemo(() => flagTexture(flag?.background ?? lime, flag?.foreground ?? charcoal, flag?.crest), [lime, charcoal, flag]);
+  const map = useMemo(() => flagTexture(flag?.background ?? charcoal, flag?.foreground ?? lime, flag?.crest), [lime, charcoal, flag]);
   const geometry = useMemo(() => new PlaneGeometry(0.46, 0.30, lowQuality ? 1 : 12, 1), [lowQuality]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => map.dispose(), [map]);
