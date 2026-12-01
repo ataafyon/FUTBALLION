@@ -31,6 +31,7 @@ export interface MatchResult {
   awayGoals: number;
   events: MatchEvent[];
   playerMinutes?: Record<string, number>;
+  playerEnergy?: Record<string, number>;
   playerNames?: Record<string, string>;
   substitutes?: Record<string, { name: string; number?: number }>;
   lineups?: Partial<Record<"home" | "away", {

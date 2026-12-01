@@ -40,5 +40,9 @@ export function buildMatchTeam(
     const player = natural[index] ?? take(remaining.values().next().value);
     return player ? [{ ...player, position }] : [];
   });
-  return { team: { id: club.id, name: club.name, lineup }, formation, instructions: selectedTactic?.instructions };
+  const substitutes = selectedTactic
+    ? selectedTactic.substitutes.flatMap((id) => remaining.get(id) ?? [])
+    : [...remaining.values()].slice(0, 7);
+  return { team: { id: club.id, name: club.name, lineup, substitutes,
+    substitutionPlan: selectedTactic?.substitutionPlan }, formation, instructions: selectedTactic?.instructions };
 }

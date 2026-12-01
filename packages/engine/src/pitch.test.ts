@@ -15,9 +15,9 @@ it("yer sırası, rol uyumu, kondisyon ve çapraz etki bölge toplamında kullan
   expect(center).toMatchObject({ slotRole: "CB", fit: 1, zone: { band: 1, lane: 1 } });
   const pitch = pitchStrength([left!, center!].map((player) => preparePitchPlayer(player, defaults)));
 
-  expect(pitch.zones[indexOf({ band: 1, lane: 0 })]?.defense).toBeCloseTo(21.75 + 25);
-  expect(pitch.zones[indexOf({ band: 2, lane: 2 })]?.defense).toBeCloseTo(4.35 + 25);
-  expect(pitch.zones[indexOf({ band: 3, lane: 2 })]?.defense).toBeCloseTo(4.35 + 10);
+  expect(pitch.zones[indexOf({ band: 1, lane: 0 })]?.defense).toBeCloseTo(36.975 + 25);
+  expect(pitch.zones[indexOf({ band: 2, lane: 2 })]?.defense).toBeCloseTo(7.395 + 25);
+  expect(pitch.zones[indexOf({ band: 3, lane: 2 })]?.defense).toBeCloseTo(7.395 + 10);
   expect(pitch.zones[indexOf({ band: 4, lane: 2 })]?.defense).toBe(0);
 });
 

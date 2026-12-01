@@ -32,7 +32,7 @@ export function validateRemoteTactic(value: unknown, clubId: string, players: re
   return { tactic: value } as const;
 }
 
-export function toTacticPlayer(row: Tables["players"]["Row"] & { role?: unknown }): Player {
+export function toTacticPlayer(row: Tables["players"]["Row"] & { role?: unknown; condition_updated_at?: string }): Player {
   const position = POSITIONS.find((position) => position === row.position);
   if (!position) throw new Error("Oyuncu mevkisi geçersiz.");
 
@@ -41,6 +41,7 @@ export function toTacticPlayer(row: Tables["players"]["Row"] & { role?: unknown 
     id: row.id, clubId: row.club_id, firstName: row.first_name, lastName: row.last_name,
     position, role: role ?? defaultRoleForPosition(position), age: row.age, shirtNumber: row.shirt_number,
     appearance: row.appearance, attributes: row.attributes, condition: row.condition,
+    ...(row.condition_updated_at && { conditionUpdatedAt: row.condition_updated_at }),
     morale: row.morale, injury: row.injury, suspensionMatches: row.suspension_matches,
     yellowCards: row.yellow_cards, salary: row.salary, contractYears: row.contract_years,
   };

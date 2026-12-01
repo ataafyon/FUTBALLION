@@ -25,7 +25,7 @@ export function formationPosition(player: ScriptPlayer, home: PitchPoint, ball: 
   const shift = (depth - PITCH_CENTER.x) * 0.65 + (possessionSide ? attacking ? 5 : -5 : 0);
   // Topa koşan oyuncuların arkasındaki takım bloğu biraz daha sıkı kalır.
   const homeDepth = ownDepth(home.x, player.side);
-  const x = PITCH_CENTER.x + (homeDepth - PITCH_CENTER.x) * 0.95 + shift;
+  const x = PITCH_CENTER.x + (homeDepth - PITCH_CENTER.x) * 0.90 + shift;
   const behindBall = player.role === "DF" && depth >= PITCH_CENTER.x ? depth - 2 : 104;
   const offset = home.y - PITCH_CENTER.y;
   const width = (possessionSide ? attacking ? 1.14 : 0.82 : 1) - Math.abs(lateral) * 0.004;

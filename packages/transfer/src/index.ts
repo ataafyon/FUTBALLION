@@ -61,7 +61,7 @@ export function placeBid(
 
   const minimum = minimumNextBid(auction);
   if (bid.amount < minimum) {
-    return { ok: false, reason: `En düşük teklif tutarı ${minimum}.` };
+    return { ok: false, reason: `En düşük teklif tutarı ${minimum.toLocaleString("tr-TR")} AS.` };
   }
   if (!(ctx.bidderBudget >= bid.amount)) {
     return { ok: false, reason: "Teklif için yeterli bütçeniz yok." };
