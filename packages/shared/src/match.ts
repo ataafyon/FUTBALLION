@@ -58,8 +58,6 @@ export interface MatchAnalysis {
   zoneControl: number[];
   /** Açık oyun atakları: takımın kendi bakışıyla sol (lane 0–1), merkez (2), sağ (3–4); kaçı şutla bitti. */
   corridors: Record<AnalysisSide, Record<AttackCorridor, { attacks: number; shots: number }>>;
-  /** Mevkisi dışında oynayanlar (uyum < 1): doğal rolü, oynadığı yer ve uyumu (0–1). */
-  roleFit: Record<AnalysisSide, { playerId: string; role: Role; slotRole: Role; fit: number }[]>;
   /** Oyuncu başına beklenen tehdit (xT) artışı: açık oyun ataklarında topu daha tehlikeli bölgeye taşıma payı. */
   threat: Record<string, number>;
 }
