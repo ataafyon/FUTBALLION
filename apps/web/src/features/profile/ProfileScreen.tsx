@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { signOut } from "@/features/auth/lib/actions";
 import { updateDisplayName } from "./lib/actions";
-import type { ProfileAccount } from "./lib/remote-profile";
+import { accountLogin, type ProfileAccount } from "./lib/remote-profile";
 import {
   clearDemoData,
   loadManagerName,
@@ -149,8 +149,8 @@ export function ProfileScreen({ account }: { account: ProfileAccount | null }) {
         <h2 id="profil-hesap" className={heading}>Hesap</h2>
         {account ? <>
             <dl className="mt-3 text-sm">
-              <dt className="text-brand-silver/70">E-posta</dt>
-              <dd className="mt-0.5 break-all text-brand-silver">{account.email ?? "E-posta adresi yok"}</dd>
+              <dt className="text-brand-silver/70">{accountLogin(account.email).label}</dt>
+              <dd className="mt-0.5 break-all text-brand-silver">{accountLogin(account.email).value}</dd>
             </dl>
             <button
               type="button"
@@ -168,7 +168,7 @@ export function ProfileScreen({ account }: { account: ProfileAccount | null }) {
         </> : (
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/giris" className={secondaryButton}>Giriş yap</Link>
-            <Link href="/kayit" className={secondaryButton}>Kayıt ol</Link>
+            <Link href="/kayit" className={secondaryButton}>Üye ol</Link>
           </div>
         )}
       </section>

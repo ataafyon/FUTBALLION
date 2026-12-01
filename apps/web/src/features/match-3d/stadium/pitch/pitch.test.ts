@@ -36,7 +36,7 @@ describe("saha yüzeyi", () => {
     material.dispose();
   });
 
-  it("beş farklı desenin renk ve normal haritalarını tekrar üretir", () => {
+  it("altı farklı desenin renk ve normal haritalarını tekrar üretir", () => {
     const signatures = new Set<string>();
     for (const pattern of mowingPatterns) {
       const first = generateGrass(64, pattern);
@@ -47,7 +47,7 @@ describe("saha yüzeyi", () => {
       expect(first.normal).toHaveLength(first.color.length);
       signatures.add(first.color.filter((_, index) => index % 4 === 3).join(","));
     }
-    expect(signatures.size).toBe(5);
+    expect(signatures.size).toBe(6);
     expect(grassTextureSize(false)).toBe(2048);
     expect(grassTextureSize(true)).toBe(4096);
   });
