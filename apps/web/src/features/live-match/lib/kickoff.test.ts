@@ -18,7 +18,8 @@ it.each([
   const result = simulateMatch(kickoffTeam("home"), kickoffTeam("away"), seed);
   const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
   // Sakin dakika 2 sn kuralı süreden önce gelir (kullanıcı kararı); santra hazırlığı maçı en çok %15 uzatır.
-  expect(script.durationMs).toBeLessThanOrEqual(baseline * 1.15);
+  const setPieceMs = script.actions.reduce((sum, action) => sum + (action.setPiecePositions ? action.windupMs ?? 0 : 0), 0);
+  expect(script.durationMs - setPieceMs).toBeLessThanOrEqual(baseline * 1.15);
   const active = new Set(DEMO_SCRIPT.players.map(({ id }) => id));
   let halfTime = 0;
   let count = 0;

@@ -214,6 +214,21 @@ function ballPathAt(
       };
     }
   }
+  if (action?.kind === "free_kick" && action.setPiecePositions && ms >= action.t) {
+    const elapsed = ms - action.t;
+    const duration = Math.min(1800, Math.max(0, (action.windupMs ?? 0) - 150));
+    if (elapsed < duration) {
+      const previous = actionAt(script, action.t - 0.000001);
+      if (previous?.kind === "miss" || previous?.kind === "penalty_missed") {
+        const stop = actionAt(script, previous.t - 0.000001)?.ball?.shot?.stop;
+        if (stop) {
+          // Auta giden topun son konumundan kale vuruşu noktasına geç.
+          const weight = smoothWeight(elapsed / duration);
+          return { x: stop.x + (original.x - stop.x) * weight, y: stop.y + (original.y - stop.y) * weight, z: 0 };
+        }
+      }
+    }
+  }
   const ball = action?.ball;
   if (action?.kind === "save" && ball?.shot) return original;
   const delivery = !!action && groundPasses.has(action.kind);
@@ -267,9 +282,9 @@ function ballPathAt(
     const reach = smoothWeight((ms - start) / Math.max(1, approach));
     if (reach === 1) return release.contact;
     return {
-      x: ball.from.x + (release.contact.x - ball.from.x) * reach,
-      y: ball.from.y + (release.contact.y - ball.from.y) * reach,
-      z: (ball.shot?.startZ ?? 0) * (1 - reach) + release.contact.z * reach,
+      x: original.x + (release.contact.x - original.x) * reach,
+      y: original.y + (release.contact.y - original.y) * reach,
+      z: original.z + (release.contact.z - original.z) * reach,
     };
   }
 
@@ -297,14 +312,16 @@ export function stagedBallAt(
   const blendMs = Math.min(CONTROL_MS, (release?.ms ?? strikeTime(action) ?? (action.t + action.duration)) - action.t);
   if (blendMs <= ms - action.t) return ball;
   const previous = actionAt(script, action.t - 0.000001);
-  if (!previous?.ball || !previous.target || previous.target !== action.actor ||
+  if (!previous?.ball || !previous.target || (!action.setPiecePositions && previous.target !== action.actor) ||
     previous.t + previous.duration !== action.t) return ball;
   const receiver = receptionPoint(script, previous);
   if (!receiver) return ball;
   const weight = 1 - smoothWeight((ms - action.t) / blendMs);
+  // Duran top başlarken son karşılama konumundan yerleşime geç.
+  const start = action.setPiecePositions ? positionsAt(script, action.t).ball : previous.ball.to;
   return {
-    x: ball.x + (receiver.x - previous.ball.to.x) * weight,
-    y: ball.y + (receiver.y - previous.ball.to.y) * weight,
+    x: ball.x + (receiver.x - start.x) * weight,
+    y: ball.y + (receiver.y - start.y) * weight,
     z: ball.z,
   };
 }
