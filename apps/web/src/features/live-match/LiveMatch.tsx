@@ -32,13 +32,14 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
   liveIsGrowing?: boolean;
 }) {
   const script = useMemo(() => source.matchId === "demo" ? placeDemoLineups(source) : source, [source]);
-  const clock = useMatchClock(script, { startAt, serverNow });
+  const [cameraPreference, setCameraPreference] = useCameraPreference();
+  const { mode, autoGoal, goalEnd, behindPlayer, goalReplays = true } = cameraPreference;
+  const clock = useMatchClock(script, { startAt, serverNow, goalReplays, liveIsGrowing });
   const elapsedMs = clock.waiting ? -1 : clock.position;
   const pausedPosition = clock.playing && !clock.waiting ? undefined : elapsedMs;
+  const replaying = !!clock.replayGoal;
   const frame = matchFrame(script, elapsedMs);
   const display = scoreboardText(frame);
-  const [cameraPreference, setCameraPreference] = useCameraPreference();
-  const { mode, autoGoal, goalEnd, behindPlayer } = cameraPreference;
   const quality = useQualityPreference();
   const using3D = quality.preference !== "2d";
   const [showPhoneHint, setShowPhoneHint] = useState(true);
@@ -61,18 +62,16 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
-        {using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} readCameraFrame={clock.readCameraFrame} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
           </output>
         )}
-        {using3D && mode === "cinematic" && frame.action?.kind === "celebration"
-          && elapsedMs >= frame.action.t + frame.action.duration * 0.4
-          && elapsedMs < frame.action.t + frame.action.duration && (
-            <strong className="pointer-events-none absolute left-2 top-2 rounded bg-brand-charcoal px-2 py-1 font-display text-brand-lime">Gol tekrarı</strong>
-          )}
-        {frame.goal && (
+        {replaying && (
+          <strong role="status" className="pointer-events-none absolute left-2 top-2 z-30 rounded bg-brand-charcoal px-2 py-1 font-display text-brand-lime">TEKRAR</strong>
+        )}
+        {!replaying && frame.goal && (
           <div className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-lg bg-brand-charcoal/80 px-3">
             <strong className="font-display text-2xl font-black italic text-brand-lime sm:text-4xl">GOL!</strong>
           </div>
@@ -127,6 +126,9 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
           <summary className={button + " cursor-pointer"}>Yayın ayarları</summary>
           <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
             <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
+            <button type="button" className={button} aria-pressed={goalReplays} onClick={() => setCameraPreference({ goalReplays: !goalReplays })}>
+              Gol tekrarları: {goalReplays ? "Açık" : "Kapalı"}
+            </button>
             {using3D && <CameraModeSelector mode={mode} onChange={(mode) => setCameraPreference({ mode })} />}
             {using3D && mode === "cinematic" && (
               <label className="flex items-center gap-2 font-display">
@@ -158,7 +160,7 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
                 FPS göster
               </label>
             )}
-            <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing} />
+            <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing && !replaying} />
           </div>
         </details>
         <FullscreenButton className="relative z-40" />
