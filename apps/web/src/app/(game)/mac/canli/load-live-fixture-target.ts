@@ -18,7 +18,7 @@ export async function loadLiveFixtureTarget(): Promise<LiveFixtureTarget> {
   if (!auth.user) return { kind: "visitor" };
 
   const { data: club, error: clubError } = await supabase.from("clubs")
-    .select("id, league_id, worlds!inner(season_number)")
+    .select("id, worlds!inner(season_number)")
     .eq("manager_id", auth.user.id)
     .order("created_at").order("id")
     .limit(1).maybeSingle();
@@ -27,7 +27,7 @@ export async function loadLiveFixtureTarget(): Promise<LiveFixtureTarget> {
 
   const { data: fixtures, error } = await supabase.from("member_fixtures")
     .select("id, kickoff_at, home_club_id, away_club_id")
-    .eq("league_id", club.league_id)
+    // Lig ve dostluk maçları (dostlukta ev sahibi başka ligde olabilir).
     .eq("season", club.worlds.season_number)
     .or(`home_club_id.eq.${club.id},away_club_id.eq.${club.id}`)
     .is("result", null)

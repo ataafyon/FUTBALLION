@@ -75,7 +75,8 @@ it("oyuncular gol anonsunda santra dizilişine dönmeye başlar", () => {
   const result = simulateMatch(kickoffTeam("home"), kickoffTeam("away"), seed);
   const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
   const goalIndex = script.actions.findIndex(({ kind }) => kind === "goal");
-  const [goal, , prep, kickoff] = script.actions.slice(goalIndex, goalIndex + 4);
+  const [goal, returningBall, , prep, kickoff] = script.actions.slice(goalIndex, goalIndex + 5);
+  expect(returningBall).toMatchObject({ restart: "goal", highlight: false, ball: { to: { x: 52.5, y: 34 } } });
   expect(prep.restart).toBe("goal");
   const before = positionsAt(script, goal.t).players;
   const after = positionsAt(script, prep.t).players;

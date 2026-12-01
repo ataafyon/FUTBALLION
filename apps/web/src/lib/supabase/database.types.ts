@@ -272,6 +272,39 @@ export type Database = {
           },
         ];
       };
+      /** #473 Gençlik akademisi yetiştirmeleri; yazma yalnızca RPC ile. */
+      youth_trainings: {
+        Row: {
+          attribute_value: number;
+          club_id: string;
+          completes_at: string;
+          finished_at: string | null;
+          id: string;
+          level_at_start: number;
+          player_id: string | null;
+          role: string;
+          starts_at: string;
+          status: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "youth_trainings_club_id_fkey";
+            columns: ["club_id"];
+            isOneToOne: false;
+            referencedRelation: "clubs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "youth_trainings_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       /** Üyelerin göreceği fikstür: seed yok, sonuç maç yayını bitince (başlama + 90 dk) görünür. */
@@ -304,6 +337,10 @@ export type Database = {
       };
       join_world: {
         Args: { p_club: JoinClub; p_invite_code: string; p_players: JoinPlayer[] };
+        Returns: string;
+      };
+      start_youth_training: {
+        Args: { p_club: string; p_role: string };
         Returns: string;
       };
     };

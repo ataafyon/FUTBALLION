@@ -161,7 +161,7 @@ Her kulüp tüm tesislere **seviye 1** ile başlar. Herkes eşittir.
 | **Fizik tedavi kliniği** | Sakatlık süresi kısalır, sakatlık riski azalır. |
 | **Kondisyon merkezi** (öneri) | Maçlar arası kondisyon daha hızlı yenilenir. |
 | **Taraftar mağazası** (öneri) | Ek gelir (forma, ürün satışı). |
-| **Gençlik akademisi** (öneri) | Ara sıra genç oyuncu üretir. Kadro sınırı ve "50 eşitliği" ile nasıl uyacağı açık soru. |
+| **Gençlik akademisi** | Menajer bir rol seçer, akademi o rolde 16 yaşında bir oyuncu yetiştirir. Seviye 1: 10 gün, tüm özellikler 40; seviye 10: 3 gün, tüm özellikler 50 (aradakiler doğrusal). Süre ve güç başlama anındaki seviyeyle sabitlenir. Aynı anda tek yetiştirme, ücretsiz, iptal yok. Kadro 30 ise başlatılamaz; biten oyuncu yer açılınca katılır. |
 
 Geliştirme kuralları (öneri, dengelenecek):
 - Seviyeler **1–10**. Her seviye bir öncekinden pahalıdır.
@@ -177,6 +177,14 @@ Geliştirme kuralları (öneri, dengelenecek):
 - Teklif tutarı bütçede bloke edilir.
 - Bot kulüplerin oyuncuları da zaman zaman açık artırmaya düşer.
 - Kadro limiti: kuruluşta tam 25 oyuncu. Sezon içinde öneri: **en az 18, en fazla 30**.
+
+## 11b. Dostluk maçı — Kesin
+- Aynı dünyadaki iki gerçek menajer arasında yapılır. Teklif eden rakibi, gün ve saati (15 dakikalık adımlarla) ve ev sahibini seçer.
+- Teklif alıcının bildirim panelinde görünür; alıcı kabul eder veya reddeder. Teklif eden, cevaptan önce geri çekebilir. Maç saatine 5 dakika kalınca cevaplanmamış teklif düşer.
+- İki kulüpten birinin seçilen saatin 90 dakika öncesi ve sonrası içinde maçı (lig veya dostluk) varsa teklif yapılamaz; bilgi teklif ekranında görünür. Kabul anında aynı kontrol tekrar yapılır.
+- Maç saati en erken 30 dakika, en geç 14 gün sonrası olabilir. Bir kulüp bir günde en çok 1 dostluk maçı oynar ve en çok 3 bekleyen teklif gönderebilir. Ortak cihaz veya ağı olan kulüpler arasında dostluk maçı yapılamaz.
+- Maç lig maçıyla aynı şekilde oynanır ve izlenir (devre arası değişiklikleri dahil). Kondisyon düşer, sakatlık olabilir. Puan durumu, istatistik ve kart cezaları etkilenmez; mevcut ceza ve sakatlık bu maçla azalmaz.
+- Gelir yalnızca bilettir: ev sahibinin stadyum kapasitesi × ev sahibinin lig doluluk oranı × 12 AS. Ev sahibi ve deplasman takımı yarı yarıya paylaşır. TV payı, mağaza, maaş ve bakım dostluk maçında işlenmez.
 
 ## 12. Finans — Öneri - ekip onayı bekliyor
 
@@ -207,7 +215,6 @@ Pozitif sözleşme maaşı aynen ödenir. Kuruluşta 0 yazılan maaş için tabl
 - Kadro kuralları (25 oyuncu, tüm özellikler 50, yaş 17–34) sunucuda da doğrulanır.
 
 ## Açık sorular
-- Gençlik akademisi olsun mu; olursa kadro sınırıyla nasıl uyar?
 - Oyuncu potansiyeli herkes için aynı mı, yoksa yaşa mı bağlı?
 - Bir kişi birden fazla dünyaya katılabilsin mi?
 - Kupa turnuvası olsun mu?
