@@ -25,6 +25,7 @@ describe("MatchPitch (GÖR-25)", () => {
     expect(count("data-corner-arc")).toBe(4);
     expect(count("data-center-spot")).toBe(1);
     expect(count("data-player")).toBe(script.players.length);
+    expect(count("data-referee")).toBe(1);
   });
 
   it("ev sahibi ve deplasman işaret renkleri kitColors çıktısıyla eşleşir; kaleci ayrı renkte", () => {

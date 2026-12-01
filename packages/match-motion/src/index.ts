@@ -34,6 +34,7 @@ interface Frame {
   curves: Curve[];
   stopTimes: number[];
   referee: PitchPoint;
+  off: readonly boolean[];
 }
 
 interface Possession {
@@ -295,7 +296,7 @@ function compile(script: MatchScript) {
 
   const frames: Frame[] = [{
     time: 0, points: initial, speeds: players.map(() => 0),
-    referee: { x: CENTER.x - 12, y: CENTER.y - 9 },
+    referee: { x: CENTER.x - 12, y: CENTER.y + 9 }, off: [...off],
     facings: players.map((player) => player.side === "home" ? 0 : Math.PI),
     distances: players.map(() => 0), curves: [], stopTimes: [], targetFacings: [], retreating: [],
   }];
@@ -337,6 +338,8 @@ function compile(script: MatchScript) {
     const strikeTime = setup ? action!.t + (action!.windupMs ?? 0) : 0;
     // Sekiz saniyelik arada tünel yönündeki ilk adımları göster, ardından santraya dön.
     const tunnelWalkUntil = restart === "half_time_exit" ? time + 750 : time;
+    const inactive = [...off];
+    if (time < until) frames.at(-1)!.off = inactive;
     while (time < until) {
       const liningUp = time < strikeTime;
       const nextTime = Math.min(until, time + STEP_MS, liningUp ? strikeTime : Infinity);
@@ -438,14 +441,14 @@ function compile(script: MatchScript) {
       });
       const incident = card && actorIndex !== undefined ? after[actorIndex]! : contactPoint;
       const focus = incident ?? ball;
-      const offset = incident ? 1.8 : 12;
-      const refereeGoal = {
-        x: focus.x + (focus.x < CENTER.x ? offset : -offset),
-        y: focus.y + (focus.y < CENTER.y ? offset * 0.75 : -offset * 0.75),
-      };
+      const side = focus.y > 68 - focus.x * 68 / 105 ? 1 : -1;
+      const refereeGoal = incident
+        ? { x: clamp(focus.x - 1.8 * side, 0, 105), y: clamp(focus.y - 0.8 * side, 0, 68) }
+        : diagonalRefereeTarget(focus, side);
       const refereeDistance = metresBetween(frame.referee, refereeGoal);
       const referee = between(frame.referee, refereeGoal, Math.min(1, 7 * dt / Math.max(0.01, refereeDistance)));
-      frames.push({ time: nextTime, points: after, speeds, facings, referee, distances: [], curves: [], stopTimes: [], targetFacings: [], retreating: [] });
+      frames.push({ time: nextTime, points: after, speeds, facings, referee, off: inactive,
+        distances: [], curves: [], stopTimes: [], targetFacings: [], retreating: [] });
       before = after;
       time = nextTime;
     }
@@ -506,20 +509,77 @@ export function prepareMotion(script: MatchScript): void {
   if (!prepared.has(script)) prepared.set(script, compile(script));
 }
 
+function onPitch({ x, y }: PitchPoint): boolean {
+  return x >= 0 && x <= 105 && y >= 0 && y <= 68;
+}
+
+function diagonalRefereeTarget(ball: PitchPoint, side: number): PitchPoint {
+  for (const [dx, dy] of [[-side, -side], [side, side], [-side, side], [side, -side]] as const) {
+    const point = { x: ball.x + 12 * dx, y: ball.y + 9 * dy };
+    if (onPitch(point)) return point;
+  }
+  return CENTER;
+}
+
+const refereeDirections = Array.from({ length: 16 }, (_, i) => ({
+  x: Math.cos(i * Math.PI / 8), y: Math.sin(i * Math.PI / 8),
+}));
+
+function clearRefereePoint(point: PitchPoint, players: readonly PitchPoint[]): PitchPoint {
+  const clear = (candidate: PitchPoint) => onPitch(candidate)
+    && players.every((player) => (candidate.x - player.x) ** 2 + (candidate.y - player.y) ** 2 >= 1.5 ** 2);
+  if (clear(point)) return point;
+  for (let radius = 0.5; radius <= 9; radius += 0.5) {
+    for (const direction of refereeDirections) {
+      const candidate = { x: point.x + direction.x * radius, y: point.y + direction.y * radius };
+      if (clear(candidate)) return candidate;
+    }
+  }
+  for (let x = 0; x <= 105; x += 3) {
+    for (let y = 0; y <= 68; y += 3) {
+      const candidate = { x, y };
+      if (clear(candidate)) return candidate;
+    }
+  }
+  return point;
+}
+
 /** Saha hakeminin konumu ve kart işareti. Koordinatlar metre cinsindendir. */
-export function refereeAt(script: MatchScript, ms: number) {
+export function refereeAt(script: MatchScript, ms: number, motion = positionsAt(script, ms)) {
   prepareMotion(script);
   const { frames } = prepared.get(script)!;
   const time = clamp(Number.isNaN(ms) ? 0 : ms, 0, script.durationMs);
   const index = lastAt(frames, time, (frame) => frame.time);
   const from = frames[index]!;
   const to = frames[index + 1] ?? from;
-  const point = between(from.referee, to.referee, to.time === from.time ? 0 : (time - from.time) / (to.time - from.time));
+  const elapsed = to.time - from.time;
+  const point = clearRefereePoint(between(from.referee, to.referee, elapsed ? (time - from.time) / elapsed : 0),
+    Object.values(motion.players));
   const action = script.actions[lastAt(script.actions, time, (item) => item.t)];
-  if (action && time < action.t + action.duration && cardKinds.has(action.kind)) {
-    return { ...point, clip: "show_card" as const, card: action.kind === "yellow_card" ? "yellow" as const : "red" as const };
-  }
-  return point;
+  const active = action && time < action.t + action.duration ? action : undefined;
+  const card = active && cardKinds.has(active.kind) ? active.kind === "yellow_card" ? "yellow" : "red" : undefined;
+  const focusId = card ? active?.actor : active?.kind === "foul" ? active.target : undefined;
+  const focus = (focusId && motion.players[focusId]) || motion.ball;
+  const facing = Math.atan2(focus.y - point.y, focus.x - point.x);
+  const speed = elapsed ? metresBetween(from.referee, to.referee) * 1000 / elapsed : 0;
+  return { ...point, facing, speed, card, clip: card ? "show_card" as const : undefined };
+}
+
+/** Yardımcı hakemler kendi yarılarında kale çizgisine en yakın saha oyuncusunu izler. */
+export function assistantRefereesAt(script: MatchScript, ms: number, motion = positionsAt(script, ms)) {
+  prepareMotion(script);
+  const { frames } = prepared.get(script)!;
+  const time = clamp(Number.isNaN(ms) ? 0 : ms, 0, script.durationMs);
+  const { off } = frames[lastAt(frames, time, (frame) => frame.time)]!;
+  let home = CENTER.x;
+  let away = CENTER.x;
+  script.players.forEach((player, index) => {
+    const point = motion.players[player.id];
+    if (off[index] || player.role === "GK" || !point || !onPitch(point)) return;
+    if (player.side === "home") home = Math.min(home, point.x);
+    else away = Math.max(away, point.x);
+  });
+  return [{ x: home, y: 68.85 }, { x: away, y: -0.85 }] as const;
 }
 
 /** x/y/z metre, ms oynatma zamanıdır. Aynı senaryo ve zaman aynı kareyi verir. */
