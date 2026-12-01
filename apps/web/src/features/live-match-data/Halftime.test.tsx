@@ -29,3 +29,14 @@ it("süre dolunca menajerin panelini kilitler", () => {
   expect(html).toContain("Devre arası müdahalesi");
   expect(html).toContain("<fieldset disabled");
 });
+
+it("talimat seçeneklerini taktik ekranındaki adlarla gösterir", () => {
+  const html = renderToStaticMarkup(createElement(Halftime, {
+    id: "mac", homeId: "ev", homeName: "Yıldızspor", awayName: "Poyraz Gücü", events: [], remainingMs: HALF_TIME_BREAK_MS,
+    manager: { clubId: "ev", instructions: null, remainingChanges: 5, remainingWindows: 3, lineup: [], bench: [], saved: null },
+  }));
+  expect(html).toContain(">Karma</option>");
+  expect(html).toContain(">Geride</option>");
+  expect(html).toContain(">İleride</option>");
+  expect(html).not.toContain("Karışık");
+});
