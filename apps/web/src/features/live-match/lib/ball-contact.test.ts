@@ -27,7 +27,7 @@ it("motor senaryolarında vuruşu, karşılamayı ve kesintisiz hareketi doğrul
     let endpoint = script.actions[0]?.ball?.from;
     for (const action of script.actions) {
       if (action.ball) {
-        expect(action.ball.from).toEqual(endpoint);
+        if (!action.setPiecePositions) expect(action.ball.from).toEqual(endpoint);
         endpoint = action.ball.to;
       }
       if (!action.ball || !action.actor || !isStrike(action.kind)) continue;
@@ -39,6 +39,18 @@ it("motor senaryolarında vuruşu, karşılamayı ve kesintisiz hareketi doğrul
       expect(stagedBallAt(script, action, release!.ms, frame.ball, release)).toEqual(release!.contact);
       samples.push(distance);
       contacts.set(action.kind, samples);
+      if (action.setPiecePositions) {
+        const before = action.t - 0.000001;
+        const preceding = actionAt(script, before);
+        const renderedBefore = stagedBallAt(script, preceding, before, positionsAt(script, before).ball, ballRelease(script, preceding));
+        const start = positionsAt(script, action.t).ball;
+        expect(metresBetween(renderedBefore, stagedBallAt(script, action, action.t, start, release)), action.id)
+          .toBeLessThanOrEqual(0.5);
+        if (action.kind === "corner") {
+          const settled = release!.ms - 3000 / (script.speed ?? 1);
+          expect(metresBetween(positionsAt(script, settled).ball, action.ball.from), action.id).toBeLessThan(0.01);
+        }
+      }
       if (action.target) {
         const arrival = positionsAt(script, action.t + action.duration);
         receivers.push(metresBetween(arrival.players[action.target]!, action.ball.to));
@@ -57,11 +69,12 @@ it("motor senaryolarında vuruşu, karşılamayı ve kesintisiz hareketi doğrul
         strikeIndex++;
       }
       const strike = strikes[strikeIndex];
-      if (ms && !(strike && ms > strike.t + (strike.windupMs ?? 0))) {
+      const liningUp = action?.setPiecePositions && ms <= action.t + (action.windupMs ?? 0);
+      if (ms && !liningUp && !(strike && ms > strike.t + (strike.windupMs ?? 0))) {
         longestJump = Math.max(longestJump, metresBetween(previous.ball, frame.ball));
       }
       previous = frame;
-      if (!action || stoppage(action) || flight(action, ms)) continue;
+      if (!action || liningUp || stoppage(action) || flight(action, ms)) continue;
       total++;
       if (Object.values(frame.players).every((player) => metresBetween(player, frame.ball) > 1.5)) orphan++;
     }

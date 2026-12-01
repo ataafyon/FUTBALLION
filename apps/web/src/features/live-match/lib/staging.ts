@@ -154,6 +154,21 @@ export function stagedBallAt(
       };
     }
   }
+  if (action?.kind === "free_kick" && action.setPiecePositions && ms >= action.t) {
+    const elapsed = ms - action.t;
+    const duration = Math.min(1800, Math.max(0, (action.windupMs ?? 0) - 150));
+    if (elapsed < duration) {
+      const previous = actionAt(script, action.t - 0.000001);
+      if (previous?.kind === "miss" || previous?.kind === "penalty_missed") {
+        const stop = actionAt(script, previous.t - 0.000001)?.ball?.shot?.stop;
+        if (stop) {
+          // Auta giden topun son konumundan kale vuruşu noktasına geç.
+          const weight = smoothWeight(elapsed / duration);
+          return { x: stop.x + (original.x - stop.x) * weight, y: stop.y + (original.y - stop.y) * weight, z: 0 };
+        }
+      }
+    }
+  }
   const ball = action?.ball;
   if (action?.kind === "save" && ball?.shot) return original;
   if (action && ball?.shot && ms >= action.t && ms <= action.t + action.duration) {
@@ -200,8 +215,8 @@ export function stagedBallAt(
     const reach = smoothWeight((ms - start) / Math.max(1, approach));
     if (reach === 1) return release.contact;
     return {
-      x: action.ball.from.x + (release.contact.x - action.ball.from.x) * reach,
-      y: action.ball.from.y + (release.contact.y - action.ball.from.y) * reach,
+      x: original.x + (release.contact.x - original.x) * reach,
+      y: original.y + (release.contact.y - original.y) * reach,
       z: release.contact.z * reach,
     };
   }

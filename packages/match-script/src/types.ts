@@ -89,6 +89,8 @@ export interface ScriptAction {
   restart?: "goal" | "half_time" | "half_time_exit";
   /** Santrada aktif oyuncuların yerleri. */
   kickoffPositions?: Record<string, PitchPoint>;
+  /** Duran topun vuruş anına kadar oyuncuların yerleşeceği noktalar. */
+  setPiecePositions?: Record<string, PitchPoint>;
   /** Ekranda gösterilen maç dakikası (1–90+). */
   minute: number;
   kind: ActionKind;
