@@ -44,6 +44,7 @@ const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
     items: [
       { href: "/mac/izle", label: "2D Maç İzle", icon: ICON.pitch },
       { href: "/mac", label: "Maç Raporu", icon: ICON.replay },
+      { href: "/dostluk", label: "Dostluk Maçı", icon: "M7 11l3-3 4 4 3-3M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0" },
       { href: "/mac/3d-demo", label: "3D Saha", icon: ICON.cube },
       { href: "/mac/3d-demo/figur", label: "3D Oyuncu", icon: ICON.robot },
     ],

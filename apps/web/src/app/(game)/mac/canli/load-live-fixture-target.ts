@@ -25,7 +25,7 @@ export async function loadLiveFixtureTarget(): Promise<LiveFixtureTarget> {
 
   const { data: fixtures, error } = await supabase.from("member_fixtures")
     .select("id, kickoff_at")
-    .eq("league_id", club.league_id)
+    // Lig ve dostluk maçları (dostlukta ev sahibi başka ligde olabilir).
     .eq("season", club.worlds.season_number)
     .or(`home_club_id.eq.${club.id},away_club_id.eq.${club.id}`)
     .is("result", null)

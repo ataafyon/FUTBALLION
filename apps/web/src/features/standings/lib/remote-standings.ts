@@ -32,6 +32,8 @@ export async function loadRemoteStandings() {
       .eq("league_id", club.league_id).returns<RemoteClub[]>(),
     supabase.from("member_fixtures").select("*")
       .eq("league_id", club.league_id).eq("season", season).not("result", "is", null)
+      // Dostluk maçları (round 0) puan durumuna girmez.
+      .gt("round", 0)
       .returns<RemoteFixture[]>(),
   ]);
   if (clubs.error || fixtures.error) {

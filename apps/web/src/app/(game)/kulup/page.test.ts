@@ -35,6 +35,7 @@ function query(data: unknown) {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     or: vi.fn().mockReturnThis(),
+    gt: vi.fn().mockReturnThis(),
     is: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     limit: vi.fn().mockReturnThis(),
@@ -81,6 +82,7 @@ it("sunucu kulübünü ve member_fixtures üzerinden sıradaki maçını göster
   expect(club.order.mock.calls).toEqual([["created_at"], ["id"]]);
   expect(players.eq).toHaveBeenCalledWith("club_id", "mavi");
   expect(fixture.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2]]);
+  expect(fixture.gt).toHaveBeenCalledWith("round", 0);
   expect(fixture.or).toHaveBeenCalledWith("home_club_id.eq.mavi,away_club_id.eq.mavi");
   expect(fixture.is).toHaveBeenCalledWith("result", null);
   expect(fixture.order.mock.calls).toEqual([["kickoff_at"], ["id"]]);
