@@ -1,57 +1,66 @@
 "use client";
 
-import { positionsAt } from "@futballion/match-motion";
-import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
-import { memo, useEffect, useRef } from "react";
-import { PITCH_LENGTH, PITCH_WIDTH } from "../match-3d/scene/geometry";
+import type { MatchScript } from "@futballion/match-script";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { actionProgress } from "./lib/clock";
-import { ballRelease, stagedBallAt } from "./lib/staging";
+import {
+  BALL_SIZE, MARKER_SIZE, VIEW_LENGTH, VIEW_WIDTH, ballDisplay, ballHolder, createBallTracker, markerColors,
+  pitchMarkings, pitchPercent, playerMarkerColors,
+} from "./lib/pitch-2d";
 
-function move(marker: HTMLSpanElement, x: number, y: number) {
-  marker.style.left = x / PITCH_LENGTH * 100 + "%";
-  marker.style.top = y / PITCH_WIDTH * 100 + "%";
+function move(marker: HTMLElement, x: number, y: number) {
+  const { left, top } = pitchPercent(x, y);
+  marker.style.left = left + "%";
+  marker.style.top = top + "%";
 }
+
+const line = { fill: "none", stroke: "var(--color-brand-silver)", strokeOpacity: 0.55, strokeWidth: 0.18 } as const;
+// Hafif çim şeritleri: yalnızca marka renkleri (deep ve ona karışan green).
+const grass = "repeating-linear-gradient(90deg, var(--color-brand-deep) 0 9.09%, color-mix(in srgb, var(--color-brand-deep) 82%, var(--color-brand-green)) 9.09% 18.18%)";
 
 export const MatchPitch = memo(function MatchPitch({ script, readPosition }: {
   script: MatchScript;
   readPosition: () => number;
 }) {
   const pitchRef = useRef<HTMLDivElement>(null);
+  const markings = useMemo(() => pitchMarkings(), []);
+  const colors = useMemo(() => markerColors(script), [script]);
 
   useEffect(() => {
     const pitch = pitchRef.current;
     if (!pitch) return;
     const players = pitch.querySelectorAll<HTMLSpanElement>("[data-player]");
     const ballMarker = pitch.querySelector<HTMLSpanElement>("[data-ball]");
+    const shadowMarker = pitch.querySelector<HTMLSpanElement>("[data-ball-shadow]");
+    const track = createBallTracker(script);
     let frame: number;
     let previous = NaN;
-    let stagedAction: ScriptAction | undefined;
-    let release: ReturnType<typeof ballRelease>;
     function draw() {
       const position = readPosition();
       if (position !== previous) {
         previous = position;
-        const action = actionAt(script, position);
+        const { ball, motion, action } = track(position);
         const actor = action && position < action.t + action.duration ? action.actor : undefined;
-        const motion = positionsAt(script, position);
+        const holder = ballHolder(ball, motion.players);
         for (let i = 0; i < script.players.length; i++) {
-          const player = script.players[i];
+          const player = script.players[i]!;
           const marker = players[i];
           const point = motion.players[player.id];
+          if (!marker || !point) continue;
           const active = actor === player.id;
           move(marker, point.x, point.y);
           marker.style.scale = active && action ? String(1 + actionProgress(action, position) * 0.45) : "";
           marker.classList.toggle("z-10", active);
           marker.classList.toggle("ring-2", active);
           marker.classList.toggle("ring-brand-lime", active);
+          marker.toggleAttribute("data-holder", holder === player.id);
         }
-        if (ballMarker) {
-          if (stagedAction !== action) {
-            stagedAction = action;
-            release = ballRelease(script, action);
-          }
-          const ball = stagedBallAt(script, action, position, motion.ball, release);
-          move(ballMarker, ball.x, ball.y);
+        if (ballMarker && shadowMarker) {
+          const drawn = ballDisplay(ball, script.players.flatMap(({ id }) => motion.players[id] ?? []));
+          move(ballMarker, drawn.ball.x, drawn.ball.y);
+          move(shadowMarker, drawn.shadow.x, drawn.shadow.y);
+          ballMarker.style.scale = String(drawn.scale);
+          shadowMarker.style.opacity = drawn.airborne ? "0.55" : "0";
         }
       }
       frame = requestAnimationFrame(draw);
@@ -60,19 +69,38 @@ export const MatchPitch = memo(function MatchPitch({ script, readPosition }: {
     return () => cancelAnimationFrame(frame);
   }, [script, readPosition]);
 
+  const markerWidth = `${(MARKER_SIZE / VIEW_LENGTH) * 100}%`;
+  const ballWidth = `${(BALL_SIZE / VIEW_LENGTH) * 100}%`;
   return (
-    <div ref={pitchRef} className="relative aspect-[105/68] h-full max-w-full overflow-hidden rounded-md border border-brand-silver/50 bg-brand-deep" aria-hidden="true">
-      <div className="absolute inset-y-0 left-1/2 border-l border-brand-silver/50" />
-      <div className="absolute left-1/2 top-1/2 aspect-square w-[17%] -translate-1/2 rounded-full border border-brand-silver/50" />
-      <div className="absolute left-0 top-[20%] h-[60%] w-[16%] border-y border-r border-brand-silver/50" />
-      <div className="absolute right-0 top-[20%] h-[60%] w-[16%] border-y border-l border-brand-silver/50" />
-      {script.players.map((player) => (
-        <span data-player key={player.id}
-          className={`absolute grid aspect-square w-[4%] -translate-1/2 place-items-center rounded-sm border border-brand-charcoal text-[clamp(5px,1.5vw,12px)] font-bold leading-none text-brand-charcoal ${player.side === "home" ? "bg-brand-lime" : "bg-brand-silver"}`}>
-          {player.number}
-        </span>
-      ))}
-      <span data-ball className="absolute z-20 aspect-square w-[2%] -translate-1/2 rounded-full border border-brand-charcoal bg-brand-silver" />
+    <div ref={pitchRef} className="relative aspect-[111/74] h-full max-w-full overflow-hidden rounded-md" style={{ backgroundImage: grass }} aria-hidden="true">
+      <svg data-pitch-lines viewBox={`0 0 ${VIEW_LENGTH} ${VIEW_WIDTH}`} className="absolute inset-0 h-full w-full">
+        <rect {...markings.outline} {...line} />
+        <line x1={markings.halfway.x} x2={markings.halfway.x} y1={markings.halfway.y1} y2={markings.halfway.y2} {...line} />
+        <circle {...markings.centerCircle} {...line} />
+        <circle data-center-spot cx={markings.centerSpot.cx} cy={markings.centerSpot.cy} r={0.3} fill="var(--color-brand-silver)" fillOpacity={0.7} />
+        {markings.ends.map((end) => (
+          <g key={end.side}>
+            <rect data-penalty-area {...end.penaltyArea} {...line} />
+            <rect data-goal-area {...end.goalArea} {...line} />
+            <circle data-penalty-spot cx={end.penaltySpot.cx} cy={end.penaltySpot.cy} r={0.3} fill="var(--color-brand-silver)" fillOpacity={0.7} />
+            <path data-penalty-arc d={end.penaltyArc} {...line} />
+            <rect data-goal {...end.goal} fill="var(--color-brand-silver)" fillOpacity={0.25} stroke="var(--color-brand-silver)" strokeWidth={0.25} />
+          </g>
+        ))}
+        {markings.cornerArcs.map((d) => <path data-corner-arc key={d} d={d} {...line} />)}
+      </svg>
+      {script.players.map((player) => {
+        const { background, text } = playerMarkerColors(colors, player);
+        return (
+          <span data-player key={player.id} data-side={player.side} data-goalkeeper={player.role === "GK" || undefined}
+            style={{ width: markerWidth, backgroundColor: background, color: text }}
+            className={`absolute grid aspect-square -translate-1/2 place-items-center border border-brand-charcoal text-[clamp(5px,1.4vw,12px)] font-bold leading-none ${player.role === "GK" ? "rounded-md" : "rounded-full"} after:absolute after:-bottom-1.5 after:hidden after:h-1.5 after:w-1.5 after:rounded-full after:bg-brand-lime after:content-[''] data-holder:after:block`}>
+            {player.number}
+          </span>
+        );
+      })}
+      <span data-ball-shadow style={{ width: ballWidth, opacity: 0 }} className="absolute z-10 aspect-square -translate-1/2 rounded-full bg-brand-charcoal" />
+      <span data-ball style={{ width: ballWidth }} className="absolute z-20 aspect-square -translate-1/2 rounded-full border border-brand-charcoal bg-brand-silver" />
     </div>
   );
 });
