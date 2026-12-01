@@ -1,23 +1,24 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { kitColors } from "@futballion/kits";
-import { positionsAt } from "@futballion/match-motion";
+import { colorDifference, kitColors, MIN_KIT_DIFFERENCE, PITCH_COLOR, type MatchKitColors } from "@futballion/kits";
+import { assistantRefereesAt, positionsAt, refereeAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { CanvasTexture, Mesh, OrthographicCamera, SRGBColorSpace, Vector3, type MeshBasicMaterial } from "three";
+import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, OrthographicCamera, SRGBColorSpace, Vector3 } from "three";
 import { advanceCameraFrame, type CameraContext, type CameraFrame } from "../match-3d/camera/camera-path";
 import { createMatchCameraSystem } from "../match-3d/camera/MatchCameraSystem";
 import { cameraCues, cinematicReplayAt } from "../match-3d/camera/replay-timeline";
 import type { CameraPreference } from "../match-3d/camera/camera-preference";
 import { TUNNEL_TARGET } from "../match-3d/stadium/perimeter/layout";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
-import { neutralAnimation } from "../match-3d/character/animation-controller";
-import { DEFAULT_KIT } from "../match-3d/character/config";
+import { applyCharacterAnimation, neutralAnimation } from "../match-3d/character/animation-controller";
+import { characterConfigFor, DEFAULT_KIT } from "../match-3d/character/config";
+import { colorsFor, createCharacter } from "../match-3d/character/factory";
 import { stadiumQuality, type RenderQuality, type QualityPreference } from "../match-3d/quality/quality";
 import { stadiumConfigFor, type StadiumConfig } from "../match-3d/stadium/config";
 import { StadiumSettings, useStadiumSettings } from "../match-3d/stadium/StadiumSettings";
-import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
+import { CENTER, MIDFIELD } from "../match-3d/scene/geometry";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { frameStadium } from "../match-3d/scene/stadium-framing";
 import { PitchScene } from "../match-3d/scene/PitchScene";
@@ -122,11 +123,44 @@ function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats
   return null;
 }
 
-const officials = [
-  { id: "referee", characterRole: "referee", x: MIDFIELD - 9, y: 0, z: CENTER - 5, yaw: 0 },
-  { id: "assistant-referee", characterRole: "assistantReferee", x: MIDFIELD, y: 0, z: PITCH_WIDTH + 0.7, yaw: Math.PI },
-  { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
-] as const;
+const officialIds = ["referee", "assistant-referee", "far-assistant-referee"] as const;
+
+export function refereeShirt(kits: MatchKitColors): string {
+  const others = [PITCH_COLOR, ...Object.values(kits).map(({ color }) => color)];
+  // Altı yedek rengin aralarındaki fark 60'tan büyük. Her karşılaştırma en çok birini eler.
+  const candidates = ["#0e0f14", "#c9d1d9", "#a6ff4d", "#d4af37",
+    "#00ffff", "#ff00ff", "#ffff00", "#0000ff", "#ff0000", "#000000"];
+  return candidates.find((color) => others.every((other) => colorDifference(color, other) >= MIN_KIT_DIFFERENCE))!;
+}
+
+function createOfficials(shirt: string, lowQuality: boolean) {
+  const charcoal = "#0e0f14";
+  const cardGeometry = new BoxGeometry(0.16, 0.23, 0.012);
+  const flagGeometry = new BoxGeometry(0.25, 0.32, 0.018);
+  const cardMaterial = new MeshBasicMaterial({ color: "#ffff00" });
+  const flagMaterial = new MeshBasicMaterial({ color: "#d4af37" });
+  const figures = officialIds.map((id, index) => {
+    const config = characterConfigFor({ id, role: index === 0 ? "referee" : "assistantReferee" });
+    const figure = createCharacter(config, lowQuality ? 2 : 1,
+      { ...colorsFor(config, { charcoal, silver: "#c9d1d9" }), shirt });
+    const prop = index === 0 ? new Mesh(cardGeometry, cardMaterial) : new Mesh(flagGeometry, flagMaterial);
+    prop.position.set(index === 0 ? 0 : -0.13, index === 0 ? -0.1 : -0.13, 0.06);
+    figure.bones.hand_r.add(prop);
+    figure.mesh.visible = false;
+    prop.visible = index !== 0;
+    return { ...figure, body: config.body, prop };
+  });
+  return {
+    figures,
+    dispose() {
+      figures.forEach(({ mesh }) => mesh.skeleton.dispose());
+      cardGeometry.dispose();
+      flagGeometry.dispose();
+      cardMaterial.dispose();
+      flagMaterial.dispose();
+    },
+  };
+}
 
 function ballTextures(panelColor: string) {
   const surface = document.createElement("canvas");
@@ -209,6 +243,21 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   const goals = useMemo(() => prepareGoalStaging(script), [script]);
   useLayoutEffect(() => () => showNetImpact(scene), [scene]);
   const kits = useMemo(() => kitColors(script.home, script.away), [script.home, script.away]);
+  const officialGroup = useRef<Group>(null);
+  const officials = useRef<ReturnType<typeof createOfficials> | null>(null);
+  const lowQuality = quality === "low";
+  useLayoutEffect(() => {
+    const group = officialGroup.current!;
+    const squad = createOfficials(refereeShirt(kits), lowQuality);
+    group.add(...squad.figures.map(({ mesh }) => mesh));
+    officials.current = squad;
+    invalidate();
+    return () => {
+      group.clear();
+      squad.dispose();
+      officials.current = null;
+    };
+  }, [kits, lowQuality, invalidate]);
   const actors = useMemo<CharacterActor[]>(() => [...script.players.map((player) => {
     const goalkeeper = player.role === "GK";
     const kit = !goalkeeper ? kits[player.side]
@@ -221,8 +270,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       color: kit.color, secondary: team.secondaryColor,
       pattern: striped ? "vertical_stripes" as const : "solid" as const,
     };
-  }), ...officials.map(({ id, characterRole }) => ({ id, characterRole, role: "referee" as const, color: "", secondary: "" })),
-  ...benchCharacters.map((seat) => {
+  }), ...benchCharacters.map((seat) => {
     const side = seat.side === 0 ? "home" : "away";
     return benchActor(seat, kits[side].color, script[side].secondaryColor);
   })], [script, kits]);
@@ -253,7 +301,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     const position = replay?.sceneTimeMs ?? livePosition;
     const current = frame.current;
     const newScript = current.script !== script;
-    const changed = newScript || position !== current.position;
+    const changed = newScript || position !== current.position || officials.current?.figures[0]?.mesh.visible === false;
     if (changed) {
       current.script = script;
       current.position = position;
@@ -264,7 +312,9 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       }
       const time = Math.max(0, position);
       const motion = positionsAt(script, time);
-      const previousMotion = positionsAt(script, Math.max(0, time - 100));
+      const previousTime = Math.max(0, time - 100);
+      const previousMotion = positionsAt(script, previousTime);
+      const referee = refereeAt(script, time, motion);
       const goal = stagedGoalAt(goals, time);
       showNetImpact(scene, goal?.impact);
       const ball = goal?.ball ?? stagedBallAt(script, action, time, motion.ball, current.release);
@@ -292,25 +342,44 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
         placement.x = location.x;
         placement.y = playerLift(action, time, player.id);
         placement.z = location.y;
-        placement.yaw = Math.PI / 2 - playerFacing(location);
+        const facing = referee.card && action?.actor === player.id
+          ? Math.atan2(referee.y - location.y, referee.x - location.x) : playerFacing(location);
+        placement.yaw = Math.PI / 2 - facing;
         placement.animation = () => playerAnimationFrame(action, time, location, player.id,
           action?.side === player.side && action.actor !== player.id, previousMotion.players[player.id]);
         placement.animationTime = time;
         placement.timeline = script;
       }
-      const signal = officialAnimation(action, time);
-      const official = neutralAnimation("idle", 0);
-      if (signal?.weight) {
-        official.layers[0]!.weight = 1 - signal.weight;
-        official.layers.push(signal);
-      }
-      officials.forEach((placement, index) => {
-        placements.current[script.players.length + index] = {
-          ...placement, animation: index < 2 ? official : neutralAnimation("idle", 0), animationTime: time, timeline: script,
-        };
+      const assistants = assistantRefereesAt(script, time, motion);
+      const previousAssistants = assistantRefereesAt(script, previousTime, previousMotion);
+      officials.current?.figures.forEach(({ mesh, bones, body, prop }, index) => {
+        const assistant = index > 0 ? assistants[index - 1] : undefined;
+        const point = assistant ?? referee;
+        const yaw = assistant ? (index === 1 ? Math.PI / 2 : -Math.PI / 2) : Math.PI / 2 - referee.facing;
+        const dx = assistant ? assistant.x - previousAssistants[index - 1]!.x : 0;
+        const moving = assistant ? Math.abs(dx) > 0.05 : referee.speed > 0.5;
+        const clip = moving ? (assistant && dx * Math.sin(yaw) < 0 ? "backward_run" : "jog") : "idle";
+        let animation = neutralAnimation(clip, (time / 650) % 1);
+        const signalingAssistant = action?.kind === "offside" && index === (motion.ball.x < MIDFIELD ? 1 : 2);
+        const signal = index === 0 || signalingAssistant ? officialAnimation(action, time) : undefined;
+        if (signal?.weight) {
+          animation.layers[0]!.weight = 1 - signal.weight;
+          animation.layers.push(signal);
+        }
+        if (index === 0) {
+          if (referee.clip && action) {
+            animation = neutralAnimation(referee.clip, (time - action.t) / action.duration);
+          }
+          prop.visible = !!referee.card;
+          if (referee.card) prop.material.color.set(referee.card === "yellow" ? "#ffff00" : "#ff0000");
+        }
+        mesh.visible = true;
+        mesh.position.set(point.x, 0, point.y);
+        mesh.rotation.y = yaw;
+        applyCharacterAnimation(bones, body, animation);
       });
       benchCharacters.forEach(({ placement }, index) => {
-        placements.current[script.players.length + officials.length + index] = {
+        placements.current[script.players.length + index] = {
           ...placement, animation: () => neutralAnimation("idle", (time / 3000 + index / 8) % 1),
           animationTime: time, timeline: script,
         };
@@ -368,6 +437,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   return (
     <>
       <CharacterBatch actors={actors} adaptive readPlacements={() => placements.current} />
+      <group ref={officialGroup} />
       <mesh ref={ballRef} castShadow={stadiumQuality[quality].shadows}>
         <sphereGeometry args={quality === "low" ? [BALL_RADIUS, 12, 8] : [BALL_RADIUS, 24, 16]} />
         <meshLambertMaterial map={textures.map} />
