@@ -4,7 +4,7 @@ import {
   type MatchSide, type MatchState, type SegmentIntervention, type SimulationEvent,
 } from "@futballion/engine";
 import { conditionRecoveryBonus, injuryRecoveryMultiplier } from "@futballion/facilities";
-import { DEFAULT_TEAM_INSTRUCTIONS, FACILITY_MIN_LEVEL, type Fixture, type MatchResult, type Player, type Tactic, type Team } from "@futballion/shared";
+import { clampEnergy, energyAt, matchEnergyCost, DEFAULT_TEAM_INSTRUCTIONS, FACILITY_MIN_LEVEL, type Fixture, type MatchResult, type Player, type Tactic, type Team } from "@futballion/shared";
 import { prepareBroadcast, type HalfBroadcast } from "./broadcast";
 import { resolveMatchTactic } from "./lineup";
 import type { TrainingMatchResult } from "../../match-report/lib/training-absences";
@@ -26,6 +26,7 @@ export interface FacilityLevels {
 
 export type PlayerState = Pick<Player, "id" | "condition" | "injury" | "suspensionMatches" | "yellowCards"> & {
   conditionChange: number;
+  conditionUpdatedAt?: string;
 };
 
 type Squad = Pick<MatchClub, "isBot" | "players" | "facilityLevels">;
@@ -93,13 +94,11 @@ export function prepareSide(club: MatchClub, trainingAbsences: ReadonlySet<strin
 
 // Yerel maç günündeki kondisyon, kart ve sakatlık kuralları; tesis etkileri GAME_DESIGN §10.
 function updatePlayers(players: Player[], team: Team, result: MatchResult, levels?: FacilityLevels): PlayerState[] {
-  const starters = new Set(team.lineup.flatMap((player) => player ? [player.id] : []));
   const injuryMultiplier = injuryRecoveryMultiplier(levels?.physioClinic ?? FACILITY_MIN_LEVEL);
-  const recovery = conditionRecoveryBonus(levels?.fitnessCenter ?? FACILITY_MIN_LEVEL);
   return players.map((player) => {
     const minutes = result.playerMinutes?.[player.id] ?? 0;
-    const change = (starters.has(player.id) ? -8 : minutes > 0 ? -Math.ceil(8 * minutes / 90) : 4) + recovery;
-    const condition = Math.max(0, Math.min(100, player.condition + change));
+    const change = -matchEnergyCost(minutes, player.age);
+    const condition = result.playerEnergy?.[player.id] ?? clampEnergy(player.condition + change);
     let injuryMatches = Math.max(0, (player.injury?.matchesRemaining ?? 0) - 1);
     let suspensionMatches = Math.max(0, player.suspensionMatches - 1);
     let yellowCards = player.yellowCards;
@@ -116,7 +115,8 @@ function updatePlayers(players: Player[], team: Team, result: MatchResult, level
       }
     }
     return {
-      id: player.id, condition, conditionChange: change, suspensionMatches, yellowCards,
+      id: player.id, condition, conditionChange: change, conditionUpdatedAt: player.conditionUpdatedAt,
+      suspensionMatches, yellowCards,
       injury: injuryMatches ? { matchesRemaining: injuryMatches } : null,
     };
   });
@@ -181,13 +181,22 @@ function initialLineups(homeSide: MatchSide, awaySide: MatchSide) {
   return { home: savedLineup(homeSide), away: savedLineup(awaySide) };
 }
 
+function recoveredClub(club: MatchClub, kickoff: string): MatchClub {
+  const bonus = conditionRecoveryBonus(club.facilityLevels?.fitnessCenter ?? FACILITY_MIN_LEVEL);
+  return { ...club, players: club.players.map((player) => ({ ...player, condition: energyAt(player, kickoff, bonus) })) };
+}
+
 export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub) {
+  home = recoveredClub(home, fixture.kickoffAt);
+  away = recoveredClub(away, fixture.kickoffAt);
   const { homeSide, awaySide } = kickoffSides(fixture, home, away);
   const result = simulateMatchWithTactics(homeSide, awaySide, fixture.seed);
   return completeFixture(result, homeSide, awaySide, home, away);
 }
 
 function startFixture(fixture: Fixture, home: MatchClub, away: MatchClub, trainingAbsences?: Record<string, string>): Checkpoint {
+  home = recoveredClub(home, fixture.kickoffAt);
+  away = recoveredClub(away, fixture.kickoffAt);
   const { homeSide, awaySide } = kickoffSides(fixture, home, away, trainingAbsences);
   return {
     state: createMatchState(homeSide, awaySide, fixture.seed), events: [],
