@@ -161,7 +161,7 @@ Her kulüp tüm tesislere **seviye 1** ile başlar. Herkes eşittir.
 | **Fizik tedavi kliniği** | Sakatlık süresi kısalır, sakatlık riski azalır. |
 | **Kondisyon merkezi** (öneri) | Maçlar arası kondisyon daha hızlı yenilenir. |
 | **Taraftar mağazası** (öneri) | Ek gelir (forma, ürün satışı). |
-| **Gençlik akademisi** (öneri) | Ara sıra genç oyuncu üretir. Kadro sınırı ve "50 eşitliği" ile nasıl uyacağı açık soru. |
+| **Gençlik akademisi** | Menajer bir rol seçer, akademi o rolde 16 yaşında bir oyuncu yetiştirir. Seviye 1: 10 gün, tüm özellikler 40; seviye 10: 3 gün, tüm özellikler 50 (aradakiler doğrusal). Süre ve güç başlama anındaki seviyeyle sabitlenir. Aynı anda tek yetiştirme, ücretsiz, iptal yok. Kadro 30 ise başlatılamaz; biten oyuncu yer açılınca katılır. |
 
 Geliştirme kuralları (öneri, dengelenecek):
 - Seviyeler **1–10**. Her seviye bir öncekinden pahalıdır.
@@ -207,7 +207,6 @@ Pozitif sözleşme maaşı aynen ödenir. Kuruluşta 0 yazılan maaş için tabl
 - Kadro kuralları (25 oyuncu, tüm özellikler 50, yaş 17–34) sunucuda da doğrulanır.
 
 ## Açık sorular
-- Gençlik akademisi olsun mu; olursa kadro sınırıyla nasıl uyar?
 - Oyuncu potansiyeli herkes için aynı mı, yoksa yaşa mı bağlı?
 - Bir kişi birden fazla dünyaya katılabilsin mi?
 - Kupa turnuvası olsun mu?
