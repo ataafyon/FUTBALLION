@@ -44,6 +44,8 @@ it("motor senaryolarında vuruşu, karşılamayı ve kesintisiz hareketi doğrul
         receivers.push(metresBetween(arrival.players[action.target]!, action.ball.to));
       }
     }
+    const strikes = script.actions.filter((action) => action.ball && isStrike(action.kind));
+    let strikeIndex = 0;
     let previous = positionsAt(script, 0);
     for (let ms = 0; ms < script.durationMs; ms += 100) {
       const frame = positionsAt(script, ms);
@@ -51,9 +53,11 @@ it("motor senaryolarında vuruşu, karşılamayı ve kesintisiz hareketi doğrul
         fastest = Math.max(fastest, player.speed, metresBetween(previous.players[id]!, player) * 10);
       }
       const action = actionAt(script, ms);
-      if (ms &&
-        !script.actions.some((item) => item.ball && isStrike(item.kind) &&
-          ms > item.t + (item.windupMs ?? 0) && ms - 100 < item.t + item.duration)) {
+      while (strikes[strikeIndex] && strikes[strikeIndex]!.t + strikes[strikeIndex]!.duration <= ms - 100) {
+        strikeIndex++;
+      }
+      const strike = strikes[strikeIndex];
+      if (ms && !(strike && ms > strike.t + (strike.windupMs ?? 0))) {
         longestJump = Math.max(longestJump, metresBetween(previous.ball, frame.ball));
       }
       previous = frame;

@@ -1,8 +1,8 @@
-import { isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
+import { isHeldSave, isStrike, positionsAt, type PlayerPosition } from "@futballion/match-motion";
 import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { actionLayer, characterAnimation, strikeTime } from "../../match-3d/character/animation-controller";
 import { animationContact } from "../../match-3d/character/animation-contact";
-import { smoothWeight } from "../../match-3d/character/animation-keyframes";
+import { impactAt, smoothWeight } from "../../match-3d/character/animation-keyframes";
 import { bodyFor } from "../../match-3d/character/config";
 import { goalClips, goalVisualAt } from "../../match-3d/stadium/goal/goal-playback";
 
@@ -21,8 +21,16 @@ export function playerAnimationFrame(action: ScriptAction | undefined, ms: numbe
   const active = action && ms >= action.t && ms < action.t + action.duration ? action : undefined;
   const reaction = active?.kind === "foul" && active.target === playerId ? "fall"
     : teammate && (active?.kind === "celebration" || active?.kind === "goal") ? "team_celebration" : undefined;
-  return characterAnimation(motion, ms, playerAnimation(active, ms, playerId),
-    active && reaction ? actionLayer(active, reaction, ms, null) : undefined, previous);
+  const actorAction = playerAnimation(active, ms, playerId);
+  let override = active && reaction ? actionLayer(active, reaction, ms, null) : undefined;
+  if (actorAction && isHeldSave(actorAction)) {
+    const contact = impactAt("save") ?? 0.43;
+    const settle = smoothWeight((ms - actorAction.t) / 350);
+    override = { name: "catch", phase: contact + (0.72 - contact) * settle, weight: 1 };
+  } else if (actorAction?.kind === "pass" && actorAction.ball?.shot && motion.goalkeeper) {
+    override = actionLayer(actorAction, "distribute", ms);
+  }
+  return characterAnimation(motion, ms, actorAction, override, previous);
 }
 
 export function playerFacing(player: PlayerPosition, _action?: ScriptAction) {
@@ -36,6 +44,7 @@ export function officialAnimation(action: ScriptAction | undefined, ms: number) 
   return action && signal ? actionLayer(action, signal, ms, null) : undefined;
 }
 
+const WINDUP_MS = 300;
 const groundPasses = new Set(["kickoff", "pass", "free_kick", "long_ball", "corner"]);
 
 export function ballRelease(script: MatchScript, action?: ScriptAction, withRootMotion = false) {
@@ -44,6 +53,9 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withRoot
   if (ms === undefined) return;
   const player = positionsAt(script, ms).players[action.actor];
   if (!player || (action.windupMs !== undefined && Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
+  if (action.kind === "pass" && action.ball.shot && player.goalkeeper) {
+    return { ms, contact: { ...action.ball.from, z: action.ball.shot.startZ } };
+  }
   const animation = characterAnimation(player, ms, action);
   const part = action.kind === "header" ? "head" : action.kind === "save" ? "hands" : "foot";
   // Temas, sahada çizilen oyuncunun aynı gövde ölçüleri ve iskeletiyle hesaplanır.
@@ -91,9 +103,18 @@ export function stagedBallAt(
     }
   }
   const ball = action?.ball;
+  if (action?.kind === "save" && ball?.shot) return original;
   if (action && ball?.shot && ms >= action.t && ms <= action.t + action.duration) {
     const launch = strikeTime(action) ?? action.t;
     release ??= { ms: launch, contact: { ...ball.from, z: ball.shot.startZ } };
+    if (ms < launch && (action.kind === "pass" || action.kind === "long_ball")) {
+      const drop = action.kind === "long_ball" ? smoothWeight(1 - (launch - ms) / WINDUP_MS) : 0;
+      return {
+        x: ball.from.x + (release.contact.x - ball.from.x) * drop,
+        y: ball.from.y + (release.contact.y - ball.from.y) * drop,
+        z: ball.shot.startZ + (release.contact.z - ball.shot.startZ) * drop,
+      };
+    }
     if (ms >= launch) {
       const progress = Math.min(1, (ms - launch) / (action.t + action.duration - launch));
       const { crossing, netImpact, arc, stop } = ball.shot;
@@ -105,7 +126,9 @@ export function stagedBallAt(
         return {
           x: from.x + (first.x - from.x) * p,
           y: from.y + (first.y - from.y) * p,
-          z: from.z + (first.z - from.z) * p + 4 * arc * p * (1 - p),
+          z: !crossing && action.target && (action.kind === "shot" || action.kind === "header" || action.kind === "penalty")
+            ? original.z + (from.z - ball.shot.startZ) * (1 - p)
+            : from.z + (first.z - from.z) * p + 4 * arc * p * (1 - p),
         };
       }
       const from = netImpact && progress > netImpact.progress ? netImpact : first;
