@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { supabaseEnv } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { authErrorMessage } from "./errors";
+import { authErrorMessage, signInErrorMessage } from "./errors";
 import { getMembership } from "./membership";
 import {
   loginEmail, normalizeUsername, usernameToEmail, validateSignIn, validateSignUp,
@@ -25,7 +25,8 @@ export async function signIn(username: string, password: string): Promise<AuthRe
   if (!supabase) return { error: unavailable };
 
   const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail(username), password });
-  if (error || !data.user) return { error: "Kullanıcı adı veya şifre hatalı." };
+  if (error) return { error: signInErrorMessage(error) };
+  if (!data.user) return { error: "Kullanıcı adı veya şifre hatalı." };
   const membership = await getMembership(supabase, data.user.id);
   if (membership?.approval_status !== "approved") {
     await supabase.auth.signOut({ scope: "local" });
