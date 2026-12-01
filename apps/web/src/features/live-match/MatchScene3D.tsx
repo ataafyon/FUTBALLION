@@ -26,6 +26,7 @@ import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
 import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
+import { createPerfTrace } from "./lib/render-failure";
 import { BALL_RADIUS, ballRelease, ballShadowAt, officialAnimation, playerAnimationFrame, playerFacing, playerLift, prepareGoalStaging, stagedBallAt, stagedBallSpin, stagedGoalAt } from "./lib/staging";
 
 type PlaybackProps = {
@@ -44,9 +45,13 @@ type Props = PlaybackProps & {
   fpsOutput: RefObject<HTMLOutputElement | null>;
   stadium?: StadiumConfig;
   showRenderStats?: boolean;
+  /** GEL-13: WebGL bağlamı kaybolunca (sürücü çöktü, bellek bitti). */
+  onContextLost?: () => void;
+  /** GEL-13: ilk 20 sn'nin ortalama FPS'i ve kalite düşüşleri; maç başına bir kez. */
+  onPerformance?: (trace: { fps: number; qualityDrops: number }) => void;
 };
 
-function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats }: Pick<Props, "preference" | "fpsOutput" | "showRenderStats"> & {
+function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats, onContextLost, onPerformance }: Pick<Props, "preference" | "fpsOutput" | "showRenderStats" | "onContextLost" | "onPerformance"> & {
   playing: boolean; quality: RenderQuality;
 }) {
   const get = useThree((state) => state.get);
@@ -79,6 +84,12 @@ function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats
     setResolution(0);
     let resumed = false;
     const measurement = createFrameQuality();
+    const trace = onPerformance ? createPerfTrace() : null;
+    const contextLost = (event: Event) => {
+      event.preventDefault();
+      onContextLost?.();
+    };
+    gl.domElement.addEventListener("webglcontextlost", contextLost);
     const reset = () => {
       resumed = true;
       measurement.frames = measurement.elapsed = measurement.slow = 0;
@@ -91,6 +102,8 @@ function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats
         resumed = false;
         return;
       }
+      const traced = trace?.(delta * 1000, measurement.stage);
+      if (traced) onPerformance?.(traced);
       const sampled = sampleFrame(measurement, delta * 1000);
       if (!sampled) return;
       if (preference === "auto" && measurement.stage >= 1) setShadows(false);
@@ -114,9 +127,10 @@ function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats
     return () => {
       sampler.current = null;
       document.removeEventListener("visibilitychange", reset);
+      gl.domElement.removeEventListener("webglcontextlost", contextLost);
       if (preference === "auto") setShadows(enabled);
     };
-  }, [get, preference, fpsOutput, quality, showRenderStats]);
+  }, [get, preference, fpsOutput, quality, showRenderStats, onContextLost, onPerformance]);
 
   useFrame((_, delta) => {
     if (playing) sampler.current?.(delta);
@@ -454,7 +468,7 @@ const densityLabels = {
   empty: "Boş", sparse: "Az", medium: "Orta", high: "Yüksek", full: "Tam dolu",
 } satisfies Record<CrowdDensity, string>;
 
-export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, stadium, showRenderStats, ...props }: Props) {
+export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, stadium, showRenderStats, onContextLost, onPerformance, ...props }: Props) {
   const [density, setDensity] = useState<CrowdDensity>("high");
   const { matchId, home, away } = props.script;
   const config = useMemo(() => stadium ?? stadiumConfigFor({ matchId, kickoffAt }, home), [stadium, matchId, kickoffAt, home]);
@@ -475,7 +489,7 @@ export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, sc
           {(colors) => (
             <>
               <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined}
-                quality={quality} showRenderStats={showRenderStats} />
+                quality={quality} showRenderStats={showRenderStats} onContextLost={onContextLost} onPerformance={onPerformance} />
               <PlayersAndBall {...props} panelColor={colors.charcoal} quality={quality} />
             </>
           )}

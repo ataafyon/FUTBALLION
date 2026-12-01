@@ -1,6 +1,7 @@
 "use client"; // Hata sınırları istemci bileşeni olmalı
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/error-report";
 import Image from "next/image";
 import Link from "next/link";
 import "@/features/layout/stadium-theme.css";
@@ -21,6 +22,7 @@ function WhistleIcon() {
 export default function RootError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    reportClientError("react", error);
   }, [error]);
 
   return (

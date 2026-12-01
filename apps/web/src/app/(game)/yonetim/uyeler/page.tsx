@@ -39,7 +39,10 @@ export default async function MembersPage({ searchParams }: { searchParams: Prom
 
   return (
     <section className="space-y-4">
-      <h1 className="font-display text-3xl font-extrabold">Üyelik başvuruları</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-3xl font-extrabold">Üyelik başvuruları</h1>
+        <Link href="/yonetim/hatalar" className="rounded-lg bg-brand-deep px-3 py-2 text-brand-lime">Cihaz hataları</Link>
+      </div>
       <nav aria-label="Başvuru durumu" className="flex flex-wrap gap-2">
         {approvalStatuses.map((value) => (
           <Link key={value} href={`?durum=${value}`} aria-current={status === value ? "page" : undefined}

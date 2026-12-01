@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { reportClientError } from "../../lib/error-report";
 import { placeDemoLineups, type ZonedScript } from "../live-match-data/lineups";
 import { FullscreenButton } from "../fullscreen/FullscreenButton";
 import { MatchAudio } from "../match-3d/audio/MatchAudio";
@@ -17,8 +18,28 @@ import { ShootoutList } from "../match-report/components/ShootoutList";
 import { MatchPitch } from "./MatchPitch";
 import { scoreboardText } from "../match-3d/stadium/scoreboard/text";
 import { useMatchClock } from "./useMatchClock";
+import { applyRenderFailure, PERF_TRACE_KEY, perfTraceEnabled } from "./lib/render-failure";
+import { Scene3DBoundary } from "./Scene3DBoundary";
 
 import { useViewingMode, ViewingModeControl } from "./ViewingModeControl";
+
+// Performans ölçümü izni (tarayıcıda saklanır; varsayılan açık).
+const PERF_TRACE_EVENT = "futballion:perf-trace";
+function readPerfTrace() {
+  try { return perfTraceEnabled(window.localStorage.getItem(PERF_TRACE_KEY)); } catch { return true; }
+}
+function writePerfTrace(enabled: boolean) {
+  try { window.localStorage.setItem(PERF_TRACE_KEY, enabled ? "on" : "off"); } catch { /* depolama kapalı */ }
+  window.dispatchEvent(new Event(PERF_TRACE_EVENT));
+}
+function subscribePerfTrace(onChange: () => void) {
+  window.addEventListener(PERF_TRACE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(PERF_TRACE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
 
 const Scene3D = dynamic(() => import("./MatchScene3D"), {
   ssr: false,
@@ -63,6 +84,26 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
   const [showPhoneHint, setShowPhoneHint] = useState(true);
   const [showFps, setShowFps] = useState(false);
   const fpsOutput = useRef<HTMLOutputElement>(null);
+  // GEL-13 (#316): 3D çökerse 2D'ye düş, kısa mesaj göster, anonim rapor gönder.
+  const [renderMessage, setRenderMessage] = useState<string | null>(null);
+  const perfTrace = useSyncExternalStore(subscribePerfTrace, readPerfTrace, () => true);
+  const failureState = useRef({ preference: quality.preference, message: renderMessage });
+  useEffect(() => {
+    failureState.current = { preference: quality.preference, message: renderMessage };
+  }, [quality.preference, renderMessage]);
+  const { setPreference } = quality;
+  const onRenderFailure = useCallback((kind: "react" | "webglcontextlost", error?: unknown) => {
+    const previous = failureState.current.preference;
+    const next = applyRenderFailure(failureState.current, kind);
+    if (next.report) reportClientError(kind, error ?? "WebGL bağlamı kayboldu", { quality: previous });
+    setPreference(next.preference);
+    setRenderMessage(next.message);
+  }, [setPreference]);
+  const onContextLost = useCallback(() => onRenderFailure("webglcontextlost"), [onRenderFailure]);
+  const onSceneError = useCallback((error: unknown) => onRenderFailure("react", error), [onRenderFailure]);
+  const onPerformance = useCallback((trace: { fps: number; qualityDrops: number }) => {
+    reportClientError("performance", "", { quality: failureState.current.preference, ...trace });
+  }, []);
   const scrubber = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (scrubber.current) scrubber.current.valueAsNumber = clock.position;
@@ -82,7 +123,18 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
         {shootoutAction && !replaying
           ? <ShootoutScene action={shootoutAction} readPosition={clock.readPosition} perspective={using3D} />
-          : using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} readCameraFrame={clock.readCameraFrame} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+          : using3D ? (
+            <Scene3DBoundary onFailure={onSceneError}>
+              <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} readCameraFrame={clock.readCameraFrame} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput}
+                onContextLost={onContextLost} onPerformance={perfTrace ? onPerformance : undefined} />
+            </Scene3DBoundary>
+          ) : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {renderMessage && !using3D && (
+          <p role="status" className="absolute left-2 top-2 z-30 flex items-center gap-2 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
+            {renderMessage}
+            <button type="button" aria-label="Mesajı kapat" className="font-bold text-brand-lime" onClick={() => setRenderMessage(null)}>×</button>
+          </p>
+        )}
         {using3D && showFps && !shootoutAction && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
@@ -186,6 +238,10 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
                 FPS göster
               </label>
             )}
+            <label className="flex items-center gap-2 font-display text-brand-silver">
+              <input type="checkbox" className="accent-brand-lime" checked={perfTrace} onChange={(event) => writePerfTrace(event.currentTarget.checked)} />
+              Anonim performans ölçümü gönder
+            </label>
             <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing && !replaying && !clock.jump && !clock.awaitingHighlight} />
           </div>
         </details>
