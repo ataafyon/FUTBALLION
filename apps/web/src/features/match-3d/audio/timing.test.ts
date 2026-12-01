@@ -26,10 +26,11 @@ describe("match audio timing", () => {
 
   it("assigns sound effects to the demo events", () => {
     expect(soundEffects("kickoff")).toEqual(["whistle", "kick"]);
-    expect(soundEffects("goal")).toEqual(["cheer"]);
+    expect(soundEffects("goal")).toEqual([]);
     expect(soundEffects("celebration")).toEqual([]);
     expect(soundEffects("foul")).toEqual(["whistle"]);
-    expect(soundEffects("half_time")).toEqual(["whistle"]);
+    expect(soundEffects("half_time")).toEqual(["whistle-half"]);
+    expect(soundEffects("full_time")).toEqual(["whistle-end"]);
     expect(soundEffects("shot")).toEqual(["kick"]);
     expect(soundEffects("save")).toEqual([]);
   });
