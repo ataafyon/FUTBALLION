@@ -17,7 +17,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   shirtNumber: "Forma no",
   name: "İsim",
   age: "Yaş",
-  condition: "Kondisyon",
+  condition: "Enerji",
 };
 
 type PlayerRole = Pick<Player, "position"> & Partial<Pick<Player, "role">>;

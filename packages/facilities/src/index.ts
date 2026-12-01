@@ -98,7 +98,7 @@ export function injuryRecoveryMultiplier(level: number): number {
 
 /** Maçlar arası yenilenmeye eklenen kondisyon puanı. */
 export function conditionRecoveryBonus(level: number): number {
-  return levelsAboveBase(level) * balance.fitnessCenter.conditionPointsPerLevel;
+  return levelsAboveBase(level) * balance.fitnessCenter.conditionPointsPerLevel / 48;
 }
 
 /** Maç günü başına brüt mağaza geliri. */
@@ -117,7 +117,7 @@ export function facilityEffect(type: FacilityType, level: number): { label: stri
     case "physioClinic":
       return { label: "Sakatlık süresi çarpanı", value: `${numberFormat.format(injuryRecoveryMultiplier(level))} kat` };
     case "fitnessCenter":
-      return { label: "Kondisyon yenilenmesi", value: `+${numberFormat.format(conditionRecoveryBonus(level))} puan` };
+      return { label: "Enerji yenilenmesi", value: `+${numberFormat.format(conditionRecoveryBonus(level) * 48)} puan / 48 saat` };
     case "fanShop":
       return { label: "Maç günü geliri", value: `${numberFormat.format(fanShopIncome(level))} AS` };
     case "youthAcademy":

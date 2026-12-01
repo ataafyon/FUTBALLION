@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { matchTimeAt } from "@futballion/match-script";
+import { writeFile } from "node:fs/promises";
 import { sampleMatchScript } from "../src/app/(game)/mac/sample-script";
 
 test.use({
+  viewport: { width: 1280, height: 720 },
   launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+  storageState: process.env.FUTBALLION_FIGURE_E2E_STORAGE_STATE,
 });
 
 async function pixelHealth(page: Page, png: Buffer) {
@@ -39,6 +42,32 @@ async function pixelHealth(page: Page, png: Buffer) {
   }, png.toString("base64"));
 }
 
+test("Figürün altı dönüş açısı", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const shaderErrors: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (message.type() === "error" && text.includes("Shader Error")) shaderErrors.push(text);
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/mac/3d-demo/figur");
+  test.skip(new URL(page.url()).pathname === "/giris", "Figür önizlemesi onaylı oturum gerektiriyor.");
+  const preview = page.getByTestId("figure-preview");
+  const angles = page.getByRole("group", { name: "Kamera açısı" });
+  const images: Buffer[] = [];
+  for (const [file, label] of [["on", "Ön"], ["on-uc-ceyrek", "3/4 ön"], ["sag", "Sağ"],
+    ["arka-uc-ceyrek", "3/4 arka"], ["arka", "Arka"], ["sol", "Sol"]]) {
+    await angles.getByRole("button", { name: label, exact: true }).click();
+    await preview.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const png = await preview.screenshot({ path: info.outputPath(`figur-${file}.png`) });
+    expect((await pixelHealth(page, png)).varied).toBe(true);
+    images.push(png);
+    await info.attach(`Figür – ${label}`, { body: png, contentType: "image/png" });
+  }
+  expect(images[0]!.equals(images[4]!)).toBe(false);
+  expect(shaderErrors).toEqual([]);
+});
+
 for (const mode of ["yayin", "2d"] as const) {
   test(`${mode === "yayin" ? "Yayın" : "2D"} sahası dört maç anında görüntü verir`, async ({ page }, info) => {
     // Yazılımla WebGL (swiftshader) CI'da yavaş: dört an + sayfa yükü için geniş süre.
@@ -51,6 +80,7 @@ for (const mode of ["yayin", "2d"] as const) {
       { name: "03-devre-arasi", action: script.actions.find(({ kind }) => kind === "half_time") },
     ];
 
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/mac/canli");
     const player = page.getByRole("region", { name: "Canlı maç oynatıcısı" });
     await player.getByRole("button", { name: "Durdur", exact: true }).click();
@@ -81,9 +111,55 @@ for (const mode of ["yayin", "2d"] as const) {
 
         const png = await field.screenshot({ path: info.outputPath(`${mode}-${name}.png`) });
         const { blackRatio, varied } = await pixelHealth(page, png);
-        expect.soft(blackRatio, `${name}: saf siyah piksel oranı`).toBeLessThanOrEqual(0.5);
+        expect.soft(blackRatio, `${name}: saf siyah piksel oranı`).toBeLessThanOrEqual(mode === "yayin" ? 0.03 : 0.5);
         expect.soft(varied, `${name}: saha boş veya tek renk`).toBe(true);
+        if (mode === "yayin" && name === "01-ilk-sut") {
+          const broadcastCalls = Number(await field.getAttribute("data-character-draw-calls"));
+          expect(broadcastCalls).toBeGreaterThan(0);
+          await info.attach("Maç – Yayın", { body: png, contentType: "image/png" });
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+          await player.getByRole("button", { name: "Sinematik", exact: true }).click();
+          await player.getByRole("checkbox", { name: "Oyuncu arkası" }).check();
+          await expect(player).toHaveAttribute("data-camera-mode", "cinematic");
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+          await field.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+          await expect(field).toHaveAttribute("data-camera-moving", "false", { timeout: 30_000 });
+          const behind = await field.screenshot({ path: info.outputPath("oyuncu-arkasi.png") });
+          expect((await pixelHealth(page, behind)).varied).toBe(true);
+          await info.attach("Maç – Oyuncu arkası", { body: behind, contentType: "image/png" });
+          const behindCalls = Number(await field.getAttribute("data-character-draw-calls"));
+          expect(behindCalls).toBeGreaterThan(0);
+          const callsPath = info.outputPath("karakter-cizim-cagrilari.json");
+          await writeFile(callsPath, JSON.stringify({ yayin: broadcastCalls, oyuncuArkasi: behindCalls }, null, 2) + "\n");
+          await info.attach("Karakter çizim çağrıları", { path: callsPath, contentType: "application/json" });
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+          await player.getByRole("checkbox", { name: "Oyuncu arkası" }).uncheck();
+          await player.getByRole("button", { name: "Yayın", exact: true }).click();
+          await player.getByText("Yayın ayarları", { exact: true }).click();
+        }
       });
+    }
+
+    if (mode === "yayin") {
+      await slider.focus();
+      await slider.press("Home");
+      for (const [angle, label] of [["taktik", "Taktik"], ["kus-bakisi", "Kuş bakışı"],
+        ["kale-arkasi", "Kale arkası"], ["sinematik", "Sinematik"]]) {
+        await player.getByText("Yayın ayarları", { exact: true }).click();
+        await player.getByRole("button", { name: label, exact: true }).click();
+        await player.getByText("Yayın ayarları", { exact: true }).click();
+        await field.evaluate(() => new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }));
+        await expect(field).toHaveAttribute("data-camera-moving", "false", { timeout: 30_000 });
+        const png = await field.screenshot({ path: info.outputPath(`yayin-${angle}.png`) });
+        await info.attach(label, { body: png, contentType: "image/png" });
+        const { blackRatio, varied } = await pixelHealth(page, png);
+        expect.soft(blackRatio, `${label}: saf siyah piksel oranı`).toBeLessThanOrEqual(0.03);
+        expect.soft(varied, `${label}: saha boş veya tek renk`).toBe(true);
+      }
+      await player.getByRole("combobox", { name: "Seyirci yoğunluğu" }).selectOption("empty");
+      await expect(player.getByRole("combobox", { name: "Seyirci yoğunluğu" })).toHaveValue("empty");
     }
   });
 }

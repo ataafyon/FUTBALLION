@@ -6,12 +6,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { placeDemoLineups, type ZonedScript } from "../live-match-data/lineups";
 import { FullscreenButton } from "../fullscreen/FullscreenButton";
 import { MatchAudio } from "../match-3d/audio/MatchAudio";
-import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
+import { CameraModeSelector } from "../match-3d/camera";
+import { useCameraPreference } from "../match-3d/camera/camera-preference";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useQualityPreference } from "./useQualityPreference";
-import { matchFrame, matchTimeLabel } from "./lib/clock";
+import { matchFrame } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
 import { MatchPitch } from "./MatchPitch";
+import { scoreboardText } from "../match-3d/stadium/scoreboard/text";
 import { useMatchClock } from "./useMatchClock";
 
 const Scene3D = dynamic(() => import("./MatchScene3D"), {
@@ -21,9 +23,10 @@ const Scene3D = dynamic(() => import("./MatchScene3D"), {
 const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
 
-export function LiveMatch({ script: source, startAt, serverNow, reportHref, liveIsGrowing = false }: {
+export function LiveMatch({ script: source, startAt, kickoffAt = startAt, serverNow, reportHref, liveIsGrowing = false }: {
   script: ZonedScript;
   startAt?: number;
+  kickoffAt?: number;
   serverNow?: number;
   reportHref?: string;
   liveIsGrowing?: boolean;
@@ -33,7 +36,9 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
   const elapsedMs = clock.waiting ? -1 : clock.position;
   const pausedPosition = clock.playing && !clock.waiting ? undefined : elapsedMs;
   const frame = matchFrame(script, elapsedMs);
-  const [mode, setMode] = useState<CameraMode>("broadcast");
+  const display = scoreboardText(frame);
+  const [cameraPreference, setCameraPreference] = useCameraPreference();
+  const { mode, autoGoal, goalEnd, behindPlayer } = cameraPreference;
   const quality = useQualityPreference();
   const using3D = quality.preference !== "2d";
   const [showPhoneHint, setShowPhoneHint] = useState(true);
@@ -49,19 +54,24 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
       <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-display font-extrabold">
         <h2 className="min-w-0 break-words">{script.home.name}</h2>
         <div>
-          <p aria-label={`Skor ${frame.score.home} – ${frame.score.away}`} className="text-2xl tabular-nums leading-none">{frame.score.home} – {frame.score.away}</p>
-          <p className="text-sm tabular-nums text-brand-lime">{matchTimeLabel(frame)}</p>
+          <p aria-label={`Skor ${display.score}`} className="text-2xl tabular-nums leading-none">{display.score}</p>
+          <p className="text-sm tabular-nums text-brand-lime">{display.time}</p>
         </div>
         <h2 className="min-w-0 break-words">{script.away.name}</h2>
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
-        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
           </output>
         )}
+        {using3D && mode === "cinematic" && frame.action?.kind === "celebration"
+          && elapsedMs >= frame.action.t + frame.action.duration * 0.4
+          && elapsedMs < frame.action.t + frame.action.duration && (
+            <strong className="pointer-events-none absolute left-2 top-2 rounded bg-brand-charcoal px-2 py-1 font-display text-brand-lime">Gol tekrarı</strong>
+          )}
         {frame.goal && (
           <div className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-lg bg-brand-charcoal/80 px-3">
             <strong className="font-display text-2xl font-black italic text-brand-lime sm:text-4xl">GOL!</strong>
@@ -117,7 +127,31 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
           <summary className={button + " cursor-pointer"}>Yayın ayarları</summary>
           <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
             <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
-            {using3D && <CameraModeSelector mode={mode} onChange={setMode} />}
+            {using3D && <CameraModeSelector mode={mode} onChange={(mode) => setCameraPreference({ mode })} />}
+            {using3D && mode === "cinematic" && (
+              <label className="flex items-center gap-2 font-display">
+                <input type="checkbox" className="accent-brand-lime" checked={behindPlayer}
+                  onChange={(event) => setCameraPreference({ behindPlayer: event.currentTarget.checked })} />
+                Oyuncu arkası
+              </label>
+            )}
+            {using3D && mode === "behind-goal" && (
+              <>
+                <label className="flex items-center gap-2 font-display">
+                  <input type="checkbox" className="accent-brand-lime" checked={autoGoal}
+                    onChange={(event) => setCameraPreference({ autoGoal: event.currentTarget.checked })} />
+                  Şut ve golde kaleyi otomatik seç
+                </label>
+                <label className="flex items-center gap-2 font-display">
+                  Kale
+                  <select className="bg-brand-deep text-brand-silver" value={goalEnd}
+                    onChange={(event) => setCameraPreference({ goalEnd: event.currentTarget.value === "-1" ? -1 : 1, autoGoal: false })}>
+                    <option value={-1}>Sol kale</option>
+                    <option value={1}>Sağ kale</option>
+                  </select>
+                </label>
+              </>
+            )}
             {using3D && (
               <label className="flex items-center gap-2 font-display text-brand-silver">
                 <input type="checkbox" className="accent-brand-lime" checked={showFps} onChange={(event) => setShowFps(event.currentTarget.checked)} />

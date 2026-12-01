@@ -1,7 +1,7 @@
 import { GOAL_WIDTH, PITCH_LENGTH, PITCH_WIDTH } from "../../scene/geometry";
 import { pitchMarkings } from "./PitchMarkings";
 
-export const mowingPatterns = ["vertical", "horizontal", "checker", "diagonal", "circular"] as const;
+export const mowingPatterns = ["vertical", "horizontal", "checker", "diagonal", "circular", "center-ring"] as const;
 export type MowingPattern = typeof mowingPatterns[number];
 
 export function grassTextureSize(ultra: boolean) {
@@ -49,7 +49,8 @@ export function generateGrass(size: number, pattern: MowingPattern) {
       const across = stripe(length + PITCH_LENGTH / 2);
       const cut = pattern === "vertical" ? along : pattern === "horizontal" ? across
         : pattern === "checker" ? across * along : pattern === "diagonal" ? stripe((length + z) * Math.SQRT1_2)
-        : stripe(radius);
+        : pattern === "center-ring" && radius <= pitchMarkings.circleRadius
+          ? (Math.floor(radius / 2.3) % 2 ? -1 : 1) : pattern === "center-ring" ? along : stripe(radius);
 
       // Aynı lif alanının eğimi, normal haritasının iki yatay bileşenini verir.
       const grain = noise(x, y >> 1);
