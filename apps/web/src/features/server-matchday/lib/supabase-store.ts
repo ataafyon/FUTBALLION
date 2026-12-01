@@ -79,7 +79,18 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         physioClinic: facilities?.physioClinic?.level ?? FACILITY_MIN_LEVEL,
         fitnessCenter: facilities?.fitnessCenter?.level ?? FACILITY_MIN_LEVEL,
       };
-      return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic, facilityLevels };
+      const soldPlayerIds = new Set<string>();
+      if (tactic) {
+        const owned = new Set(players.map((player) => player.id));
+        const missing = [...tactic.startingEleven, ...tactic.substitutes].filter((id) => id && !owned.has(id));
+        if (missing.length) {
+          const sales = await client.from("auctions").select("player_id")
+            .eq("seller_club_id", id).eq("status", "sold").in("player_id", missing);
+          if (sales.error) throw sales.error;
+          for (const { player_id } of sales.data) soldPlayerIds.add(player_id);
+        }
+      }
+      return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic, facilityLevels, soldPlayerIds };
     },
     async saveSegment(id, segment, state, events, broadcast) {
       const { data, error } = await client.rpc("save_matchday_segment", {
