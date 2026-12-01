@@ -48,7 +48,7 @@ export function ClubStep({
             }}
             className="w-full rounded-lg border border-brand-green bg-brand-charcoal px-4 py-3 text-lg text-white outline-none focus:border-brand-lime"
           />
-          {draft.name && nameError && <span className="mt-1 block text-sm text-red-400">{nameError.message}</span>}
+          {draft.name && nameError && <span role="alert" className="mt-1 block text-sm text-brand-silver">{nameError.message}</span>}
         </label>
 
         <label className="block">
@@ -61,7 +61,7 @@ export function ClubStep({
             className="w-32 rounded-lg border border-brand-green bg-brand-charcoal px-4 py-3 text-lg font-bold uppercase tracking-widest text-white outline-none focus:border-brand-lime"
           />
           {draft.shortName && shortError && (
-            <span className="mt-1 block text-sm text-red-400">{shortError.message}</span>
+            <span role="alert" className="mt-1 block text-sm text-brand-silver">{shortError.message}</span>
           )}
         </label>
 

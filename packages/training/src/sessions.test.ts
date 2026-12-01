@@ -25,7 +25,7 @@ describe("Saatli antrenman", () => {
     }
   });
 
-  it("sezonluk gelişimi %5 içinde tutar ve ikinci seansın bedelini artırır", () => {
+  it("sezonluk gelişimi %5 içinde tutar ve ikinci seansın getirisini azaltır", () => {
     const initial = { attributes: STARTING_ATTRIBUTES, age: 19, condition: 100 };
     const options: TrainingOptions = { intensity: "medium", focus: "attack", trainingGroundLevel: 1, minutesPlayed: 0, seed: 1 };
     const progression = (count: number, session?: TrainingOptions["session"]) => {
@@ -42,7 +42,7 @@ describe("Saatli antrenman", () => {
     const second = applyTraining(initial, { ...options, session: { duration: 90, second: true } });
     expect(second.attributes.finishing).toBeGreaterThan(50);
     expect(second.attributes.finishing).toBeLessThan(first.attributes.finishing);
-    expect(second.condition).toBeLessThan(first.condition);
-    expect(second.injuryRisk).toBeGreaterThan(first.injuryRisk);
+    expect(second.condition).toBe(first.condition);
+    expect(second.injuryRisk).toBe(first.injuryRisk);
   });
 });

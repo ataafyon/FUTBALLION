@@ -1,7 +1,7 @@
 import { defaultRoleForPosition, POSITIONS, ROLES, roleLine, type Player } from "@futballion/shared";
 import type { Database } from "../../../lib/supabase/database.types";
 
-type PlayerRow = Database["public"]["Tables"]["players"]["Row"] & { role?: string | null };
+type PlayerRow = Database["public"]["Tables"]["players"]["Row"] & { role?: string | null; condition_updated_at?: string };
 
 export function toSquadPlayer(row: PlayerRow): Player {
   const position = POSITIONS.find((position) => position === row.position);
@@ -24,6 +24,7 @@ export function toSquadPlayer(row: PlayerRow): Player {
     appearance: row.appearance,
     attributes: row.attributes,
     condition: row.condition,
+    ...(row.condition_updated_at && { conditionUpdatedAt: row.condition_updated_at }),
     morale: row.morale,
     injury: row.injury,
     suspensionMatches: row.suspension_matches,
