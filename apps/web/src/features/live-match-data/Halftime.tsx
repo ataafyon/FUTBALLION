@@ -2,18 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { DEFAULT_TEAM_INSTRUCTIONS, type MatchEvent, type TeamInstructions } from "@futballion/shared";
+import { INSTRUCTIONS, instructionKeys } from "../tactics/lib/instructions";
 import { halftimeStats, type ManagerPanel, type Swap } from "./broadcast";
 import { submitIntervention } from "./submit-intervention";
 
 const control = "rounded border border-brand-green bg-brand-charcoal p-2 text-brand-silver";
-const levels = { low: "Düşük", medium: "Orta", high: "Yüksek" };
-const choices = {
-  style: ["Oyun tarzı", { attacking: "Hücum", balanced: "Dengeli", defensive: "Savunma" }],
-  pressing: ["Pres", levels],
-  tempo: ["Tempo", levels],
-  defensiveLine: ["Savunma hattı", levels],
-  passing: ["Pas tipi", { short: "Kısa", mixed: "Karışık", long: "Uzun" }],
-} satisfies Record<keyof TeamInstructions, [string, Record<string, string>]>;
 
 function InterventionForm({ id, manager, locked }: { id: string; manager: ManagerPanel; locked: boolean }) {
   const [instructions, setInstructions] = useState(manager.saved?.instructions ?? manager.instructions ?? DEFAULT_TEAM_INSTRUCTIONS);
@@ -45,13 +38,14 @@ function InterventionForm({ id, manager, locked }: { id: string; manager: Manage
       <fieldset disabled={locked || pending} className="space-y-3 disabled:opacity-60">
         <legend className="font-display text-lg font-bold">Takım talimatları</legend>
         <div className="grid gap-2 sm:grid-cols-3">
-          {(Object.keys(choices) as (keyof TeamInstructions)[]).map((key) => {
-            const [label, options] = choices[key];
+          {instructionKeys.map((key) => {
+            // Taktik ekranıyla aynı adlar (tek kaynak): "Karma", "Geride / İleride"…
+            const { label, options } = INSTRUCTIONS[key];
             return (
               <label key={key} className="grid gap-1">{label}
                 <select className={control} value={instructions[key]} onChange={(event) =>
                   setInstructions({ ...instructions, [key]: event.currentTarget.value })}>
-                  {Object.entries(options).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                  {Object.entries(options).map(([value, [name]]) => <option key={value} value={value}>{name}</option>)}
                 </select>
               </label>
             );
