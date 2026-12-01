@@ -117,7 +117,67 @@ function incomingHeader(script: MatchScript, action?: ScriptAction) {
   return deliveries.get(action);
 }
 
-export function stagedBallAt(
+const CONTROL_MS = 200;
+const BOUNCE_RESTITUTION = 0.5;
+const BOUNCE_SPEED = 0.7;
+type BallRelease = NonNullable<ReturnType<typeof ballRelease>>;
+
+const receptionPoints = new WeakMap<MatchScript, WeakMap<ScriptAction, { x: number; y: number } | undefined>>();
+
+function receptionPoint(script: MatchScript, action: ScriptAction) {
+  if (!action.target || !action.ball || !groundPasses.has(action.kind) || incomingHeader(script, action)) return;
+  let points = receptionPoints.get(script);
+  if (!points) {
+    points = new WeakMap();
+    receptionPoints.set(script, points);
+  }
+  if (!points.has(action)) {
+    const receiver = positionsAt(script, action.t + action.duration).players[action.target];
+    points.set(action, receiver && {
+      x: receiver.x + 0.5 * Math.cos(receiver.facing),
+      y: receiver.y + 0.5 * Math.sin(receiver.facing),
+    });
+  }
+  return points.get(action);
+}
+
+function deliveryMotion(action: ScriptAction, ms: number, release: BallRelease) {
+  const duration = action.t + action.duration - release.ms;
+  const elapsed = Math.max(0, Math.min(duration, ms - release.ms));
+  const arc = action.ball?.shot?.arc ?? action.ball?.height ?? 0;
+  if (duration <= 0) return { travel: 1, z: 0, roll: 0 };
+  const controlMs = Math.min(CONTROL_MS, duration * 0.3);
+  const control = Math.max(0, (elapsed - duration + controlMs) / controlMs);
+  if (arc <= 0) {
+    const p = elapsed / duration;
+    const travel = p * (2 - p);
+    return { travel, z: release.contact.z * (1 - travel) ** 4, roll: travel };
+  }
+
+  // İlk sekmenin süresi dikey hızla, tepe yüksekliği ise hızın karesiyle azalır.
+  const flightMs = (duration - controlMs) / (1 + BOUNCE_RESTITUTION);
+  const bounceMs = flightMs * BOUNCE_RESTITUTION;
+  const distance = flightMs + BOUNCE_SPEED * (bounceMs + controlMs / 2);
+  if (elapsed < flightMs) {
+    const p = elapsed / flightMs;
+    return { travel: elapsed / distance, z: (release.contact.z + 4 * arc * p) * (1 - p), roll: 0 };
+  }
+  const bounce = Math.min(1, (elapsed - flightMs) / bounceMs);
+  const height = (arc + release.contact.z / 4) * BOUNCE_RESTITUTION ** 2;
+  const roll = BOUNCE_SPEED * controlMs * control * (1 - control / 2) / distance;
+  return {
+    travel: (flightMs + BOUNCE_SPEED * bounceMs * bounce) / distance + roll,
+    z: 4 * height * bounce * (1 - bounce),
+    roll,
+  };
+}
+
+export function ballShadowAt(height: number) {
+  const fade = Math.max(0, height) / 5;
+  return { opacity: 1 / (1 + 1.5 * fade), scale: 1 / (1 + 0.45 * fade) };
+}
+
+function ballPathAt(
   script: MatchScript,
   action: ScriptAction | undefined,
   ms: number,
@@ -171,7 +231,9 @@ export function stagedBallAt(
   }
   const ball = action?.ball;
   if (action?.kind === "save" && ball?.shot) return original;
-  if (action && ball?.shot && ms >= action.t && ms <= action.t + action.duration) {
+  const delivery = !!action && groundPasses.has(action.kind);
+  if (action && ball?.shot && (!delivery || ms < (strikeTime(action) ?? action.t)) &&
+    ms >= action.t && ms <= action.t + action.duration) {
     const launch = strikeTime(action) ?? action.t;
     release ??= { ms: launch, contact: { ...ball.from, z: ball.shot.startZ } };
     if (ms < launch && (action.kind === "pass" || action.kind === "long_ball")) {
@@ -208,7 +270,12 @@ export function stagedBallAt(
       };
     }
   }
-  if (!action?.ball || !release || ms < action.t || ms >= action.t + action.duration) return original;
+  if (!action || !ball || ms < action.t) return original;
+  if (ms >= action.t + action.duration) {
+    return delivery ? { ...(receptionPoint(script, action) ?? ball.to), z: 0 } : original;
+  }
+  if (delivery) release ??= { ms: strikeTime(action) ?? action.t, contact: { ...ball.from, z: ball.shot?.startZ ?? 0 } };
+  if (!release) return original;
   if (ms <= release.ms) {
     const start = action.windupMs === undefined ? action.t : Math.max(action.t, release.ms - 150);
     const approach = release.ms - start - (action.windupMs === undefined ? 25 : 0);
@@ -217,29 +284,60 @@ export function stagedBallAt(
     return {
       x: original.x + (release.contact.x - original.x) * reach,
       y: original.y + (release.contact.y - original.y) * reach,
-      z: release.contact.z * reach,
+      z: original.z + (release.contact.z - original.z) * reach,
     };
   }
 
   const progress = (ms - release.ms) / (action.t + action.duration - release.ms);
-  const rolling = action.ball.height === 0 && groundPasses.has(action.kind);
-  // Sabit fren ivmesiyle yatay hiz azalir ve top hedefte durur.
-  const travel = rolling ? progress * (2 - progress) : progress;
+  const motion = delivery ? deliveryMotion(action, ms, release) : undefined;
+  const travel = motion?.travel ?? progress;
   const { contact } = release;
+  const end = (delivery && receptionPoint(script, action)) || ball.to;
   return {
-    x: contact.x + (action.ball.to.x - contact.x) * travel,
-    y: contact.y + (action.ball.to.y - contact.y) * travel,
-    z: contact.z * (rolling ? (1 - travel) ** 4 : 1 - travel) + 4 * action.ball.height * progress * (1 - progress),
+    x: contact.x + (end.x - contact.x) * travel,
+    y: contact.y + (end.y - contact.y) * travel,
+    z: motion?.z ?? (contact.z * (1 - travel) + 4 * ball.height * progress * (1 - progress)),
   };
 }
 
-export function stagedBallSpin(action: ScriptAction, ms: number, release: NonNullable<ReturnType<typeof ballRelease>>) {
+export function stagedBallAt(
+  script: MatchScript,
+  action: ScriptAction | undefined,
+  ms: number,
+  original: ReturnType<typeof positionsAt>["ball"],
+  release: ReturnType<typeof ballRelease>,
+) {
+  const ball = ballPathAt(script, action, ms, original, release);
+  if (!action || ms < action.t || ms >= action.t + CONTROL_MS) return ball;
+  const blendMs = Math.min(CONTROL_MS, (release?.ms ?? strikeTime(action) ?? (action.t + action.duration)) - action.t);
+  if (blendMs <= ms - action.t) return ball;
+  const previous = actionAt(script, action.t - 0.000001);
+  if (!previous?.ball || !previous.target || (!action.setPiecePositions && previous.target !== action.actor) ||
+    previous.t + previous.duration !== action.t) return ball;
+  const receiver = receptionPoint(script, previous);
+  if (!receiver) return ball;
+  const weight = 1 - smoothWeight((ms - action.t) / blendMs);
+  // Duran top başlarken son karşılama konumundan yerleşime geç.
+  const start = action.setPiecePositions ? positionsAt(script, action.t).ball : previous.ball.to;
+  return {
+    x: ball.x + (receiver.x - start.x) * weight,
+    y: ball.y + (receiver.y - start.y) * weight,
+    z: ball.z,
+  };
+}
+
+export function stagedBallSpin(action: ScriptAction, ms: number, release: ReturnType<typeof ballRelease>, script?: MatchScript) {
   if (!action.ball) return { x: 0, y: 0, z: 0 };
-  const progress = Math.max(0, Math.min(1, (ms - release.ms) / (action.t + action.duration - release.ms)));
-  const rolling = action.ball.height === 0 && groundPasses.has(action.kind);
-  const dx = action.ball.to.x - release.contact.x;
-  const dy = action.ball.to.y - release.contact.y;
-  if (progress === 0) return { x: 0, y: 0, z: 0 };
-  const turn = rolling ? progress * (2 - progress) / BALL_RADIUS : progress * 0.45;
-  return { x: dy * turn, y: action.ball.height * progress, z: -dx * turn };
+  release ??= { ms: strikeTime(action) ?? action.t, contact: { ...action.ball.from, z: 0 } };
+  const elapsed = Math.max(0, Math.min(ms, action.t + action.duration) - release.ms);
+  if (elapsed === 0) return { x: 0, y: 0, z: 0 };
+  const delivery = groundPasses.has(action.kind);
+  const motion = delivery ? deliveryMotion(action, ms, release) : undefined;
+  const end = (delivery && script && receptionPoint(script, action)) || action.ball.to;
+  const dx = end.x - release.contact.x;
+  const dy = end.y - release.contact.y;
+  const airborne = !delivery || (action.ball.shot?.arc ?? action.ball.height) > 0;
+  const turn = (motion?.roll ?? 0) / BALL_RADIUS +
+    (airborne ? 0.0015 * elapsed / Math.max(1, Math.hypot(dx, dy)) : 0);
+  return { x: dy * turn, y: airborne ? 0.0005 * elapsed : 0, z: -dx * turn };
 }
