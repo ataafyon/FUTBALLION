@@ -1,8 +1,9 @@
 type SeasonOutcome = "promoted" | "relegated" | "stayed";
 
 export type NotificationEvent =
-  | { type: "match-reminder"; opponent: string }
-  | { type: "match-result"; homeTeam: string; awayTeam: string; homeGoals: number; awayGoals: number }
+  | { type: "match-reminder"; opponent: string; minutes: number }
+  | { type: "match-started"; homeTeam: string; awayTeam: string; fixtureId: string }
+  | { type: "match-result"; homeTeam: string; awayTeam: string; homeGoals: number; awayGoals: number; fixtureId?: string }
   | { type: "outbid" | "auction-won" | "auction-lost"; playerName: string }
   | { type: "construction-complete"; facilityName: string; level: number }
   | { type: "injury" | "suspension"; playerName: string; matches: number }
@@ -22,8 +23,12 @@ interface NotificationTemplate extends Omit<Notification, "body"> {
 
 const templates = {
   "match-reminder": {
-    title: "Yarın maç var", priority: "low", link: "/fikstur",
-    groupSummary: (count) => `Yarın saat 21:00'de ${count} maç var`,
+    title: "Maçın yaklaşıyor", priority: "high", link: "/taktik",
+    groupSummary: (count) => `${count} maçın yaklaşıyor`,
+  },
+  "match-started": {
+    title: "Maç başladı", priority: "high", link: "/fikstur",
+    groupSummary: (count) => `${count} maç başladı`,
   },
   "match-result": {
     title: "Maç sonucu", priority: "low", link: "/fikstur",
@@ -72,7 +77,9 @@ const seasonMessages: Record<SeasonOutcome, string> = {
 function notificationBody(event: NotificationEvent): string {
   switch (event.type) {
     case "match-reminder":
-      return `Yarın saat 21:00'de rakibin ${event.opponent}.`;
+      return `Rakibin ${event.opponent}. Taktiğin ${event.minutes} dk sonra kilitlenecek.`;
+    case "match-started":
+      return `${event.homeTeam} – ${event.awayTeam} canlı yayında.`;
     case "match-result":
       return `${event.homeTeam} ${event.homeGoals}–${event.awayGoals} ${event.awayTeam}`;
     case "outbid":
@@ -96,9 +103,16 @@ function notificationBody(event: NotificationEvent): string {
   }
 }
 
+/** Maç bildirimleri doğrudan o maçın sayfasını açar. */
+function eventLink(event: NotificationEvent): string | undefined {
+  const id = (event.type === "match-started" || event.type === "match-result") ? event.fixtureId : undefined;
+  if (!id) return undefined;
+  return event.type === "match-started" ? `/mac/${encodeURIComponent(id)}/canli` : `/mac/${encodeURIComponent(id)}`;
+}
+
 export function buildNotification(event: NotificationEvent): Notification {
   const { title, priority, link } = templates[event.type];
-  return { title, body: notificationBody(event), priority, link };
+  return { title, body: notificationBody(event), priority, link: eventLink(event) ?? link };
 }
 
 // Her olay tipinin başlığı sabittir ve yalnızca o tipe aittir.

@@ -21,3 +21,31 @@ Migration sonrası yetki denetimini test veritabanında [devre arası SQL testiy
 3. Çalıştırmayı açıp **Maç günü uç noktasını çağır** adımının günlüğüne bakın. Başarılı bir istek, oynanacak maç bulunmadığında da yeşil görünür. Sırlardan biri eksikse çalışma yeşil biter ve günlükte çağrının atlandığı yazar. Bağlantı veya HTTP hatasında adım kırmızı görünür.
 
 [GitHub Actions sırları](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) · [GitHub Actions tetikleyicileri](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+
+## Tarayıcı bildirimleri (GEL-06)
+
+Maç günü zamanlayıcısı her çalıştığında bildirim döngüsünü de çalıştırır. Önce bildirimleri kuyruğa alır, sonra gönderir:
+
+- **Maç hatırlatma:** Başlamaya 15 dk kala gönderilir. Metin: "Taktiğin X dk sonra kilitlenecek."
+- **Maç başladı:** İlk yarı yayını başlayınca, canlı izleme linkiyle gönderilir.
+- **Maç sonucu:** Yalnızca ikinci yarı yayını **bittikten sonra** kuyruğa girer. Bildirim yayından önce sonucu göstermez.
+
+Bildirimlere şu kurallar uygulanır:
+
+- **Gece sessizliği:** Varsayılan 23:00–08:00 (Türkiye saati). Oyuncu bu aralığı profilinden değiştirebilir.
+- **Saatlik sınır:** Saatte en çok 4 bildirim gider. Fazlası tek bir özet bildirimde toplanır.
+- **Tek gönderim:** Aynı olay iki kez kuyruğa girmez. İki zamanlayıcı aynı anda çalışırsa da aynı bildirimi ikisi birden göndermez.
+
+### Kurulum
+
+1. Bir kez VAPID anahtar çifti üretin: `npx web-push generate-vapid-keys`
+2. Yayın ortamına üç ortam değişkeni ekleyin:
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY`: açık anahtar.
+   - `VAPID_PRIVATE_KEY`: gizli anahtar.
+   - `VAPID_SUBJECT`: iletişim adresi, örneğin `mailto:...`.
+   Gizli anahtarı koda, PR'a veya sohbete yazmayın.
+3. PM `supabase/migrations/20261202100000_web_bildirim.sql` dosyasını uygular.
+
+Anahtarlar tanımlı değilse bildirimler kuyrukta bekler ve 7 gün sonra silinir. Maç günü bundan etkilenmez.
+
+iPhone ve iPad'de web push yalnızca oyun ana ekrana eklenip oradan açılınca çalışır. Profildeki ayar bunu oyuncuya açıklar.
