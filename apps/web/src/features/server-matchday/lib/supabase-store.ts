@@ -41,6 +41,8 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         previous: data.previous ?? undefined,
         homeChange: data.home_change ?? undefined,
         awayChange: data.away_change ?? undefined,
+        // Dostluk maçları fikstürde 0. haftadır (#474).
+        friendly: data.round === 0,
       };
     },
     async train(cutoff) {

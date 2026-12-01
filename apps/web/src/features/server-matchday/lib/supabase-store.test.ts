@@ -22,7 +22,7 @@ describe("maç günü için seed okuma", () => {
     await expect(store.nextDue(cutoff)).resolves.toEqual({
       id: "match", leagueId: "league", season: 1, round: 2, kickoffAt: cutoff,
       homeClubId: "home", awayClubId: "away", seed: row.seed, result: null,
-      previous: undefined, homeChange: undefined, awayChange: undefined,
+      previous: undefined, homeChange: undefined, awayChange: undefined, friendly: false,
     });
     expect(rpc).toHaveBeenCalledWith("next_due_matchday_segment", { cutoff });
   });
