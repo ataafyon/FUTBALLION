@@ -23,13 +23,14 @@ describe("previewPlayer", () => {
     expect(p.focusChange).toBeGreaterThan(p.overallChange);
   });
 
-  it("genç oyuncu yetişkinden hızlı gelişir; 30+ yaş geriler", () => {
+  it("genç oyuncu yetişkinden hızlı gelişir; 30+ yaş daha yavaş gelişir", () => {
     const settings = { intensity: "medium", focus: "physical" } as const;
     const young = previewPlayer(player("a", 18), settings);
     const adult = previewPlayer(player("b", 25), settings);
     const veteran = previewPlayer(player("c", 32), settings);
     expect(young.focusChange).toBeGreaterThan(adult.focusChange);
-    expect(veteran.overallChange).toBeLessThan(0);
+    expect(veteran.overallChange).toBeGreaterThan(0);
+    expect(veteran.overallChange).toBeLessThan(adult.overallChange);
   });
 
   it("yüksek yoğunluk daha çok gelişim, daha düşük kondisyon ve daha yüksek risk", () => {

@@ -16,7 +16,9 @@ const focuses = Object.keys(ATTRIBUTE_GROUPS) as AttributeGroup[];
 const defaultTraining = { focus: "physical", intensity: "medium" } as const;
 
 export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraining, facilities, seed }: WeeklyCycleOptions): LocalSeason {
-  const played = playRound(season, season.nextRound);
+  const played = playRound(season, season.nextRound, (id) => conditionRecoveryBonus(
+    season.clubs.find((club) => club.id === id)?.isUser ? facilities?.fitnessCenter.level ?? FACILITY_MIN_LEVEL : FACILITY_MIN_LEVEL,
+  ));
   if (played === season) return season;
 
   const rng = createRng(seed);
@@ -45,13 +47,12 @@ export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraini
     };
     const clubFacilities = club.isUser ? facilities : undefined;
     const trainingGroundLevel = clubFacilities?.trainingGround.level ?? FACILITY_MIN_LEVEL;
-    const recovery = conditionRecoveryBonus(clubFacilities?.fitnessCenter.level ?? FACILITY_MIN_LEVEL);
     const injuryMultiplier = injuryRecoveryMultiplier(clubFacilities?.physioClinic.level ?? FACILITY_MIN_LEVEL);
 
     players[club.id] = squad.map((player) => {
       const playerEvents = events.filter((event) => event.playerId === player.id);
       const departure = playerEvents.find((event) => event.type === "red" || event.type === "injury");
-      const minutes = starters.has(player.id) ? departure?.minute ?? 90 : 0;
+      const minutes = match.playerMinutes?.[player.id] ?? (starters.has(player.id) ? departure?.minute ?? 90 : 0);
       const goals = playerEvents.filter((event) => event.type === "goal").length;
       const morale = updateMoraleAfterMatch(player, { played: minutes > 0, minutes, teamResult, goals, captainLeadership: 0 });
       const { attributes, condition, injuryRisk } = applyTraining(player, {
@@ -64,7 +65,7 @@ export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraini
         injury = { matchesRemaining: Math.max(1, Math.round(injury.matchesRemaining * injuryMultiplier)) };
       }
       if (!injury && trainingInjury) injury = { matchesRemaining: 1 };
-      return { ...player, attributes, condition: Math.min(100, condition + recovery), injury, morale };
+      return { ...player, attributes, condition, injury, morale };
     });
   }
   return { ...played, players };

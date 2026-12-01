@@ -103,8 +103,8 @@ describe("tesis etkileri", () => {
     expect(facilityEffect("stadium", 8)).toEqual({ label: "Kapasite", value: "12.000 kişi" });
     expect(facilityEffect("trainingGround", 2).value).toBe("1,05 kat");
     expect(facilityEffect("physioClinic", 2).value).toBe("0,96 kat");
-    expect(facilityEffect("fitnessCenter", 2).value).toBe("+1 puan");
-    expect(facilityEffect("fanShop", 2).value).toBe("4.000 oyun parası");
+    expect(facilityEffect("fitnessCenter", 2).value).toBe("+1 puan / 48 saat");
+    expect(facilityEffect("fanShop", 2).value).toBe("4.000 AS");
     expect(facilityEffect("youthAcademy", 2).value).toBe("Kurallar henüz belirlenmedi");
   });
 });

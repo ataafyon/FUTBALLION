@@ -29,6 +29,11 @@ export function demoMarket(now: Date): Listing[] {
   });
 }
 
+/** Oyunun parası Aslan (AS): 1250000 → "1.250.000 AS". */
+export function formatAslan(amount: number): string {
+  return `${Math.round(amount).toLocaleString("tr-TR")} AS`;
+}
+
 export function highestPrice(auction: Auction) {
   return auction.bids.reduce((price, bid) => Math.max(price, bid.amount), 0);
 }

@@ -97,7 +97,7 @@ describe("simulateMatch", () => {
 });
 
 describe("kartlar ve sakatlıklar", () => {
-  const sampleSize = 5000;
+  const sampleSize = process.env.FUTBALLION_LONG_BALANCE === "1" ? 5000 : 2500;
   const home = makeTeam("A", 70);
   const away = makeTeam("B", 70);
 

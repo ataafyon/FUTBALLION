@@ -1,18 +1,26 @@
-export type QualityPreference = "auto" | "high" | "ultra" | "low" | "2d";
+export type RenderQuality = "low" | "medium" | "high" | "ultra";
+export type QualityPreference = "auto" | RenderQuality | "2d";
 type AutomaticQuality = "high" | "low";
 
-const high = { mode: "3d", shadows: true, crowdRatio: 1, resolutionRatio: 1 } as const;
+export const stadiumQuality = {
+  low: { pixelRatio: 1, shadows: false, textureSize: 2048, crowdRatio: 0.45, crowdLod: 0, animatedAds: false, particles: false },
+  medium: { pixelRatio: 1.25, shadows: false, textureSize: 2048, crowdRatio: 0.7, crowdLod: 24, animatedAds: false, particles: false },
+  high: { pixelRatio: 1.5, shadows: true, textureSize: 2048, crowdRatio: 1, crowdLod: 44, animatedAds: true, particles: true },
+  ultra: { pixelRatio: 2, shadows: true, textureSize: 4096, crowdRatio: 1, crowdLod: 60, animatedAds: true, particles: true },
+} as const;
+
 const profiles = {
-  high,
-  ultra: high,
-  low: { mode: "3d", shadows: false, crowdRatio: 0.5, resolutionRatio: 0.75 },
+  low: { mode: "3d", ...stadiumQuality.low },
+  medium: { mode: "3d", ...stadiumQuality.medium },
+  high: { mode: "3d", ...stadiumQuality.high },
+  ultra: { mode: "3d", ...stadiumQuality.ultra },
   "2d": { mode: "2d" },
 } as const;
 
 export type QualityProfile = (typeof profiles)[keyof typeof profiles];
 
 export function parseQualityPreference(value: string | null): QualityPreference {
-  return value === "high" || value === "ultra" || value === "low" || value === "2d" ? value : "auto";
+  return value === "medium" || value === "high" || value === "ultra" || value === "low" || value === "2d" ? value : "auto";
 }
 
 export function getQualityProfile(
