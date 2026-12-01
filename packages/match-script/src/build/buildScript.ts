@@ -226,6 +226,7 @@ export function buildScript(
     path?: BallPath,
     shotSpeed = 28,
     setup?: Record<string, PitchPoint>,
+    restartFrom = position,
   ) {
     if (kind === "goal" && side) score = { ...score, [side]: score[side] + 1 };
     const distance = to ? metresBetween(to, position) : 0;
@@ -256,8 +257,9 @@ export function buildScript(
     const setupRun = setup ? Math.max(0, ...[...active.home, ...active.away]
       .map((player) => approachMs(metresBetween(at(player), setup[player.id]!) + 4) * 1.18)) : 0;
     const settle = kind === "corner" ? 3000 : 0;
+    const restartRun = setup ? metresBetween(restartFrom, position) * 100 : 0;
     const windup = kick ? Math.ceil(highlight ? Math.max(kind === "corner" ? 4000 : minimumWindup,
-      actorRun, receiverWindup, saveRun, setupRun + settle) : 350)
+      actorRun, receiverWindup, saveRun, Math.max(setupRun, restartRun) + settle) : 350)
       : kind === "dribble" && highlight ? Math.ceil(approachMs(distance) - travel) : 0;
     // Koşu süresini vuruş hazırlığına ekle, topun hareket hızı aynı kalsın.
     const duration = takeover
@@ -293,24 +295,26 @@ export function buildScript(
   }
 
   function pass(side: Side, receiver: ScriptPlayer | undefined, to: PitchPoint, kind?: "kickoff" | "corner" | "free_kick",
-    kicker = holder, setup?: Record<string, PitchPoint>, commentary?: string) {
+    kicker = holder, setup?: Record<string, PitchPoint>, commentary?: string, restartFrom = position) {
     const long = metresBetween(position, to) > 24;
     const action = kind ?? (long ? "long_ball" : "pass");
     const lines = { kickoff: "Santra yapıldı.", corner: "Korner", free_kick: "Serbest vuruş kullanıldı.",
       long_ball: "Topu ileriye gönderdi.", pass: "Pasını verdi." };
     emit(action, side, commentary ?? lines[action], 2, kicker, receiver, to, action === "corner" ? 4 : long ? 3 : 0,
-      true, undefined, undefined, setup);
+      true, undefined, undefined, setup, restartFrom);
     holder = receiver;
   }
 
   function cornerKick(side: Side, near: PitchPoint, aim: PitchPoint, receiver?: ScriptPlayer, actor?: ScriptPlayer) {
+    const previous = position;
     position = cornerPoint(side, near);
     const taker = actor ?? nearest(side, position, receiver, true) ?? receiver;
     const setup = setPieceFormation([...active.home, ...active.away], "corner", side, position, taker, receiver, aim);
-    pass(side, receiver, aim, "corner", taker, setup);
+    pass(side, receiver, aim, "corner", taker, setup, undefined, previous);
   }
 
   function restartAfterMiss(side: Side) {
+    const previous = position;
     position = pitch(side, 4, 34);
     const kicker = active[side].find((player) => player.role === "GK") ?? nearest(side, position);
     const aim = pitch(side, 35, 34);
@@ -411,6 +415,7 @@ export function buildScript(
       finisher = nearest(side, strike, holder, true) ?? finisher;
     }
     const restartZone = zoneOf(restart) ?? zone;
+    const previous = position;
     let setup: Record<string, PitchPoint> | undefined;
     if (setPiece === "corner") {
       const near = restartZone ? zonePoint(side, restartZone) : position;
@@ -452,7 +457,7 @@ export function buildScript(
     } : shotPath(side, kind, position, goal ? "goal" : "miss", shotRng);
     emit(kind, side, kind === "penalty" ? "Penaltı vuruşu!" : kind === "header" ? "Kafa vuruşu!"
       : setPiece === "free_kick" ? "Serbest vuruş kullanıldı." : "Şutunu çekti!",
-      0.5, finisher, saved ? keeper : undefined, path.to, path.height, true, path, saved ? 25 + power * 6 : 28, setup);
+      0.5, finisher, saved ? keeper : undefined, path.to, path.height, true, path, saved ? 25 + power * 6 : 28, setup, previous);
     holder = undefined;
     if (goal) {
       emit("goal", side, "Gol! Top ağlarda.", 1.2, scorer);
@@ -520,9 +525,10 @@ export function buildScript(
           } else if (event.type === "corner") {
             cornerKick(side, spot, aim, receiver, taker);
           } else {
+            const previous = position;
             position = spot;
             const setup = setPieceFormation([...active.home, ...active.away], "free_kick", side, spot, taker);
-            pass(side, receiver, aim, "free_kick", taker, setup);
+            pass(side, receiver, aim, "free_kick", taker, setup, undefined, previous);
           }
           break;
         }
