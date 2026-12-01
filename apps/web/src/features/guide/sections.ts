@@ -62,13 +62,13 @@ export const guideSections = [
     id: "tesisler",
     title: "Tesisler",
     icon: "M3 21h18M5 21V10h14v11M3 10l9-6 9 6M9 21v-6h6v6",
-    description: `Her tesis ${FACILITY_MIN_LEVEL}. seviyeden başlar. ${FACILITY_LABELS.stadium} büyüdükçe bilet gelirin artar. ${FACILITY_LABELS.trainingGround} oyuncularının daha hızlı gelişmesini, fizik tedavi kliniği ise sakat oyuncuların daha çabuk iyileşmesini sağlar. Tesis geliştirmek bütçe ve inşaat süresi gerektirir.`,
+    description: `Her tesis ${FACILITY_MIN_LEVEL}. seviyeden başlar. ${FACILITY_LABELS.stadium} büyüdükçe bilet gelirin artar. ${FACILITY_LABELS.trainingGround} oyuncularının daha hızlı gelişmesini sağlar. ${FACILITY_LABELS.physioClinic} sakat oyuncuların daha çabuk iyileşmesini sağlar ve antrenmanda sakatlanma riskini azaltır. ${FACILITY_LABELS.fitnessCenter} maçtan sonra kondisyonun daha hızlı toparlanmasını sağlar. Tesis geliştirmek bütçe ve inşaat süresi gerektirir.`,
   },
   {
     id: "acik-artirma",
     title: "Açık artırma",
     icon: "M4 17 14 7m-2-4 6 6m-8-4 6 6m0-8 4 4M3 21h12m-4-7 5 5",
-    description: `Oyuncunu satışa çıkarırken başlangıç fiyatını sen belirlersin. Açık artırma ${AUCTION_DURATION_HOURS} saat sürer ve en yüksek teklifi veren kulüp kazanır. Teklifin en yüksek olduğu sürece tutar bütçende bloke edilir. Son ${AUCTION_EXTENSION_MINUTES} dakikada yeni teklif gelirse süre ${AUCTION_EXTENSION_MINUTES} dakika uzar.`,
+    description: `Oyuncunu satışa çıkarırken başlangıç fiyatını sen belirlersin. Açık artırma ${AUCTION_DURATION_HOURS} saat sürer ve en yüksek teklifi veren kulüp kazanır. Yeni teklif, en yüksek tekliften en az %5 fazla olmalıdır. Teklifin en yüksek olduğu sürece tutar bütçende bloke edilir. Son ${AUCTION_EXTENSION_MINUTES} dakikada yeni teklif gelirse süre ${AUCTION_EXTENSION_MINUTES} dakika uzar.`,
   },
   {
     id: "rozetler",
