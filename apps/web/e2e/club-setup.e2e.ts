@@ -30,7 +30,11 @@ for (const { name, viewport } of phoneViewports) {
       await expect(page.locator("p").and(page.getByText(shortName, { exact: true }))).toBeVisible();
       await expect(page.getByRole("img", { name: `${clubName} logosu`, exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Kulübü kur", exact: true }).tap();
-      await expect(page.getByText("Kulübün hazır!", { exact: true })).toBeVisible();
+      await expect(page.getByText("Kulübün hazır.", { exact: true })).toBeVisible();
+      await expect(page.getByText("Dünyalar sayfasında davet koduyla bir dünyaya katıl.", { exact: true })).toBeVisible();
+      const worldsLink = page.getByRole("link", { name: "Dünyalar sayfasına git", exact: true });
+      await expect(worldsLink).toBeVisible();
+      await expect(worldsLink).toHaveAttribute("href", "/dunya");
     });
   });
 }

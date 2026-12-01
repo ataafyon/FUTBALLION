@@ -72,6 +72,9 @@ export function TeamBuilder() {
         <Link href="/dunya" className="inline-block rounded-lg bg-brand-lime px-6 py-3 font-display font-extrabold italic text-brand-charcoal">
           Dünyalar sayfasına git
         </Link>
+        <Link href="/kadro" className="block text-sm text-brand-silver underline">
+          Kadroma git
+        </Link>
       </div>
     );
   }
