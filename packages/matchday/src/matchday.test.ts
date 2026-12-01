@@ -34,7 +34,7 @@ describe("yerel sezon", () => {
     expect(playRound(season, 2)).toBe(season);
     expect(season.fixtures.every((fixture) => !fixture.result)).toBe(true);
     for (const player of played.players.user!) {
-      expect(player.condition).toBe(starters.some((starter) => starter.id === player.id) ? 0 : 100);
+      expect(player.condition).toBe(starters.some((starter) => starter.id === player.id) ? 0 : 98);
     }
   });
 });

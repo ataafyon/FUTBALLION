@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { account, createListing, demoMarket, filterListings, openListings, submitBid } from "./market";
+import { account, createListing, demoMarket, filterListings, formatAslan, openListings, submitBid } from "./market";
 
 const now = new Date("2026-11-28T12:00:00Z");
 const listings = demoMarket(now);
@@ -57,5 +57,13 @@ describe("transfer pazarı", () => {
     expect(createListing(offered, "1", 10_000, now).error).toBeTruthy();
     const expired = account(clubId, players, [listing], new Date(listing.auction.endsAt));
     expect(expired.saleOptions).toHaveLength(19);
+  });
+
+  it("tutarları oyunun parası Aslan (AS) ile gösterir", () => {
+    expect(formatAslan(1_000_000)).toBe("1.000.000 AS");
+    expect(formatAslan(36_750)).toBe("36.750 AS");
+    expect(formatAslan(0)).toBe("0 AS");
+    expect(formatAslan(-2500)).toBe("-2.500 AS");
+    expect(formatAslan(99.6)).toBe("100 AS");
   });
 });

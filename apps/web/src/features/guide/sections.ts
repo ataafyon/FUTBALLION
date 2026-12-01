@@ -5,6 +5,7 @@ import {
   CLUBS_PER_LEAGUE,
   FACILITY_LABELS,
   FACILITY_MIN_LEVEL,
+  HALF_TIME_BREAK_MS,
   LEAGUES_PER_WORLD,
   MATCH_INTERVAL_DAYS,
   MATCH_WINDOWS,
@@ -24,6 +25,8 @@ function clock(minutes: number): string {
 /** Maç pencereleri (GAME_DESIGN §5): "10:00–12:00 ve 15:00–17:00". */
 export const MATCH_WINDOWS_TEXT = MATCH_WINDOWS.map(([start, end]) => `${clock(start)}–${clock(end)}`).join(" ve ");
 
+const HALF_TIME_BREAK_MINUTES = HALF_TIME_BREAK_MS / 60_000;
+
 export const guideSections = [
   {
     id: "esit-baslangic",
@@ -41,7 +44,7 @@ export const guideSections = [
     id: "mac-saatleri",
     title: "Maç saatleri",
     icon: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2",
-    description: `Her takım ${MATCH_INTERVAL_DAYS} günlük turda bir maç oynar. Maçlar Türkiye saatiyle ${MATCH_WINDOWS_TEXT} arasında başlar; maçının saatini fikstürde görürsün. Kadro ve taktik maçın başlama saatinde kilitlenir, seçimlerini bu saatten önce kaydet. Maç başladıktan sonra verdiğin talimatlar ve oyuncu değişiklikleri bir sonraki maç parçasında uygulanır.`,
+    description: `Her takım ${MATCH_INTERVAL_DAYS} günlük turda bir maç oynar. Maçlar Türkiye saatiyle ${MATCH_WINDOWS_TEXT} arasında başlar; maçının saatini fikstürde görürsün. Kadro ve taktik maçın başlama saatinde kilitlenir, seçimlerini bu saatten önce kaydet. Maç iki yarı oynanır. ${HALF_TIME_BREAK_MINUTES} dakikalık devre arasında takım talimatlarını ve oyuncu değişikliklerini kaydedebilirsin; bunlar ikinci yarı başlarken uygulanır.`,
   },
   {
     id: "taktikler",

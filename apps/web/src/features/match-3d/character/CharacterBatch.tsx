@@ -8,13 +8,14 @@ import { DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Vector3, t
 import type { FigureActor, FigurePlacement } from "../figure/batches";
 import { shadowGeometry } from "../figure/geometry";
 import { usePlayerMeshQuality } from "../scene/PlayerMeshes";
-import { characterConfigFor, type CharacterRole } from "./config";
+import { characterConfigFor, NEUTRAL_BODY, type CharacterRole } from "./config";
 import { characterGeometry, colorsFor, createCharacter, type Character } from "./factory";
 import { applyCharacterAnimation, applyPreviewPose, type CharacterAnimation } from "./animation-controller";
 import type { FootPlants } from "./foot-lock";
 import type { Lod } from "./base-mesh";
 import { CharacterLODManager, shouldAnimateCharacter } from "./lod-manager";
 import { assignPaletteRow, createPaletteAtlas } from "./palette-atlas";
+import { createKitMarks } from "./kit-marks";
 import { DIM } from "./dims";
 import { CHARACTER_CALL_BUDGET } from "../quality/character-budget";
 
@@ -25,7 +26,7 @@ export interface CharacterPlacement extends FigurePlacement {
 }
 
 const ROLE: Record<FigureActor["role"], CharacterRole> = { player: "player", goalkeeper: "goalkeeper", referee: "referee" };
-export type CharacterActor = FigureActor & { characterRole?: CharacterRole; seated?: boolean };
+export type CharacterActor = FigureActor & { characterRole?: CharacterRole; seated?: boolean; pattern?: "solid" | "vertical_stripes"; neutralBody?: boolean };
 
 export function CharacterBatch({ actors, readPlacements, adaptive = false }: {
   actors: readonly CharacterActor[];
@@ -57,14 +58,16 @@ export function CharacterBatch({ actors, readPlacements, adaptive = false }: {
     const lod = lowQuality ? 1 : 0;
     const configs = actors.map((actor) => characterConfigFor({
         id: actor.id, number: actor.number, role: actor.characterRole ?? ROLE[actor.role],
-        kit: { primary: actor.color || theme.charcoal, secondary: actor.secondary || theme.charcoal },
+        kit: { primary: actor.color || theme.charcoal, secondary: actor.secondary || theme.charcoal, pattern: actor.pattern },
     }));
-    const { material, atlas } = createPaletteAtlas(configs.map((config) => colorsFor(config, theme)));
+    const marks = createKitMarks(configs);
+    const { material, atlas } = createPaletteAtlas(configs.map((config) => colorsFor(config, theme)), marks);
     let before = 0;
     const measureBefore = (renderer: ReturnType<typeof get>["gl"]) => { before = renderer.info.render.calls; };
     const measureMain = (renderer: ReturnType<typeof get>["gl"]) => { calls.current.main += renderer.info.render.calls - before; };
     const measureShadow = (renderer: ReturnType<typeof get>["gl"]) => { calls.current.shadows += renderer.info.render.calls - before; };
     const next = configs.map((config, index) => {
+      if (actors[index]?.neutralBody) config.body = NEUTRAL_BODY;
       const character = createCharacter(config, lod, material);
       assignPaletteRow(character.mesh.skeleton, index);
       character.mesh.castShadow = !lowQuality;
@@ -112,6 +115,7 @@ export function CharacterBatch({ actors, readPlacements, adaptive = false }: {
       shadow.current = null;
       material.dispose();
       atlas.dispose();
+      marks.dispose();
       if (adaptive) {
         scene.onAfterRender = afterRender;
         delete gl.domElement.dataset.characterDrawCalls;

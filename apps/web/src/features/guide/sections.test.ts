@@ -15,6 +15,11 @@ describe("Nasıl oynanır rehberi", () => {
     expect(section("mac-saatleri")).not.toMatch(/dakika önce kilitlenir/);
   });
 
+  it("maç içi değişikliklerin yalnızca devre arasında yapıldığını anlatır (GEL-14)", () => {
+    expect(section("mac-saatleri")).toContain("3 dakikalık devre arasında");
+    expect(section("mac-saatleri")).not.toMatch(/maç parçası/);
+  });
+
   it("dünyaya yalnızca sezon başında katılındığını anlatır", () => {
     expect(section("dunya-ve-ligler")).toContain("yalnızca sezon başında");
     expect(section("dunya-ve-ligler")).toContain("bekleme listesine");

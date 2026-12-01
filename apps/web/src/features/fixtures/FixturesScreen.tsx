@@ -36,19 +36,19 @@ function MatchRow({
   clubs,
   userClubId,
   showRound,
+  href,
 }: {
   fixture: Fixture;
   clubs: Map<string, FixtureClub>;
   userClubId: string | undefined;
   showRound?: boolean;
+  /** Sunucu maçında izleme/devre arası/rapor sayfası; demo maçta yok. */
+  href?: string;
 }) {
   const isUser = fixture.homeClubId === userClubId || fixture.awayClubId === userClubId;
   const outcome = userClubId && isUser ? outcomeFor(fixture, userClubId) : null;
-  return (
-    <li
-      aria-current={isUser ? "true" : undefined}
-      className={`rounded-xl border px-3 py-2.5 ${isUser ? "border-brand-lime/50 bg-brand-green/30" : "border-brand-green/40 bg-brand-deep/30"}`}
-    >
+  const content = (
+    <>
       <p className="mb-1.5 flex items-center justify-between text-xs text-brand-silver/80">
         <time dateTime={fixture.kickoffAt}>
           {showRound ? `${fixture.round}. hafta · ` : ""}{formatKickoffTr(fixture.kickoffAt)}
@@ -73,12 +73,24 @@ function MatchRow({
         </span>
         <ClubSide club={clubs.get(fixture.awayClubId)} align="right" />
       </div>
+    </>
+  );
+  return (
+    <li
+      aria-current={isUser ? "true" : undefined}
+      className={`rounded-xl border ${href ? "" : "px-3 py-2.5 "}${isUser ? "border-brand-lime/50 bg-brand-green/30" : "border-brand-green/40 bg-brand-deep/30"}`}
+    >
+      {href ? (
+        <Link href={href} className="block rounded-xl px-3 py-2.5 hover:bg-brand-green/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-lime">
+          {content}
+        </Link>
+      ) : content}
     </li>
   );
 }
 
 export function FixturesScreen({ remoteSchedule }: { remoteSchedule: RemoteSchedule | null }) {
-  return remoteSchedule ? <FixtureBoard schedule={remoteSchedule} /> : <DemoFixtures />;
+  return remoteSchedule ? <FixtureBoard schedule={remoteSchedule} linkMatches /> : <DemoFixtures />;
 }
 
 function DemoFixtures() {
@@ -138,7 +150,12 @@ function NextMatchCountdown({ fixtures }: { fixtures: readonly Fixture[] }) {
   );
 }
 
-function FixtureBoard({ schedule, playNextRound }: { schedule: RemoteSchedule; playNextRound?: () => void }) {
+function FixtureBoard({ schedule, playNextRound, linkMatches = false }: {
+  schedule: RemoteSchedule;
+  playNextRound?: () => void;
+  /** Sunucu maçları canlı izleme sayfasına bağlanır (devre arası paneli orada). */
+  linkMatches?: boolean;
+}) {
   const [view, setView] = useState<View>("round");
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const { season, rounds, nextRound, fixtures } = schedule;
@@ -248,7 +265,14 @@ function FixtureBoard({ schedule, playNextRound }: { schedule: RemoteSchedule; p
       )}
       <ul className="space-y-2">
         {list.map((f) => (
-          <MatchRow key={f.id} fixture={f} clubs={clubs} userClubId={userClubId} showRound={view !== "round"} />
+          <MatchRow
+            key={f.id}
+            fixture={f}
+            clubs={clubs}
+            userClubId={userClubId}
+            showRound={view !== "round"}
+            href={linkMatches ? `/mac/${encodeURIComponent(f.id)}/canli` : undefined}
+          />
         ))}
       </ul>
     </div>

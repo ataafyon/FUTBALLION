@@ -31,7 +31,7 @@ describe("taktik ekranının kulübü", () => {
     expect(context?.clubId).toBe("oldest-club");
     expect(calls).toEqual([
       ["from", ["clubs"]],
-      ["select", ["id"]],
+      ["select", ["id, facilities"]],
       ["eq", ["manager_id", "manager"]],
       ["order", ["created_at"]],
       ["order", ["id"]],

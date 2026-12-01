@@ -2,5 +2,5 @@
 export function developmentExpectation(age: number) {
   if (age <= 21) return "Hızlı";
   if (age <= 29) return "Orta";
-  return "Yok";
+  return "Yavaş";
 }
