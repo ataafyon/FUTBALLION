@@ -218,6 +218,18 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["profiles"]["Row"]>;
         Relationships: [];
       };
+      push_subscriptions: {
+        Row: { id: number; user_id: string; endpoint: string; p256dh: string; auth: string; created_at: string };
+        Insert: { endpoint: string; p256dh: string; auth: string; user_id?: string };
+        Update: never;
+        Relationships: [];
+      };
+      notification_settings: {
+        Row: { user_id: string; disabled_types: string[]; quiet_start: number; quiet_end: number };
+        Insert: { user_id?: string; disabled_types?: string[]; quiet_start?: number; quiet_end?: number };
+        Update: { disabled_types?: string[]; quiet_start?: number; quiet_end?: number; updated_at?: string };
+        Relationships: [];
+      };
       tactics: {
         Row: {
           club_id: string;
