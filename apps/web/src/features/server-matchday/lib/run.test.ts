@@ -135,6 +135,20 @@ describe("Sunucu maç günü", () => {
     expect(resolveMatchTactic(home.id, home.players, tactic)).toBeUndefined();
   });
 
+  it("satılan ilk 11 oyuncusunu yedekle değiştirir ve satılan yedeği çıkarır", () => {
+    const sold = new Set([keeper.id, savedTactic.substitutes.at(-1)!]);
+    const players = home.players.filter(({ id }) => !sold.has(id));
+    const tactic = resolveMatchTactic(home.id, players, savedTactic, new Set(), sold);
+    expect(tactic).toMatchObject({
+      formation: savedTactic.formation,
+      instructions: savedTactic.instructions,
+      startingEleven: [reserveKeeper.id, ...savedTactic.startingEleven.slice(1)],
+      substitutes: savedTactic.substitutes.filter((id) => id !== reserveKeeper.id && !sold.has(id)),
+    });
+    expect(resolveMatchTactic(home.id, players, { ...savedTactic, substitutes: [] }, new Set(), sold))
+      .toMatchObject({ formation: savedTactic.formation, startingEleven: [undefined, ...savedTactic.startingEleven.slice(1)] });
+  });
+
   it("sakat ve cezalı oyuncuları yerine en uygun yedeklerle değiştirir", () => {
     const [injured, suspended] = savedTactic.startingEleven;
     const [injuredReserve, firstReserve, secondReserve, unusedReserve] = savedTactic.substitutes;
