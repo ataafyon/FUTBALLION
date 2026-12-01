@@ -5,8 +5,11 @@ import type { Fixture } from "@futballion/shared";
 /** Europe/Istanbul sabit UTC+3 (yaz saati uygulaması yok). */
 export const ISTANBUL_UTC_OFFSET_HOURS = 3;
 
-/** Öneri (GAME_DESIGN §5): kadro ve taktik maça bu kadar dakika kala kilitlenir. */
-export const LINEUP_LOCK_MINUTES = 5;
+/**
+ * GAME_DESIGN §5: kadro ve taktik maçın kendi başlama saatinde kilitlenir (erken kilit yok).
+ * Sunucudaki `lock_tactic_at_kickoff` tetikleyicisiyle aynı kural.
+ */
+export const LINEUP_LOCK_MINUTES = 0;
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -43,7 +46,7 @@ export function nextKickoff(fixtures: readonly Fixture[], now: Date): Fixture | 
   return best;
 }
 
-/** Maça 5 dakika (veya daha az) kaldıysa ya da maç başladıysa kadro kilitlidir. */
+/** Maçın başlama saati geldiyse (veya geçtiyse) kadro kilitlidir. */
 export function isLineupLocked(kickoffAt: Date | string, now: Date): boolean {
   return now.getTime() >= toTime(kickoffAt) - LINEUP_LOCK_MINUTES * MINUTE_MS;
 }
