@@ -119,7 +119,7 @@ export function facilityEffect(type: FacilityType, level: number): { label: stri
     case "fitnessCenter":
       return { label: "Enerji yenilenmesi", value: `+${numberFormat.format(conditionRecoveryBonus(level) * 48)} puan / 48 saat` };
     case "fanShop":
-      return { label: "Maç günü geliri", value: `${numberFormat.format(fanShopIncome(level))} oyun parası` };
+      return { label: "Maç günü geliri", value: `${numberFormat.format(fanShopIncome(level))} AS` };
     case "youthAcademy":
       levelsAboveBase(level);
       return { label: "Oyuncu yetiştirme", value: "Kurallar henüz belirlenmedi" };
