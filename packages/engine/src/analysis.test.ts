@@ -100,19 +100,6 @@ describe("maç analizi (GEL-05)", () => {
     expect([0, 1, 2, 3, 4].map(corridorOf)).toEqual(["left", "left", "center", "right", "right"]);
   });
 
-  it("rol uyumu: mevkisi dışında oynayan listelenir, yerinde oynayan listelenmez", () => {
-    // 4-4-2'de son yer forvettir; oraya doğal stoper (CB) konur.
-    const slots = FORMATION_SLOTS["4-4-2"];
-    const strikerSlot = slots.length - 1;
-    const misplaced = side("ev", { [strikerSlot]: "CB" });
-    const { analysis } = simulateMatchWithTactics(misplaced, away, 3);
-    expect(analysis!.roleFit.home).toEqual([
-      expect.objectContaining({ playerId: `ev-${strikerSlot}`, role: "CB", slotRole: slots[strikerSlot]!.role }),
-    ]);
-    expect(analysis!.roleFit.home[0]!.fit).toBeLessThan(1);
-    expect(analysis!.roleFit.away).toEqual([]);
-  });
-
   it("xT tablosu motorun taban değerlerinden: rakip kaleye yaklaştıkça artar", () => {
     expect(EXPECTED_THREAT).toHaveLength(6);
     expect(EXPECTED_THREAT[5]).toBeCloseTo(XT_BASELINE.shotQuality, 10);

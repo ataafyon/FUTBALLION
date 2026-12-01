@@ -1,6 +1,6 @@
 import type { MatchPlayer, Team, TeamInstructions } from "@futballion/shared";
 import {
-  controlShares, copyAnalysisState, createAnalysisState, finishAnalysis, recordAttack, recordControl, recordFit,
+  controlShares, copyAnalysisState, createAnalysisState, finishAnalysis, recordAttack, recordControl,
   type AnalysisState,
 } from "./analysis";
 import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
@@ -91,8 +91,6 @@ export function createMatchState(home: MatchSide, away: MatchSide, seed: number)
   const homeState = start(home);
   const awayState = start(away);
   const analysis = createAnalysisState();
-  for (const player of homeState.lineup) recordFit(analysis, "home", player, player.naturalRole);
-  for (const player of awayState.lineup) recordFit(analysis, "away", player, player.naturalRole);
   // Her çekiliş akışı sonraki parçaya kendi konumundan devam eder.
   return {
     minute: 0, home, away, homeState, awayState, analysis,
@@ -201,7 +199,6 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     side.bench.delete(incoming.id);
     side.lineup[index] = side.preparePlayer(incoming);
     side.changes++;
-    recordFit(analysis, side === homeAttack ? "home" : "away", incoming, incoming.naturalRole);
     if (!halftime) side.windows.add(minute);
     refresh(side);
     events.push({ type: "substitution", minute, teamId: side.id, playerId: outgoing.id, replacementId: incoming.id });

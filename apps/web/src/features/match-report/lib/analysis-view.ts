@@ -1,8 +1,8 @@
 // Maç raporu "Analiz" sekmesinin görüntüleme verisi (GEL-05, saf ve testli).
-// Yalnızca olgular: bölge payı, koridorlar, rol uyumu, xT. Öneri veya yorum cümlesi üretilmez.
+// Yalnızca olgular: bölge payı, koridorlar, xT. Öneri veya yorum cümlesi üretilmez.
 import {
   PITCH_BANDS, PITCH_LANES,
-  type AnalysisSide, type AttackCorridor, type MatchAnalysis, type MatchResult, type Role,
+  type AnalysisSide, type AttackCorridor, type MatchAnalysis, type MatchResult,
 } from "@futballion/shared";
 
 export const ZONE_TOP_COUNT = 3;
@@ -85,21 +85,6 @@ export function corridorRows(analysis: Pick<MatchAnalysis, "corridors">, side: A
     attacks: data[corridor].attacks,
     shots: data[corridor].shots,
     share: shares[index]!,
-  }));
-}
-
-/** "Demir (CB) ST'de %57 uyumla oynadı" — rol kısaltmalarının harf adları ince ünlüyle biter: hep 'de. */
-export function roleFitText(name: string, role: Role, slotRole: Role, fit: number): string {
-  return `${name} (${role}) ${slotRole}'de %${percent(fit)} uyumla oynadı`;
-}
-
-export function roleFitRows(
-  analysis: Pick<MatchAnalysis, "roleFit">, side: AnalysisSide, nameOf: (id: string) => string,
-) {
-  return analysis.roleFit[side].map(({ playerId, role, slotRole, fit }) => ({
-    playerId,
-    text: roleFitText(nameOf(playerId), role, slotRole, fit),
-    lostPower: 100 - percent(fit),
   }));
 }
 

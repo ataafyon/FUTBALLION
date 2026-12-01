@@ -1,7 +1,7 @@
 import type { MatchAnalysis } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
 import {
-  corridorRows, formatThreat, heatmapRows, roleFitRows, roleFitText, sidePlayerIds, strongestZones, topThreats,
+  corridorRows, formatThreat, heatmapRows, sidePlayerIds, strongestZones, topThreats,
   wholePercents, zoneName,
 } from "./analysis-view";
 
@@ -12,7 +12,6 @@ function analysis(overrides: Partial<MatchAnalysis> = {}): MatchAnalysis {
       home: { left: { attacks: 1, shots: 1 }, center: { attacks: 1, shots: 0 }, right: { attacks: 1, shots: 1 } },
       away: { left: { attacks: 0, shots: 0 }, center: { attacks: 0, shots: 0 }, right: { attacks: 0, shots: 0 } },
     },
-    roleFit: { home: [{ playerId: "demir", role: "CB", slotRole: "ST", fit: 0.57 }], away: [] },
     threat: { a: 0.05, b: 0.12, c: 0.01, d: 0.3, x: 0.2 },
     ...overrides,
   };
@@ -52,13 +51,6 @@ describe("analiz görünümü", () => {
     const rows = corridorRows(analysis(), "home");
     expect(rows.map(({ label, share, attacks, shots }) => [label, share, attacks, shots]))
       .toEqual([["Sol", 34, 1, 1], ["Merkez", 33, 1, 0], ["Sağ", 33, 1, 1]]);
-  });
-
-  it("rol uyumu cümlesi ve kaybedilen güç", () => {
-    expect(roleFitText("Demir", "CB", "ST", 0.57)).toBe("Demir (CB) ST'de %57 uyumla oynadı");
-    expect(roleFitRows(analysis(), "home", (id) => id === "demir" ? "Demir" : "?"))
-      .toEqual([{ playerId: "demir", text: "Demir (CB) ST'de %57 uyumla oynadı", lostPower: 43 }]);
-    expect(roleFitRows(analysis(), "away", () => "?")).toEqual([]);
   });
 
   it("en çok tehdit yaratan 3 oyuncu yalnızca o takımdan, büyükten küçüğe", () => {

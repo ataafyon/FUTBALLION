@@ -1,7 +1,7 @@
 // Maç raporu "Analiz" sekmesi (GEL-05). Yalnızca sahaya yansıyan olgular; öneri cümlesi yok.
 import type { AnalysisSide, MatchAnalysis } from "@futballion/shared";
 import {
-  BAND_NAMES, LANE_NAMES, corridorRows, formatThreat, heatmapRows, roleFitRows, strongestZones, topThreats,
+  BAND_NAMES, LANE_NAMES, corridorRows, formatThreat, heatmapRows, strongestZones, topThreats,
 } from "../lib/analysis-view";
 
 const panel = "rounded-2xl border border-brand-green/60 bg-brand-deep/40 p-4";
@@ -116,26 +116,6 @@ export function MatchAnalysisView({ analysis, teams, sidePlayers, nameOf }: {
       </section>
 
       <div className="grid items-start gap-4 md:grid-cols-2">
-        <section className={panel} aria-labelledby="analiz-rol">
-          <h2 id="analiz-rol" className="font-display text-xl font-bold italic">Rol uyumu</h2>
-          <p className="mt-1 text-sm">Mevkisi dışında oynayan oyuncular ve kaybedilen güç.</p>
-          {SIDES.map((side) => {
-            const fits = roleFitRows(analysis, side, nameOf);
-            return (
-              <div key={side} className="mt-3">
-                <h3 className="font-semibold">{teams[side]}</h3>
-                {fits.length === 0 ? <p className="text-sm">Bütün oyuncular kendi mevkisinde oynadı.</p> : (
-                  <ul className="mt-1 space-y-1 text-sm">
-                    {fits.map((row) => (
-                      <li key={row.playerId}>{row.text} <span className="tabular-nums">· güç kaybı %{row.lostPower}</span></li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </section>
-
         <section className={panel} aria-labelledby="analiz-tehdit">
           <h2 id="analiz-tehdit" className="font-display text-xl font-bold italic">En çok tehdit yaratanlar</h2>
           <p className="mt-1 text-sm">

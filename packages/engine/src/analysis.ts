@@ -3,7 +3,7 @@
 // olayları ve skoru değiştirmez. Öneri veya yorum üretmez; yorumu menajer yapar.
 import {
   PITCH_BANDS, PITCH_LANES, mirrorZone,
-  type AnalysisSide, type AttackCorridor, type MatchAnalysis, type Role, type Zone,
+  type AnalysisSide, type AttackCorridor, type MatchAnalysis, type Zone,
 } from "@futballion/shared";
 
 const ZONE_COUNT = PITCH_BANDS * PITCH_LANES;
@@ -32,7 +32,6 @@ export const EXPECTED_THREAT: readonly number[] = Array.from({ length: PITCH_BAN
 export const ATTACK_ORIGIN_BAND = 2;
 
 type Corridors = MatchAnalysis["corridors"];
-type FitRow = MatchAnalysis["roleFit"][AnalysisSide][number];
 
 /** Maç parçaları arasında saklanan ara toplamlar (JSON'a çevrilebilir). */
 export interface AnalysisState {
@@ -41,7 +40,6 @@ export interface AnalysisState {
   control: number[];
   corridors: Corridors;
   threat: Record<string, number>;
-  roleFit: Record<AnalysisSide, FitRow[]>;
 }
 
 function emptyCorridors(): Record<AttackCorridor, { attacks: number; shots: number }> {
@@ -54,7 +52,6 @@ export function createAnalysisState(): AnalysisState {
     control: new Array<number>(ZONE_COUNT).fill(0),
     corridors: { home: emptyCorridors(), away: emptyCorridors() },
     threat: {},
-    roleFit: { home: [], away: [] },
   };
 }
 
@@ -70,7 +67,6 @@ export function copyAnalysisState(state: AnalysisState | undefined): AnalysisSta
     control: [...state.control],
     corridors: { home: copyCorridors(state.corridors.home), away: copyCorridors(state.corridors.away) },
     threat: { ...state.threat },
-    roleFit: { home: state.roleFit.home.map((row) => ({ ...row })), away: state.roleFit.away.map((row) => ({ ...row })) },
   };
 }
 
@@ -138,31 +134,16 @@ export function recordAttack(
   }
 }
 
-/** Sahaya çıkan oyuncunun yerine uyumu. Tam uyumlular (1) listelenmez; her oyuncu bir kez yazılır. */
-export function recordFit(
-  state: AnalysisState,
-  side: AnalysisSide,
-  player: { id: string; slotRole: Role; fit: number },
-  natural: Role,
-) {
-  if (player.fit >= 1 || state.roleFit[side].some(({ playerId }) => playerId === player.id)) return;
-  state.roleFit[side].push({ playerId: player.id, role: natural, slotRole: player.slotRole, fit: player.fit });
-}
-
 function round(value: number, digits: number) {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
 }
 
 export function finishAnalysis(state: AnalysisState | undefined): MatchAnalysis {
-  const { minutes, control, corridors, threat, roleFit } = copyAnalysisState(state);
-  const byFit = (rows: FitRow[]) => rows
-    .map((row) => ({ ...row, fit: round(row.fit, 2) }))
-    .sort((a, b) => a.fit - b.fit || a.playerId.localeCompare(b.playerId, "en"));
+  const { minutes, control, corridors, threat } = copyAnalysisState(state);
   return {
     zoneControl: control.map((sum) => round(minutes === 0 ? 0.5 : sum / minutes, 3)),
     corridors,
-    roleFit: { home: byFit(roleFit.home), away: byFit(roleFit.away) },
     threat: Object.fromEntries(Object.entries(threat)
       .map(([id, value]) => [id, round(value, 4)] as const)
       .filter(([, value]) => value > 0)
