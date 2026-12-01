@@ -21,7 +21,9 @@ describe("gol tekrarı", () => {
       if (goal.kind !== "goal") return;
       goals++;
       const goalEnd = goal.t + goal.duration;
-      const celebration = script.actions[index + 1]!;
+      const ballReturn = script.actions[index + 1];
+      expect(ballReturn?.restart).toBe("goal");
+      const celebration = script.actions[index + 2]!;
       expect(celebration.kind).toBe("celebration");
       const resumeAt = celebration.t + celebration.duration;
       const startsAt = resumeAt + delay;
@@ -32,12 +34,15 @@ describe("gol tekrarı", () => {
       for (let elapsed = 0; elapsed < replayDuration; elapsed += 100) {
         const frame = frameAt(startsAt + elapsed);
         expect(frame.replayGoal).toBe(goal);
-        expect(frame.sceneTimeMs).toBe(sceneStart + elapsed / 2);
+        expect(frame.sceneTimeMs).toBeCloseTo(sceneStart + elapsed / 2, 6);
         expect(frame.liveTimeMs).toBe(frameAt(startsAt).liveTimeMs);
         expect(matchFrame(script, frame.liveTimeMs).score).toEqual(goal.score);
       }
       delay += replayDuration;
-      expect(frameAt(resumeAt + delay)).toEqual({ liveTimeMs: resumeAt, sceneTimeMs: resumeAt });
+      const resumed = frameAt(resumeAt + delay);
+      expect(resumed.replayGoal).toBeUndefined();
+      expect(resumed.liveTimeMs).toBeCloseTo(resumeAt, 6);
+      expect(resumed.sceneTimeMs).toBe(resumed.liveTimeMs);
     });
     expect(goals).toBe(result.homeGoals + result.awayGoals);
     expect(matchFrame(script, frameAt(script.durationMs + delay).liveTimeMs).score)
@@ -62,7 +67,8 @@ describe("gol tekrarı", () => {
   });
 
   it("canlı yayında gol sevinci sunucudan gelene kadar tekrar eklemez", () => {
-    const frameAt = createCameraTimeline({ ...DEMO_SCRIPT, actions: [goal] }, { waitForCelebration: true });
+    const ballReturn = { ...goal, kind: "dribble", restart: "goal", t: goalEnd, duration: 2300 } as const;
+    const frameAt = createCameraTimeline({ ...DEMO_SCRIPT, actions: [goal, ballReturn] }, { waitForCelebration: true });
     expect(frameAt(goalEnd + 500)).toEqual({ liveTimeMs: goalEnd + 500, sceneTimeMs: goalEnd + 500 });
   });
 

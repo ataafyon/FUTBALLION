@@ -23,7 +23,9 @@ export function createCameraTimeline(script: MatchScript, {
     if (goal.kind !== "goal") return [];
     const goalEnd = Math.min(script.durationMs, goal.t + goal.duration);
     const next = script.actions[index + 1];
-    const celebration = next?.kind === "celebration" ? next : undefined;
+    // Gol sevincinden önce top santraya dönebilir.
+    const afterReturn = next?.restart === "goal" ? script.actions[index + 2] : next;
+    const celebration = afterReturn?.kind === "celebration" ? afterReturn : undefined;
     // Canlı senaryoda gol sevinci bir sonraki sunucu güncellemesinde gelebilir.
     if (!celebration && waitForCelebration) return [];
     const resumeAt = Math.min(script.durationMs, celebration ? celebration.t + celebration.duration : goalEnd);
