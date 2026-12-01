@@ -76,7 +76,7 @@ it.each(seeds)("Kaleci teması ve çelme sonrası top yolu tutarlıdır (tohum %
       expect(positionsAt(script, save.t + save.duration / 2).ball).toEqual(frame.ball);
     } else {
       expect(next.actor).toBe(save.target);
-      expect(next.kind).toBe(save.ball!.to.x === 0 || save.ball!.to.x === 105 ? "corner" : "interception");
+      expect(next.kind).toBe(save.ball!.to.x < 0 || save.ball!.to.x > 105 ? "corner" : "interception");
     }
   }
   for (const action of script.actions) {
