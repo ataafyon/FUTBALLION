@@ -9,6 +9,8 @@ import { MatchAudio } from "../match-3d/audio/MatchAudio";
 import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useQualityPreference } from "./useQualityPreference";
+import { usePlayerLabelPreference } from "./usePlayerLabelPreference";
+import { LABEL_MODES, parseLabelMode } from "./lib/labels";
 import { matchFrame, matchTimeLabel } from "./lib/clock";
 import { goalBannerAt, minuteLabel, scoreAt, timelineAt } from "./lib/scoreboard";
 import { ARROW_STEP_MS, keyCommand, nextMomentTarget, rewindTarget } from "./lib/timeline";
@@ -46,6 +48,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
   const clockLabel = matchTimeLabel(frame);
   const [mode, setMode] = useState<CameraMode>("broadcast");
   const quality = useQualityPreference();
+  const labels = usePlayerLabelPreference();
   const using3D = quality.preference !== "2d";
   const [showPhoneHint, setShowPhoneHint] = useState(true);
   const [showFps, setShowFps] = useState(false);
@@ -106,7 +109,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
-        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} labelMode={labels.mode} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
@@ -168,6 +171,15 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
             <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
               <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
               {using3D && <CameraModeSelector mode={mode} onChange={setMode} />}
+              {using3D && (
+                <label className="grid gap-1 font-display text-brand-silver">
+                  Oyuncu adları
+                  <select className="min-h-11 rounded-md border border-brand-green bg-brand-charcoal px-2 text-brand-silver"
+                    value={labels.mode} onChange={(event) => labels.setMode(parseLabelMode(event.currentTarget.value))}>
+                    {LABEL_MODES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+              )}
               {using3D && (
                 <label className="flex items-center gap-2 font-display text-brand-silver">
                   <input type="checkbox" className="accent-brand-lime" checked={showFps} onChange={(event) => setShowFps(event.currentTarget.checked)} />
