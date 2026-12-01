@@ -1,9 +1,9 @@
 import { applyTraining, type TrainingOptions } from "@futballion/training";
-import type { Player } from "@futballion/shared";
+import { energyAt, type Player } from "@futballion/shared";
 import { createRng } from "@futballion/engine";
 
 export type TrainingPlan = Pick<TrainingOptions, "focus" | "intensity">;
-export type TrainingPlayer = Pick<Player, "id" | "age" | "attributes" | "condition">;
+export type TrainingPlayer = Pick<Player, "id" | "age" | "attributes" | "condition" | "conditionUpdatedAt">;
 
 export const DEFAULT_TRAINING_PLAN: Readonly<TrainingPlan> = {
   focus: "attack",
@@ -24,10 +24,11 @@ export function calculateTrainingUpdates(
   trainingGroundLevel: number,
   sessionId: string,
   session?: TrainingOptions["session"],
+  recovery?: { at: string; hourlyBonus: number },
 ) {
   return players.map((player) => {
     const seed = trainingSeed(sessionId, player.id);
-    const { attributes, condition, injuryRisk } = applyTraining(player, {
+    const { attributes, condition, injuryRisk } = applyTraining(recovery ? { ...player, condition: energyAt(player, recovery.at, recovery.hourlyBonus) } : player, {
       ...plan,
       trainingGroundLevel,
       minutesPlayed: 0,
@@ -36,7 +37,8 @@ export function calculateTrainingUpdates(
     });
     return {
       id: player.id, age: player.age, previous_attributes: player.attributes,
-      previous_condition: player.condition, attributes, condition,
+      previous_condition: player.condition, previous_condition_updated_at: player.conditionUpdatedAt,
+      attributes, condition: recovery ? condition : Math.round(condition),
       injured: createRng(seed ^ 0x9e3779b9)() < injuryRisk,
     };
   });

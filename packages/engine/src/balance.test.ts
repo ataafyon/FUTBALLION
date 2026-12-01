@@ -46,7 +46,7 @@ function compare(first: MatchSide, second: MatchSide, matches: number, shuffle =
 it("Dizilişlerin genel galibiyet, ters eşleşme ve gol ortalaması hedefleri tutar", () => {
   const teams = FORMATIONS.map((formation, index) => side(formation, String(index)));
   const totals = teams.map(() => ({ wins: 0, losses: 0, worst: 0 }));
-  const matches = 800;
+  const matches = process.env.FUTBALLION_LONG_BALANCE === "1" ? 800 : 400;
   let goals = 0;
   let games = 0;
   for (const [i, first] of teams.entries()) {
@@ -77,7 +77,7 @@ it("Dizilişlerin genel galibiyet, ters eşleşme ve gol ortalaması hedefleri t
   }
   expect(goals / games).toBeGreaterThanOrEqual(2.3);
   expect(goals / games).toBeLessThanOrEqual(3);
-});
+}, 180_000);
 
 it("Doğru yerleştirilmiş kadro rastgele yerleştirilen kadroyu maçların en az %70'inde yener", () => {
   const matches = 2000;

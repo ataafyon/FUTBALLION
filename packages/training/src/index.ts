@@ -4,6 +4,10 @@ import {
   ATTRIBUTE_MIN,
   FACILITY_MAX_LEVEL,
   FACILITY_MIN_LEVEL,
+  clampEnergy,
+  fatigueMultiplier,
+  growthMultiplier,
+  injuryMultiplier,
   type AttributeGroup,
   type Player,
   type PlayerAttributes,
@@ -31,15 +35,11 @@ export interface TrainingResult {
 }
 
 const TRAINING_BALANCE = {
-  age: {
-    young: { through: 21, growth: 0.2 },
-    adult: { through: 29, growth: 0.1 },
-    veteran: { decline: 0.06, declinePerYear: 0.005 },
-  },
+  baseGrowth: 0.1,
   intensity: {
-    low: { growthMultiplier: 0.75, conditionCost: 3, injuryRisk: 0.005 },
-    medium: { growthMultiplier: 1, conditionCost: 6, injuryRisk: 0.015 },
-    high: { growthMultiplier: 1.25, conditionCost: 10, injuryRisk: 0.03 },
+    low: { growthMultiplier: 0.75, costMultiplier: 0.6, injuryRisk: 0.005 },
+    medium: { growthMultiplier: 1, costMultiplier: 1, injuryRisk: 0.015 },
+    high: { growthMultiplier: 1.25, costMultiplier: 1.5, injuryRisk: 0.03 },
   },
   focusMultiplier: 1.25,
   // Tesis ekranındaki değerle aynı olmalı: @futballion/facilities trainingGround.growthPerLevel.
@@ -47,11 +47,14 @@ const TRAINING_BALANCE = {
   fullMatchMinutes: 90,
   fullMatchGrowthBonus: 0.25,
   growthVariation: 0.1,
-  fatigueRiskMultiplier: 1,
 };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+export function trainingEnergyCost(duration: number, intensity: TrainingIntensity, age: number): number {
+  return (8 + (duration - 90) / 10) * TRAINING_BALANCE.intensity[intensity].costMultiplier * fatigueMultiplier(age);
 }
 
 export function applyTraining(
@@ -67,27 +70,21 @@ export function applyTraining(
   const variation = 1 + (random() * 2 - 1) * balance.growthVariation;
   const durationScale = options.session ? options.session.duration / 90 : 1;
   const growthScale = options.session ? durationScale * (options.session.second ? 0.25 : 0.5) : 1;
-  const fatigueScale = options.session?.second ? 1.5 : 1;
-
-  const { young, adult, veteran } = balance.age;
-  const baseGrowth = player.age <= young.through ? young.growth : adult.growth;
-  const growth = baseGrowth * intensity.growthMultiplier
+  const growth = balance.baseGrowth * growthMultiplier(player.age) * intensity.growthMultiplier
     * (1 + (groundLevel - FACILITY_MIN_LEVEL) * balance.growthPerFacilityLevel)
     * (1 + matchShare * balance.fullMatchGrowthBonus) * variation;
-  const decline = veteran.decline + (player.age - adult.through - 1) * veteran.declinePerYear;
 
   // Küsuratlı değişimler oturumlar arasında birikir.
   const attributes = { ...player.attributes };
   for (const group of Object.values(ATTRIBUTE_GROUPS)) {
     const focusMultiplier = group === ATTRIBUTE_GROUPS[options.focus] ? balance.focusMultiplier : 1;
-    const change = (player.age <= adult.through ? growth * focusMultiplier : -decline) * growthScale;
+    const change = growth * focusMultiplier * growthScale;
     for (const attribute of group.attributes) {
       attributes[attribute] = clamp(attributes[attribute] + change, ATTRIBUTE_MIN, ATTRIBUTE_MAX);
     }
   }
 
-  const condition = clamp(player.condition - Math.round(intensity.conditionCost * durationScale * fatigueScale), 0, 100);
-  const fatigue = 1 - condition / 100;
-  const injuryRisk = clamp(intensity.injuryRisk * durationScale * fatigueScale * (1 + fatigue * balance.fatigueRiskMultiplier), 0, 1);
+  const condition = clampEnergy(player.condition - trainingEnergyCost(options.session?.duration ?? 90, options.intensity, player.age));
+  const injuryRisk = clamp(intensity.injuryRisk * durationScale * injuryMultiplier(condition, player.age), 0, 1);
   return { attributes, condition, injuryRisk };
 }
