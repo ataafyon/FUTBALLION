@@ -56,7 +56,8 @@ it("500 seed için maç sonuçlarını ve olay sırasını birebir korur", async
     const restored = JSON.parse(JSON.stringify(firstHalf.nextState)) as MatchState;
     const secondHalf = simulateHalf(restored);
     expect(finishMatch(secondHalf.nextState, [...firstHalf.events, ...secondHalf.events])).toEqual(result);
-    const { playerMinutes: _minutes, substitutes: _bench, ...legacyResult } = result;
+    // GEL-05: analiz alanı eklenmesi eski sonuçları (skor, olaylar) değiştirmez.
+    const { playerMinutes: _minutes, substitutes: _bench, analysis: _analysis, ...legacyResult } = result;
     return JSON.stringify(legacyResult, (_, value: unknown) => value === undefined ? { undefined: true } : value);
   });
   await expect(results.join("\n") + "\n").toMatchFileSnapshot("./match-results.jsonl");

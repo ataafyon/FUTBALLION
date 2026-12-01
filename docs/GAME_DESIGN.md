@@ -135,6 +135,14 @@ Her taktik seçiminin motorda ölçülebilir bir etkisi ve bir bedeli olmalıdı
 - Bölge gücü bir toplamdır: boş bırakılan bölge zayıftır.
 - İlk 11'in 1. yeri her zaman bir kalecidir.
 
+**Maç analizi — Kesin** (GEL-05, #308)
+- Motor her maçta sonuca isteğe bağlı bir `analysis` alanı ekler. Bu alan rastgele sayı çekmez; skor, olaylar ve golden sonuçlar değişmez. Maç yarılara veya parçalara bölünse de analiz aynı çıkar.
+- **Bölge hakimiyeti:** Her dakika, iki takımın aynı fiziksel bölgedeki hücum + savunma gücünden ev sahibinin payı hesaplanır. 30 bölge için maç ortalaması saklanır.
+- **Atak koridorları:** Açık oyun ataklarının sol (koridor 1–2), merkez (3) ve sağdan (4–5) dağılımı ve kaçının şutla bittiği. Taraf, atak yapan takımın bakışıyladır. Duran toplar sayılmaz.
+- **Rol uyumu:** Mevkisi dışında oynayan (uyum < 1) oyuncular; doğal rolü, oynadığı yer ve uyumu.
+- **Beklenen tehdit (xT):** Fikir Karun Singh'e aittir (2018); değerler dış bir veri setinden değil, bu motordan türetilir, lisans gerekmez. 50 puanlık iki takımda bir şerit ilerleme olasılığı 0,86, rakip ceza sahasındaki şutun gol olasılığı 0,159'dur. Buna göre şerit `b`'de (0 = kendi kalesi, 5 = rakip ceza sahası) xT = 0,159 × 0,86^(5 − b). Açık oyun atağı orta sahadan (şerit 2) başlar. Topun ulaştığı şeridin xT artışı, o bölgede hücum etkisi olan oyunculara etkileri oranında paylaştırılır.
+- **Adil oyun:** Analiz yalnızca maç yayını bittikten sonra raporda görünür ve herkese aynı ayrıntıda gösterilir. Rakibin taktik ayarları gösterilmez; yalnızca sahaya yansıyan sonuçlar gösterilir. Öneri veya yorum cümlesi üretilmez; yorumu menajer yapar.
+
 ## 10. Tesisler — Kesin: tesis yönetimi var
 Her kulüp tüm tesislere **seviye 1** ile başlar. Herkes eşittir.
 
