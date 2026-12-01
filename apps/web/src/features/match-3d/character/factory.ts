@@ -1,6 +1,6 @@
 // CharacterFactory: yapılandırmadan karakter üretir. Geometri LOD başına bir kez üretilir ve paylaşılır;
-// her karakterin yalnızca kendi iskeleti vardır. Malzeme forma renklerine göre paylaşılır.
-import { SkinnedMesh, type BufferGeometry } from "three";
+// her karakterin kendi iskeleti vardır. Maç grubu ortak atlas malzemesini sağlar.
+import { MeshStandardMaterial, SkinnedMesh, type BufferGeometry } from "three";
 import { buildBaseGeometry, type Lod } from "./base-mesh";
 import type { CharacterConfiguration } from "./config";
 import { applyBody } from "./customize";
@@ -25,11 +25,11 @@ export function colorsFor(config: CharacterConfiguration, theme: { charcoal: str
   const referee = role === "referee" || role === "assistantReferee";
   return {
     body: body.bodyColor,
-    shirt: referee ? theme.charcoal : kit.primary,
-    shorts: referee ? theme.charcoal : kit.secondary,
-    socks: referee ? theme.charcoal : kit.primary,
-    boots: theme.charcoal,
-    hands: role === "goalkeeper" ? theme.silver : undefined,
+    shirt: referee ? "#d7ff16" : role === "coach" ? theme.charcoal : role === "substitute" ? kit.secondary : kit.primary,
+    shorts: referee || role === "coach" ? theme.charcoal : kit.secondary,
+    socks: role === "coach" ? theme.charcoal : referee ? theme.charcoal : role === "goalkeeper" ? kit.primary : kit.secondary,
+    boots: referee ? theme.charcoal : "#f4f4ef",
+    hands: role === "goalkeeper" ? "#f8b361" : undefined,
   };
 }
 
@@ -38,15 +38,15 @@ export interface Character {
   bones: Bones;
 }
 
-export function createCharacter(config: CharacterConfiguration, lod: Lod, colors: CharacterColors): Character {
+export function createCharacter(config: CharacterConfiguration, lod: Lod, colors: CharacterColors | MeshStandardMaterial): Character {
   const { bones, skeleton, root } = createRig();
-  const mesh = new SkinnedMesh(characterGeometry(lod), characterMaterial(colors));
+  const mesh = new SkinnedMesh(characterGeometry(lod), colors instanceof MeshStandardMaterial ? colors : characterMaterial(colors));
   mesh.name = `karakter-${config.id}`;
   mesh.add(root);
   // Bağlama nötr iskeletle yapılır; gövde ölçüleri sonra kemiklere uygulanır.
   mesh.bind(skeleton);
   applyBody(bones, config.body);
-  // Kemik hareketiyle sınır kutusu değişir; ekran dışı kesme K-4'te (#355) LOD yöneticisiyle gelecek.
+  // Maç grubu, hareketli kemikleri kapsayan sınırla görünürlüğü hesaplar.
   mesh.frustumCulled = false;
   return { mesh, bones };
 }

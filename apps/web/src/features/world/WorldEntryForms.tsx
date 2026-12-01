@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { ensureFairplayDevice } from "../auth/lib/fairplay-device";
 import { loadClub } from "../team-builder/lib/storage";
 import { createWorld, joinWorld, leaveWaitlist, type WorldActionResult } from "./lib/actions";
 import { buildJoinPayload } from "./lib/payload";
@@ -39,6 +40,7 @@ export function WorldEntryForms() {
     const club = loadClub();
     if (!club) return { error: "Katılmak için önce kulübünü kur." };
     try {
+      ensureFairplayDevice();
       return await joinWorld(String(form.get("code") ?? ""), buildJoinPayload(club));
     } catch {
       return { error: "Katılım tamamlanamadı. Kulüp kaydını ve bağlantını kontrol et." };

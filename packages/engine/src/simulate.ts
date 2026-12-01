@@ -1,4 +1,5 @@
-import type { MatchPlayer, Team, TeamInstructions } from "@futballion/shared";
+import { clampEnergy, energyPerformance, matchEnergyCost, type MatchPlayer, type Team, type TeamInstructions } from "@futballion/shared";
+import { isCriticalMoment } from "./critical-moment";
 import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
 import { attackAccess, pitchStrength, playOpenAttack, preparePitchPlayer, slotPlayer, slotPlayers } from "./pitch";
 import { resumeRng } from "./rng";
@@ -39,8 +40,8 @@ export function simulateMatch(home: SimulationTeam, away: SimulationTeam, seed: 
   return simulateMatchWithTactics({ team: home }, { team: away }, seed);
 }
 
-export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed: number): SimulationResult {
-  const { events, nextState } = simulateSpan(createMatchState(home, away, seed), {}, {}, 90);
+export function simulateMatchWithTactics(home: MatchSide, away: MatchSide, seed: number, derby = false): SimulationResult {
+  const { events, nextState } = simulateSpan(createMatchState(home, away, seed, derby), {}, {}, 90);
   return finishMatch(nextState, events);
 }
 
@@ -65,6 +66,7 @@ export interface MatchState {
   homeState: SideState;
   awayState: SideState;
   random: { cursor: number }[];
+  derby?: boolean;
 }
 
 export interface SegmentIntervention {
@@ -72,7 +74,7 @@ export interface SegmentIntervention {
   substitutions?: { outgoingId: string; incomingId: string }[];
 }
 
-export function createMatchState(home: MatchSide, away: MatchSide, seed: number): MatchState {
+export function createMatchState(home: MatchSide, away: MatchSide, seed: number, derby = false): MatchState {
   function start({ team, formation = "4-4-2" }: MatchSide): SideState {
     const lineup = slotPlayers(team.lineup, formation);
     return {
@@ -84,7 +86,7 @@ export function createMatchState(home: MatchSide, away: MatchSide, seed: number)
   }
   // Her çekiliş akışı sonraki parçaya kendi konumundan devam eder.
   return {
-    minute: 0, home, away, homeState: start(home), awayState: start(away),
+    minute: 0, home, away, derby, homeState: start(home), awayState: start(away),
     random: [seed, seed ^ 0x9e3779b9, seed ^ 0x85ebca6b, seed ^ 0xc2b2ae35]
       .map((value) => ({ cursor: value >>> 0 })),
   };
@@ -97,6 +99,11 @@ export function simulateSegment(
     throw new RangeError("Maç parçası sıra dışında.");
   }
   return simulateSpan(state, tacticsHome, tacticsAway, segment * 15);
+}
+
+export function simulateHalf(state: MatchState, home: SegmentIntervention = {}, away: SegmentIntervention = {}) {
+  if (state.minute !== 0 && state.minute !== 45) throw new RangeError("Maç yarısı sıra dışında.");
+  return simulateSpan(state, home, away, state.minute + 45);
 }
 
 function simulateSpan(state: MatchState, changeHome: SegmentIntervention, changeAway: SegmentIntervention, end: number) {
@@ -122,12 +129,8 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     const attacksPerMinute = (ATTACKS_PER_TEAM / 90) * tempo * own.style.attacks *
       own.passing.attacks * opponent.defensiveLine.opponentAttacks;
     const lineupShare = previous.startingSize === 0 ? 1 : previous.lineup.length / previous.startingSize;
-    function preparePlayer(player: ReturnType<typeof slotPlayers>[number]) {
-      const riskAtShare = prepareIncidentRisk(player, own.pressingLevel);
-      return { ...player, original: player, pitchPlayer: preparePitchPlayer(player, own.instructions),
-        riskAtShare, risk: riskAtShare(lineupShare) };
-    }
-    const lineup = previous.lineup.map(preparePlayer);
+    const lineup = [...previous.lineup];
+    const pitching = new Map(lineup.map((player) => [player.id, preparePitchPlayer({ ...player, condition: 100 }, own.instructions)]));
     return {
       id: team.id,
       lineup,
@@ -135,10 +138,11 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
       minutes: Object.assign(Object.create(null) as Record<string, number>, previous.minutes),
       bench: new Map(previous.bench.map((player) => [player.id, player])),
       plan: team.substitutionPlan?.slice(0, 5) ?? [],
-      preparePlayer,
       changes: previous.changes,
       windows: new Set(previous.windows),
-      pitch: pitchStrength(lineup.map(({ pitchPlayer }) => pitchPlayer)),
+      pitching,
+      shape: pitchStrength([...pitching.values()]),
+      pressing: own.pressingLevel,
       booked: new Set(previous.booked),
       injuries: new Map(previous.injuries),
       startingSize: previous.startingSize,
@@ -154,9 +158,13 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
   const homeAttack = prepareAttack(home, state.homeState, HOME_ADVANTAGE, homeTactics, awayTactics);
   const awayAttack = prepareAttack(away, state.awayState, 0, awayTactics, homeTactics);
   function refresh(side: typeof homeAttack) {
-    side.pitch = pitchStrength(side.lineup.map(({ pitchPlayer }) => pitchPlayer));
     side.lineupShare = side.startingSize === 0 ? 1 : side.lineup.length / side.startingSize;
-    for (const player of side.lineup) player.risk = player.riskAtShare(side.lineupShare);
+    side.shape = pitchStrength(side.lineup.map(({ id }) => side.pitching.get(id)!));
+  }
+
+  function currentEnergy(side: typeof homeAttack, player: SlottedPlayer, minute: number): number {
+    const played = minute - (side.entered.get(player.id) ?? 0);
+    return clampEnergy((player.condition ?? 100) - matchEnergyCost(played, player.age ?? 26));
   }
 
   function recordExit(side: typeof homeAttack, id: string, minute: number) {
@@ -179,7 +187,8 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     recordExit(side, outgoing.id, elapsed);
     side.entered.set(incoming.id, elapsed);
     side.bench.delete(incoming.id);
-    side.lineup[index] = side.preparePlayer(incoming);
+    side.lineup[index] = incoming;
+    side.pitching.set(incoming.id, preparePitchPlayer({ ...incoming, condition: 100 }, side.instructions));
     side.changes++;
     if (!halftime) side.windows.add(minute);
     refresh(side);
@@ -192,7 +201,7 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
       if (minute < rule.minute || (rule.condition === "minute" && minute !== rule.minute)) continue;
       const index = side.lineup.findIndex(({ id }) => id === rule.outgoingId);
       const player = side.lineup[index];
-      if (!player || (rule.condition === "fitness" && (player.condition ?? 100) >= rule.threshold) ||
+      if (!player || (rule.condition === "fitness" && currentEnergy(side, player, minute === 46 ? 45 : minute) >= rule.threshold) ||
         (rule.condition === "leading" && side.goals <= opponent.goals)) continue;
       substitute(side, index, minute, rule.incomingId, minute === 46);
     }
@@ -204,9 +213,10 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     const roll = incidentRng();
     const severityRoll = incidentRng();
     const player = lineup[index];
-    if (!player || !(roll < player.risk.yellow)) return;
-
-    const { id: playerId, risk } = player;
+    if (!player) return;
+    const risk = prepareIncidentRisk(player, side.pressing, currentEnergy(side, player, minute))(side.lineupShare);
+    if (roll >= risk.yellow) return;
+    const playerId = player.id;
     if (roll < risk.injury) {
       const matchesOut = 1 + Math.floor(severityRoll * INCIDENT_EFFECTS.maxInjuryMatchesOut);
       side.injuries.set(playerId, matchesOut);
@@ -231,6 +241,12 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     refresh(side);
   }
 
+  function currentPitch(side: typeof homeAttack, minute: number, trailing: boolean) {
+    const power = trailing ? 1 + Math.min(3, side.lineup.filter(({ age }) => (age ?? 26) >= 30).length) * 0.01 : 1;
+    const scales = new Map(side.lineup.map((player) => [player.id, energyPerformance(currentEnergy(side, player, minute))]));
+    return pitchStrength(side.lineup.map(({ id }) => side.pitching.get(id)!), power, (id) => scales.get(id)!);
+  }
+
   function playAttack(side: typeof homeAttack, opponent: typeof homeAttack, minute: number, early: boolean) {
     // Her dakika iki takım için aynı sayıda çekiliş yapılır.
     const attackRoll = rng();
@@ -238,11 +254,14 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     const scorerRoll = rng();
     const setPiece = classifySetPiece(setPieceRng(), setPieceRng());
     const attacksPerMinute = early ? side.earlyAttacks : side.lateAttacks;
-    const access = attackAccess(side.pitch, opponent.pitch);
+    const access = attackAccess(side.shape, opponent.shape);
     if (attackRoll >= attacksPerMinute * side.lineupShare * access) return;
 
     if (setPiece) {
-      const result = resolveSetPiece(setPiece, side.lineup, opponent.lineup, setPieceRng(), setPieceRng());
+      const lineup = side.lineup.map((player) => ({ ...player, condition: currentEnergy(side, player, minute) }));
+      const defending = opponent.lineup.map((player) => ({ ...player, condition: currentEnergy(opponent, player, minute) }));
+      const result = resolveSetPiece(setPiece, lineup, defending, setPieceRng(), setPieceRng(),
+        isCriticalMoment(minute, state.derby ?? false, setPiece));
       if (!result) return;
       const { takerId, scorerId } = result;
       const zone = setPiece === "corner" ? { band: 5, lane: scorerRoll < 0.5 ? 0 : 4 } as const
@@ -259,9 +278,12 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
       return;
     }
 
-    const result = playOpenAttack(side.pitch, opponent.pitch, side.instructions, early,
+    const ownPitch = currentPitch(side, minute, side.goals < opponent.goals);
+    const rivalPitch = currentPitch(opponent, minute, opponent.goals < side.goals);
+    const result = playOpenAttack(ownPitch, rivalPitch, side.instructions, early,
       side.homeBonus + (opponent.instructions.style === "attacking" ? 0.012 :
-        opponent.instructions.style === "defensive" ? -0.012 : 0), pitchRng, goalRoll, scorerRoll);
+        opponent.instructions.style === "defensive" ? -0.012 : 0), pitchRng, goalRoll, scorerRoll, minute, state.derby,
+      { own: side.shape, rival: opponent.shape });
     if (!result) return;
     const { zone, scorerId } = result;
     if (scorerId !== undefined) {
@@ -302,7 +324,7 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
       for (const { id } of side.lineup) recordExit(side, id, end);
     }
     return {
-      lineup: side.lineup.map(({ original }) => original),
+      lineup: side.lineup,
       entered: [...side.entered], minutes: { ...side.minutes }, bench: [...side.bench.values()],
       changes: side.changes, windows: [...side.windows], booked: [...side.booked],
       injuries: [...side.injuries], startingSize: side.startingSize, goals: side.goals,
@@ -311,15 +333,20 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
 
   return {
     events,
-    nextState: { minute: end, home, away, random, homeState: snapshot(homeAttack), awayState: snapshot(awayAttack) },
+    nextState: { derby: state.derby, minute: end, home, away, random, homeState: snapshot(homeAttack), awayState: snapshot(awayAttack) },
   };
 }
 
 export function finishMatch({ home, away, homeState, awayState }: MatchState, events: SimulationEvent[]): SimulationResult {
   const bench = [...(home.team.substitutes ?? []), ...(away.team.substitutes ?? [])];
+  const playerMinutes = { ...homeState.minutes, ...awayState.minutes };
+  const playerEnergy = Object.fromEntries([...home.team.lineup, ...away.team.lineup, ...bench]
+    .flatMap((player) => player && Object.hasOwn(playerMinutes, player.id) ? [[player.id,
+      clampEnergy((player.condition ?? 100) - matchEnergyCost(playerMinutes[player.id]!, player.age ?? 26))]] : []));
 
   return {
-    playerMinutes: { ...homeState.minutes, ...awayState.minutes },
+    playerMinutes,
+    playerEnergy,
     substitutes: Object.fromEntries(bench.map(({ id, name, number }) => [id, { name, number }])),
     homeTeamId: home.team.id,
     awayTeamId: away.team.id,

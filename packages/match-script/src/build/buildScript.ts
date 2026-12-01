@@ -252,7 +252,7 @@ export function buildScript(
     if (restart) {
       // Oyuncular gol anonsu sırasında santra dizilişine dönmeye başlar.
       drafts.push({ kind: "dribble", restart, side, commentary: "", highlight: false,
-        duration: restart === "goal" ? 11_500 : 4000, score });
+        duration: restart === "goal" ? 11_100 : 4000, score });
     }
     const formation = kickoffFormation([...active.home, ...active.away], side, actor, receiver, aim);
     if (actor) expected.set(actor.id, CENTER);
@@ -350,7 +350,15 @@ export function buildScript(
       } else if (!zone && !setPiece) {
         carry(side, withinPitch({ x: position.x + (side === "home" ? 2.4 : -2.4), y: position.y }));
       } else if (metresBetween(position, strike) > 0) {
-        carry(side, strike);
+        const support = goal && metresBetween(position, strike) > 24
+          ? nearest(side, strike, finisher, true) : undefined;
+        if (support) {
+          // Uzaktan gelen atakta golcü pasla buluşur.
+          pass(side, support, at(support));
+          pass(side, finisher, strike);
+        } else {
+          carry(side, strike);
+        }
       }
     }
     const keeper = active[opponent(side)].find((player) => player.role === "GK");
@@ -447,10 +455,10 @@ export function buildScript(
             const victimSide = opponent(side);
             gain(victimSide);
             const victim = holder;
-            emit("foul", side, "Hakem faulü verdi.", 3, actor, victim);
+            emit("foul", side, "Hakem faulü verdi.", 2, actor, victim);
           }
           emit(event.type === "yellow" ? "yellow_card" : "red_card", side,
-            event.type === "yellow" ? "Hakem sarı kart gösterdi." : "Hakem kırmızı kart gösterdi.", 4, actor);
+            event.type === "yellow" ? "Hakem sarı kart gösterdi." : "Hakem kırmızı kart gösterdi.", 3, actor);
           break;
         }
         case "substitution": {

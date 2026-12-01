@@ -5,6 +5,7 @@ import {
   CLUBS_PER_LEAGUE,
   FACILITY_LABELS,
   FACILITY_MIN_LEVEL,
+  HALF_TIME_BREAK_MS,
   LEAGUES_PER_WORLD,
   MATCH_INTERVAL_DAYS,
   MATCH_WINDOWS,
@@ -24,6 +25,8 @@ function clock(minutes: number): string {
 /** Maç pencereleri (GAME_DESIGN §5): "10:00–12:00 ve 15:00–17:00". */
 export const MATCH_WINDOWS_TEXT = MATCH_WINDOWS.map(([start, end]) => `${clock(start)}–${clock(end)}`).join(" ve ");
 
+const HALF_TIME_BREAK_MINUTES = HALF_TIME_BREAK_MS / 60_000;
+
 export const guideSections = [
   {
     id: "esit-baslangic",
@@ -41,7 +44,7 @@ export const guideSections = [
     id: "mac-saatleri",
     title: "Maç saatleri",
     icon: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2",
-    description: `Her takım ${MATCH_INTERVAL_DAYS} günlük turda bir maç oynar. Maçlar Türkiye saatiyle ${MATCH_WINDOWS_TEXT} arasında başlar; maçının saatini fikstürde görürsün. Kadro ve taktik maçın başlama saatinde kilitlenir, seçimlerini bu saatten önce kaydet. Maç başladıktan sonra verdiğin talimatlar ve oyuncu değişiklikleri bir sonraki maç parçasında uygulanır.`,
+    description: `Her takım ${MATCH_INTERVAL_DAYS} günlük turda bir maç oynar. Maçlar Türkiye saatiyle ${MATCH_WINDOWS_TEXT} arasında başlar; maçının saatini fikstürde görürsün. Kadro ve taktik maçın başlama saatinde kilitlenir, seçimlerini bu saatten önce kaydet. Maç iki yarı oynanır. ${HALF_TIME_BREAK_MINUTES} dakikalık devre arasında takım talimatlarını ve oyuncu değişikliklerini kaydedebilirsin; bunlar ikinci yarı başlarken uygulanır.`,
   },
   {
     id: "taktikler",
@@ -59,13 +62,13 @@ export const guideSections = [
     id: "tesisler",
     title: "Tesisler",
     icon: "M3 21h18M5 21V10h14v11M3 10l9-6 9 6M9 21v-6h6v6",
-    description: `Her tesis ${FACILITY_MIN_LEVEL}. seviyeden başlar. ${FACILITY_LABELS.stadium} büyüdükçe bilet gelirin artar. ${FACILITY_LABELS.trainingGround} oyuncularının daha hızlı gelişmesini, fizik tedavi kliniği ise sakat oyuncuların daha çabuk iyileşmesini sağlar. Tesis geliştirmek bütçe ve inşaat süresi gerektirir.`,
+    description: `Her tesis ${FACILITY_MIN_LEVEL}. seviyeden başlar. ${FACILITY_LABELS.stadium} büyüdükçe bilet gelirin artar. ${FACILITY_LABELS.trainingGround} oyuncularının daha hızlı gelişmesini sağlar. ${FACILITY_LABELS.physioClinic} sakat oyuncuların daha çabuk iyileşmesini sağlar ve antrenmanda sakatlanma riskini azaltır. ${FACILITY_LABELS.fitnessCenter} maçtan sonra kondisyonun daha hızlı toparlanmasını sağlar. Tesis geliştirmek bütçe ve inşaat süresi gerektirir.`,
   },
   {
     id: "acik-artirma",
     title: "Açık artırma",
     icon: "M4 17 14 7m-2-4 6 6m-8-4 6 6m0-8 4 4M3 21h12m-4-7 5 5",
-    description: `Oyuncunu satışa çıkarırken başlangıç fiyatını sen belirlersin. Açık artırma ${AUCTION_DURATION_HOURS} saat sürer ve en yüksek teklifi veren kulüp kazanır. Teklifin en yüksek olduğu sürece tutar bütçende bloke edilir. Son ${AUCTION_EXTENSION_MINUTES} dakikada yeni teklif gelirse süre ${AUCTION_EXTENSION_MINUTES} dakika uzar.`,
+    description: `Oyuncunu satışa çıkarırken başlangıç fiyatını sen belirlersin. Açık artırma ${AUCTION_DURATION_HOURS} saat sürer ve en yüksek teklifi veren kulüp kazanır. Yeni teklif, en yüksek tekliften en az %5 fazla olmalıdır. Teklifin en yüksek olduğu sürece tutar bütçende bloke edilir. Son ${AUCTION_EXTENSION_MINUTES} dakikada yeni teklif gelirse süre ${AUCTION_EXTENSION_MINUTES} dakika uzar.`,
   },
   {
     id: "rozetler",

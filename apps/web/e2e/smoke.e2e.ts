@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("Ana sayfada kayıt ol bağlantısı görünür", async ({ page }) => {
+test("Ana sayfada üyelik bağlantısı görünür", async ({ page }) => {
   await page.goto("/");
 
-  const registerLink = page.getByRole("link", { name: "Kayıt ol", exact: true });
+  const registerLink = page.getByRole("link", { name: "Üye ol", exact: true });
   await expect(registerLink).toBeVisible();
   await expect(registerLink).toHaveAttribute("href", "/kayit");
 });

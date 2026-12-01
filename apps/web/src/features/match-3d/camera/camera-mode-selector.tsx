@@ -5,7 +5,9 @@ import type { CameraMode } from "./camera-path";
 const MODES: ReadonlyArray<{ mode: CameraMode; label: string }> = [
   { mode: "broadcast", label: "Yayın" },
   { mode: "overhead", label: "Kuş bakışı" },
-  { mode: "behind-player", label: "Oyuncu arkası" },
+  { mode: "tactical", label: "Taktik" },
+  { mode: "behind-goal", label: "Kale arkası" },
+  { mode: "cinematic", label: "Sinematik" },
 ];
 
 export function CameraModeSelector({ mode, onChange }: {

@@ -2,6 +2,8 @@ import "server-only";
 
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { buildLivePlayback, type Broadcast } from "./broadcast";
 import { displaySeed, prepareMatchScript } from "./script";
 
 /** Yayın başlangıcı: maç başlama saatinden sonra oynandıysa oynandığı an, değilse başlama saati. */
@@ -23,11 +25,19 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   if (error) throw error;
   if (!fixture) return null;
 
+  const rpcClient: SupabaseClient = supabase;
+  let broadcast: Broadcast | null = null;
+  if (Date.now() >= Date.parse(fixture.kickoff_at)) {
+    const live = await rpcClient.rpc("live_fixture_broadcast", { target_fixture: id });
+    if (live.error && live.error.code !== "PGRST202") throw live.error;
+    broadcast = live.data as Broadcast | null;
+  }
+
   // Maç başladıysa (sonuç sunucuda zaten hesaplandı) canlı yayın için sonucu sunucuda oku.
   let result = fixture.result;
   // Zamanlayıcı birkaç dakika gecikebilir. Yayın, maçın sunucuda oynandığı andan başlar ki seyirci baştan izlesin.
   let playedAt: string | null = null;
-  if (!result && Date.now() >= Date.parse(fixture.kickoff_at)) {
+  if (!broadcast && !result && Date.now() >= Date.parse(fixture.kickoff_at)) {
     try {
       const admin = getSupabaseAdminClient();
       const saved = await admin.from("fixtures").select("result, played_at").eq("id", fixture.id).maybeSingle();
@@ -41,7 +51,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   const clubIds = [fixture.home_club_id, fixture.away_club_id];
   const [clubs, players] = await Promise.all([
     supabase.from("clubs").select("id, name, short_name, kits, crest").in("id", clubIds),
-    result
+    result && !broadcast
       ? supabase.from("players").select("id, club_id, last_name, shirt_number, position")
         .in("club_id", clubIds).order("id")
       : { data: [], error: null },
@@ -52,7 +62,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   const away = clubs.data.find((club) => club.id === fixture.away_club_id);
   if (!home || !away) return null;
 
-  const prepared = prepareMatchScript(fixture.id, displaySeed(fixture.id), result, {
+  const teams = {
     home: {
       name: home.name, shortName: home.short_name,
       primaryColor: home.kits.home.primary, secondaryColor: home.kits.home.secondary,
@@ -61,8 +71,24 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
       name: away.name, shortName: away.short_name,
       primaryColor: away.kits.away.primary, secondaryColor: away.kits.away.secondary,
     },
-  }, players.data);
+  };
 
+  if (broadcast) {
+    const playback = buildLivePlayback(broadcast, { matchId: id, ...teams });
+    if (includeReport && broadcast.finished && !result) {
+      const saved = await supabase.from("member_fixtures").select("result").eq("id", id).single();
+      if (saved.error) throw saved.error;
+      result = saved.data.result;
+    }
+    return {
+      script: playback.script, isDemo: false, kickoffMs: playback.startAt, serverNowMs: Date.parse(broadcast.now),
+      report: includeReport && broadcast.finished && result ? { result, homeClub: home, awayClub: away } : null,
+      hasResult: broadcast.finished,
+      broadcast: broadcast.finished ? null : broadcast,
+    };
+  }
+
+  const prepared = prepareMatchScript(fixture.id, displaySeed(fixture.id), result, teams, players.data);
   const kickoffMs = broadcastStartMs(fixture.kickoff_at, playedAt);
   const serverNowMs = Date.now();
   const report = includeReport && result && serverNowMs >= kickoffMs + prepared.script.durationMs

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { SegmentIntervention } from "@futballion/engine";
-import type { Tactic } from "@futballion/shared";
+import { FACILITY_MIN_LEVEL, type Club, type Tactic } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runCompletedTraining, runLegacyTraining } from "../../server-training/lib/run";
 import { toTacticPlayer } from "../../tactics/lib/remote-tactic";
@@ -17,6 +17,7 @@ type DueFixtureRow = {
   away_club_id: string;
   seed: number;
   result: null;
+  two_halves?: boolean;
   previous: Checkpoint | null;
   home_change: SegmentIntervention | null;
   away_change: SegmentIntervention | null;
@@ -25,16 +26,18 @@ type DueFixtureRow = {
 export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
   let usesSessions = true;
   return {
-    async nextDue(now) {
-      const { data, error } = await client.rpc("next_due_matchday_segment", { cutoff: now })
+    async nextDue(now, fixtureId) {
+      const { data, error } = await client.rpc("next_due_matchday_segment", { cutoff: now, ...(fixtureId && { target_fixture: fixtureId }) })
         .maybeSingle()
         .overrideTypes<DueFixtureRow, { merge: false }>();
+      if (fixtureId && error?.code === "PGRST202") return null;
       if (error) throw error;
       if (!data) return null;
       return {
         id: data.id, leagueId: data.league_id, season: data.season, round: data.round,
         kickoffAt: data.kickoff_at, homeClubId: data.home_club_id, awayClubId: data.away_club_id,
         seed: data.seed, result: data.result,
+        twoHalves: data.two_halves,
         previous: data.previous ?? undefined,
         homeChange: data.home_change ?? undefined,
         awayChange: data.away_change ?? undefined,
@@ -54,7 +57,7 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
     },
     async loadClub(id) {
       const [club, squad, tactics] = await Promise.all([
-        client.from("clubs").select("id, name, manager_id").eq("id", id).single(),
+        client.from("clubs").select("id, name, manager_id, facilities").eq("id", id).single(),
         client.from("players").select("*").eq("club_id", id).order("id"),
         client.from("tactics").select("*")
           .eq("club_id", id).maybeSingle(),
@@ -69,20 +72,35 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         startingEleven: saved.starting_eleven, substitutes: saved.substitutes,
         ...(saved.substitution_plan !== undefined && { substitutionPlan: saved.substitution_plan }),
       } : undefined;
-      return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic };
+      const facilities = club.data.facilities as Partial<Club["facilities"]> | null;
+      const facilityLevels = {
+        physioClinic: facilities?.physioClinic?.level ?? FACILITY_MIN_LEVEL,
+        fitnessCenter: facilities?.fitnessCenter?.level ?? FACILITY_MIN_LEVEL,
+      };
+      return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic, facilityLevels };
     },
-    async saveSegment(id, segment, state, events) {
+    async saveSegment(id, segment, state, events, broadcast) {
       const { data, error } = await client.rpc("save_matchday_segment", {
         target_fixture: id, target_segment: segment, segment_state: state, segment_events: events,
+        ...(broadcast && { broadcast }),
       });
       if (error) throw error;
       return data === true;
+    },
+    async secondHalfStarted(id) {
+      const { data, error } = await client.from("fixture_segments").select("duration_ms")
+        .eq("fixture_id", id).eq("segment", 2).maybeSingle();
+      if (error?.code === "42703") return false;
+      if (error) throw error;
+      return data !== null;
     },
     async saveMatch(id, result, players) {
       const { data, error } = await client.rpc("finish_segmented_matchday", {
         target_fixture: id, match_result: result,
         player_states: players.map((player) => ({
-          id: player.id, condition: player.condition, condition_change: player.conditionChange, injury: player.injury,
+          id: player.id, condition: player.conditionUpdatedAt ? player.condition : Math.round(player.condition),
+          condition_change: player.conditionUpdatedAt ? player.conditionChange : Math.round(player.conditionChange),
+          previous_condition_updated_at: player.conditionUpdatedAt, injury: player.injury,
           suspension_matches: player.suspensionMatches, yellow_cards: player.yellowCards,
         })),
       });

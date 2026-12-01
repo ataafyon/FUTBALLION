@@ -19,6 +19,10 @@ Hiçbir hile, açık, kestirme yol veya parayla satın alınan avantaj **olamaz*
 - **Çoklu hesap ve anlaşmalı transfer yok:** bir kişi bir dünyada tek kulüp yönetir; kulüpler arası piyasa dışı (para aktarma amaçlı) transferler engellenir/işaretlenir.
 - **Satın alınabilir avantaj yok:** gerçek parayla oyun içi güç, para, hız (inşaat hızlandırma vb.) satılmaz.
 
+### Üyelik onayı — Kesin (#337)
+
+Yeni menajer kullanıcı adı ve şifreyle başvurur. Yönetici onayından sonra kendi hesabıyla giriş yapar ve yalnızca yönettiği kulüp adına işlem yapabilir. Oyun ekranları ve veritabanındaki oyuncu işlemleri üyelik onayı gerektirir. Onay, başlangıç bütçesini, kadroyu ve tesisleri etkilemez. Mevcut hesaplar onaylı kalır ve geçiş döneminde e-posta adresleriyle giriş yapabilir.
+
 ## 1. Kulüp kurma — Kesin
 - Gerçek kulüp, gerçek oyuncu ve gerçek isim/logo **yoktur**.
 - Menajer kulübün **adını** ve **kısaltmasını** girer (ör. "Yıldızspor", "YLD").
@@ -46,14 +50,19 @@ Hiçbir hile, açık, kestirme yol veya parayla satın alınan avantaj **olamaz*
   - Sonrasında sadece isim, forma numarası ve görünüm değişebilir.
 - Yeni katılan menajer kurduğu kulüple ligdeki bir **bot kulübün yerine** geçer. Öneri: başlangıçta 3. Lig.
 
-### Yaş dengesi — Öneri (testle ayarlanacak)
-Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
+### Yaş dengesi — Kesin (#371)
+Yaş seçimi stratejiktir. Ayrıntılar [karar 0009'da](decisions/0009-enerji-ve-yas.md).
 
-| Yaş | Gelişim | Deneyim | Gerileme / kariyer |
-|---|---|---|---|
-| 17–21 | Hızlı | Düşük: kritik anlarda daha çok hata | Uzun kariyer |
-| 22–29 | Orta | Orta | Dengeli |
-| 30–34 | Yok | Yüksek: moral ve takım uyumu bonusu, daha az kart | Düşüş başlar, emeklilik yakın |
+| Konu | Karar |
+|---|---|
+| Yorulma | 17 yaş ×0,88, 25–27 yaş ×1,00, 34 yaş ×1,12. Ara değerler doğrusal. |
+| Toparlanma | 17 yaş +0,55/saat, 26 yaş +0,50/saat, 34 yaş +0,45/saat. Ara değerler doğrusal. |
+| Tecrübe | Penaltı, net gol pozisyonu, son 10 dakika veya derbide 17 yaş −%6, 26 yaş %0, 34 yaş +%6 isabet veya doğru karar. Ara değerler doğrusal. |
+| Gelişim | 17–21 ×1,4, 22–29 ×1,0, 30 ve üzeri ×0,5. |
+| Gerileme | Sezon başında yaş arttığında 31 ve üzeri fiziksel özellikler 1–3 puan, 33 ve üzeri zihinsel ve teknik özellikler de 1–2 puan düşer. Miktar seed ile belirlenir. Antrenman düşüşü kısmen telafi eder. |
+| Sakatlık | Enerji 40'ın altında risk kademeli artar, 20'de ×2. 17–21 yaş −%10, 30 ve üzeri +%15. |
+| Liderlik ve kart | Gerideki takım sahadaki her 30 ve üzeri oyuncu başına %1 güç kazanır, en çok %3. 30 ve üzeri oyuncular %15 daha az kart görür. |
+| Fizik | Maçta hız ve ivme 17–21 yaşta +%4, 22–29 yaşta %0, 30 ve üzerinde −%4. |
 
 - Öneri: 35 yaşından sonra emeklilik ihtimali başlar.
 
@@ -70,7 +79,7 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 
 - Genel güç (`rating`), oyuncunun mevkisine göre özelliklerinin ağırlıklı ortalamasıdır.
 - Mevkisinde oynamayan oyuncu performans kaybı yaşar (öneri).
-- Ek durum alanları: kondisyon (0–100), moral, sakatlık, kart cezası, maaş, sözleşme.
+- Ek durum alanları: enerji (0–100), moral, sakatlık, kart cezası, maaş, sözleşme.
 
 ## 4. Dünya ve ligler — Kesin
 - Bir **dünya** = 3 lig: **1. Lig, 2. Lig, 3. Lig**. Her ligde **16 takım** var, toplam 48 kulüp.
@@ -83,12 +92,12 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - Her takım iki günlük turda bir maç oynar. Bir takımın ardışık maçları arasında en az **36 saat** vardır.
 - Türkiye saatiyle maç pencereleri **10:00–12:00** ve **15:00–17:00**. Gerekirse önce **09:00–13:00** ve **14:00–18:00**, ardından **09:00–22:00** kullanılır.
 - Başlama saatleri 15 dakikalık aralıklarla belirlenir. Bir ligde aynı blokta en fazla iki maç başlar. Daha geniş saatler de yetmezse sınır üç olur.
-- Aynı takvim tohumu aynı dağılımı verir. Sezon boyunca bir takımın sabah ve öğleden sonra maçları ile ilk ve ikinci gün maçları en fazla ikişer maç farklı olabilir. Kondisyon değişimi maç başına hesaplanır.
+- Aynı takvim tohumu aynı dağılımı verir. Sezon boyunca bir takımın sabah ve öğleden sonra maçları ile ilk ve ikinci gün maçları en fazla ikişer maç farklı olabilir. Enerji oynanan süreye ve geçen saate göre hesaplanır.
 - Yeni saatler yeni oluşturulan sezonlarda kullanılır. Mevcut fikstür kayıtları kendi saatlerinde oynanır.
 - Çift devreli lig: 16 takım → **30 hafta** → sezon yaklaşık **60 gün** sürer.
 - Maçlar sunucuda, seed ile oynanır; sonuç tekrar hesaplansa da değişmez.
 - Başlangıç kadrosu ve maç öncesi taktik her maçın kendi başlama saatinde kilitlenir.
-- Online maç altı 15 dakikalık parça halinde sunucuda hesaplanır. Başlama anından sonra takım talimatları ve oyuncu değişiklikleri bir sonraki açık parça sınırında uygulanır. Devre arası da bir sınırdır. İki takımın süresi eşittir ve yalnız yayımlanan parça olayları üyeye açılır. Ayrıntılar [karar 0007'de](decisions/0007-mac-ici-mudahale.md).
+- Online maç iki yarıda hesaplanır. Üç dakikalık devre arasında menajerler kendi takım talimatlarını ve oyuncu değişikliklerini kaydeder. 45. dakika sınırındaki değişiklikler pencere harcamaz. Olaylar üyeye oynatma zamanı geldikçe açılır. Ayrıntılar [karar 0007’de](decisions/0007-mac-ici-mudahale.md).
 - Öneri: sezon arası 4 gün.
 
 ## 6. Sezon sonu — Kesin
@@ -99,15 +108,26 @@ Yaş seçimi stratejiktir; hiçbir yaş "en iyi" olmamalı.
 - Öneri: kademeye göre para ödülü ve TV geliri.
 
 ## 7. Gelişim ve antrenman — Kesin
-- Özellikler antrenman ve maç süresiyle gelişir (yaş tablosuna göre), yaşlılıkta düşer.
-- Antrenman yoğunluğu (düşük/orta/yüksek): yükseldikçe gelişim artar, ama kondisyon düşer ve sakatlık riski artar.
+- Yaş gelişim çarpanı antrenmana uygulanır. Sezon başında yaş artınca yaş tablosundaki gerileme uygulanır.
+- Antrenman yoğunluğu (düşük/orta/yüksek): yükseldikçe gelişim artar, ancak enerji düşer ve sakatlık riski artar.
 - **Antrenman sahası** seviyesi gelişim hızını artırır (bkz. Tesisler).
 - Odak seçilebilir (hücum/savunma/fizik/zihinsel/kaleci).
 - Türkiye saatiyle 15 dakikalık adımlarda 60, 90 veya 120 dakikalık seanslar planlanır. Tüm kadro ya da seçili oyuncular katılabilir. Tek seferlik seanslar ve haftalık şablon birlikte günde en fazla iki seans oluşturur.
 - Isınma veya yayın aralığıyla kesişen seansta bulunan oyuncu maç kadrosundan düşer. Uygun yedek girer, yedek yoksa takım eksik oynar. Maç raporu bu oyuncuları gösterir.
 - Seans etkileri bitişte sunucuda bir kez işlenir. Varsayılan program günde bir orta yoğunluklu 90 dakikalık seansla önceki sezonluk gelişim düzeyini korur. İkinci seansın getirisi daha düşüktür. Ayrıntılar [karar 0008'de](decisions/0008-saatli-antrenman.md).
 
+### Enerji — Kesin (#371)
+
+| Konu | Karar |
+|---|---|
+| Performans | 100 → %100, 70 → %94, 50 → %85, 30 → %70, 0 → %55. Ara değerler yumuşak eğriyle hesaplanır. |
+| Maç tüketimi | 90 dakikada yaklaşık 25 puan. Oynanan dakikayla orantılı ve yaşa bağlı. |
+| Maç içi | Güç her dakika anlık enerjiyle hesaplanır. Yedek kendi enerjisiyle girer. |
+| Dinlenme | Saatte +0,5 temel hız. Yaş ve kondisyon merkezi hızı değiştirir. Enerji 100'ü geçmez. |
+| Antrenman | Orta yoğunlukta 60, 90 ve 120 dakika sırasıyla 5, 8 ve 11 puan. Düşük ×0,6, yüksek ×1,5. Yaş çarpanı uygulanır. |
+
 ## 8. Sakatlık ve kartlar — Kesin
+- Enerji 40'ın altında risk artar ve 20'de yaklaşık iki katına çıkar. Yaş riski 17–21 için %10 azaltır, 30 ve üzeri için %15 artırır. 30 ve üzerindeki oyuncular %15 daha az kart görür.
 - Maçta sakatlık olabilir; sakat oyuncu belli sayıda maç oynayamaz.
 - **Fizik tedavi kliniği** seviyesi iyileşme süresini kısaltır.
 - Sarı ve kırmızı kart var. Öneri: kırmızı kart 1 maç ceza; 5 sarı kart 1 maç ceza.

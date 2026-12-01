@@ -2,13 +2,14 @@ import { describe, expect, it } from "vitest";
 import { Vector3, type BufferGeometry, type MeshStandardMaterial } from "three";
 import { buildBaseGeometry, triangleCount, type Lod } from "./base-mesh";
 import { BODY_RANGE, bodyFor, characterConfigFor, clampBody, NEUTRAL_BODY } from "./config";
-import { BIND, BONE_NAMES, H, RATIO, REGION, type Region } from "./dims";
+import { BIND, BONE_NAMES, DIM, H, RATIO, REGION, SHORT_HEM_Y, SOCK_TOP_Y, type Region } from "./dims";
 import { characterGeometry, colorsFor, createCharacter } from "./factory";
 import { regionPalette, ROUGHNESS } from "./materials";
-import { contactPoint } from "./pose";
+import { animationContact } from "./animation-contact";
+import { neutralAnimation } from "./animation-controller";
 import { createRig } from "./rig";
 
-const within = (actual: number, ratio: number, tolerance = 0.1) => {
+const within = (actual: number, ratio: number, tolerance = 0.05) => {
   const target = ratio * H;
   expect(Math.abs(actual - target) / target, `${actual.toFixed(3)} ≈ ${target.toFixed(3)}`).toBeLessThanOrEqual(tolerance);
 };
@@ -35,7 +36,7 @@ function maxDistanceToAxis(points: Vector3[], a: Vector3, b: Vector3) {
 }
 const bind = (name: keyof typeof BIND) => new Vector3(...BIND[name]);
 
-describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%10)", () => {
+describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%5)", () => {
   const g = buildBaseGeometry(0);
 
   it("toplam boy H, pivot zeminde iki ayağın arasında", () => {
@@ -46,20 +47,29 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%10)", () => {
   });
 
   it("kafa yüksekliği ve genişliği", () => {
-    const head = regionPoints(g, "head", (p) => p.y > BIND.head[1] + 0.02);
+    const head = regionPoints(g, "head");
     within(extent(head, "y"), RATIO.headHeight);
     within(extent(head, "x"), RATIO.headWidth);
+    within(extent(head, "z"), RATIO.headHeight);
+    within(DIM.neckY - DIM.hipY, 0.36);
+    within(DIM.hipY, 0.36);
   });
 
   it("omuz genişliği", () => {
-    const shoulders = regionPoints(g, "torso", (p) => Math.abs(p.y - BIND.upperarm_l[1]) < 0.06);
+    const shoulders = regionPoints(g, "sleeve", (p) => Math.abs(p.y - BIND.upperarm_l[1]) < 0.035);
     within(extent(shoulders, "x"), RATIO.shoulderWidth);
   });
 
   it("kol ve bacak çapları", () => {
-    const arm = regionPoints(g, "arm", (p) => p.x > 0);
-    within(2 * maxDistanceToAxis(arm, bind("upperarm_l"), bind("hand_l")), RATIO.armDiameter);
-    const leg = regionPoints(g, "leg", (p) => p.x > 0);
+    const shoulder = bind("upperarm_l");
+    const wrist = bind("hand_l");
+    const axis = wrist.clone().sub(shoulder).normalize();
+    const arm = regionPoints(g, "arm", (p) => {
+      const along = p.clone().sub(shoulder).dot(axis);
+      return p.x > 0 && along > 0.15 && along < 0.25;
+    });
+    within(2 * maxDistanceToAxis(arm, shoulder, wrist), RATIO.armDiameter);
+    const leg = regionPoints(g, "leg", (p) => p.x > 0 && p.y < SHORT_HEM_Y - 0.01);
     within(2 * maxDistanceToAxis(leg, bind("thigh_l"), bind("foot_l")), RATIO.legDiameter);
   });
 
@@ -68,6 +78,14 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%10)", () => {
     const boot = regionPoints(g, "boot", (p) => p.x > 0);
     within(extent(boot, "z"), RATIO.footLength);
     within(extent(boot, "x"), RATIO.footWidth);
+    expect(extent(boot, "x")).toBeGreaterThan(extent(regionPoints(g, "sock", (p) => p.x > 0), "x"));
+  });
+
+  it("Diz bölgesi şort paçası ile çorap arasında kalır", () => {
+    const leg = regionPoints(g, "leg");
+    expect(Math.max(...leg.map((p) => p.y))).toBeCloseTo(SHORT_HEM_Y, 5);
+    expect(Math.min(...leg.map((p) => p.y))).toBeCloseTo(SOCK_TOP_Y, 5);
+    expect(Math.max(...regionPoints(g, "sock").map((p) => p.y))).toBeCloseTo(SOCK_TOP_Y, 5);
   });
 
   it("her köşenin bölge etiketi var ve bütün bölgeler kullanılıyor", () => {
@@ -76,6 +94,64 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%10)", () => {
     for (let i = 0; i < reg.count; i++) seen.add(reg.getX(i));
     expect([...seen].sort()).toEqual(Object.values(REGION).sort());
   });
+
+  const positions = g.getAttribute("position");
+  const regions = g.getAttribute("region");
+  const index = g.index!;
+  const pointKey = (p: Vector3) => p.toArray().map((value) => Math.round(value * 100_000)).join(",");
+
+  it("komşu kafa yüzlerinin normalleri en fazla 8° ayrılır", () => {
+    const edges = new Map<string, Vector3>();
+    let maxAngle = 0;
+    let neighbors = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (regions.getX(ids[0]!) !== REGION.head) continue;
+      const [a, b, c] = ids.map((id) => new Vector3().fromBufferAttribute(positions, id)) as [Vector3, Vector3, Vector3];
+      if (Math.min(a.y, b.y, c.y) < H * (1 - RATIO.headHeight) - 1e-5) continue;
+      const normal = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      const keys = [a, b, c].map(pointKey);
+      for (let edge = 0; edge < 3; edge++) {
+        const key = [keys[edge], keys[(edge + 1) % 3]].sort().join(":");
+        const previous = edges.get(key);
+        if (previous) {
+          neighbors++;
+          maxAngle = Math.max(maxAngle, previous.angleTo(normal));
+        } else edges.set(key, normal);
+      }
+    }
+    expect(neighbors).toBeGreaterThan(4_000);
+    expect(maxAngle * 180 / Math.PI).toBeLessThanOrEqual(8);
+  });
+
+  it.each([{ parts: ["sleeve", "arm", "hand"] }, { parts: ["shortLeg", "leg", "sock"] }] as const)(
+    "$parts renk bölgeleri tek kesintisiz ağa aittir", ({ parts }) => {
+      const selected = new Set<number>(parts.map((region) => REGION[region]));
+      const graph = new Map<string, Set<string>>();
+      for (let i = 0; i < index.count; i += 3) {
+        const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+        if (!selected.has(regions.getX(ids[0]!))) continue;
+        const points = ids.map((id) => new Vector3().fromBufferAttribute(positions, id));
+        if (points[0]!.x <= 0) continue;
+        const keys = points.map(pointKey);
+        for (const key of keys) {
+          const linked = graph.get(key) ?? new Set<string>();
+          keys.forEach((next) => linked.add(next));
+          graph.set(key, linked);
+        }
+      }
+      expect(graph.size).toBeGreaterThan(0);
+      const pending = [graph.keys().next().value!];
+      while (pending.length) {
+        const key = pending.pop()!;
+        const linked = graph.get(key);
+        if (!linked) continue;
+        graph.delete(key);
+        pending.push(...linked);
+      }
+      expect(graph.size).toBe(0);
+    },
+  );
 });
 
 describe("LOD üçgen bütçeleri", () => {
@@ -171,23 +247,23 @@ describe("CharacterMaterials ve fabrika", () => {
 });
 
 describe("Temas noktası", () => {
-  const kick = { hipR: -1.0, kneeR: 0.1 };
+  const kick = neutralAnimation("shot", 0.48);
 
   it("kemik ölçeklemesi uygulanınca ayak temas noktası ölçeğe göre yer değiştirir", () => {
-    const base = contactPoint("foot", NEUTRAL_BODY, kick).point;
-    const taller = contactPoint("foot", { ...NEUTRAL_BODY, height: 1.05 }, kick).point;
+    const base = animationContact("foot", NEUTRAL_BODY, kick).point;
+    const taller = animationContact("foot", { ...NEUTRAL_BODY, height: 1.05 }, kick).point;
     expect(taller.z).toBeCloseTo(base.z * 1.05, 6);
     expect(taller.y).toBeCloseTo(base.y * 1.05, 6);
-    const longLegs = contactPoint("foot", { ...NEUTRAL_BODY, legLength: 1.05 }, kick).point;
+    const longLegs = animationContact("foot", { ...NEUTRAL_BODY, legLength: 1.05 }, kick).point;
     expect(longLegs.z).toBeGreaterThan(base.z);
   });
 
   it("duruşta ayak ucu zeminde ve önde; kafa noktası baş hizasında", () => {
-    const foot = contactPoint("foot", NEUTRAL_BODY, {}).point;
+    const foot = animationContact("foot", NEUTRAL_BODY, neutralAnimation("idle", 0)).point;
     expect(foot.y).toBeGreaterThan(0);
     expect(foot.y).toBeLessThan(0.12);
     expect(foot.z).toBeGreaterThan(0.15);
-    const head = contactPoint("head", NEUTRAL_BODY, {}).point;
+    const head = animationContact("head", NEUTRAL_BODY, neutralAnimation("idle", 0)).point;
     within(head.y, 1 - RATIO.headHeight / 2, 0.05);
   });
 });

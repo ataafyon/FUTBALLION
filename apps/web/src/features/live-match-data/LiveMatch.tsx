@@ -1,21 +1,77 @@
 "use client";
 
-import type { MatchScript } from "@futballion/match-script";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LiveMatch as MatchPlayer } from "../live-match/LiveMatch";
+import { Halftime } from "./Halftime";
+import type { Broadcast } from "./broadcast";
+import type { ZonedScript } from "./lineups";
 import { getMatchTiming } from "./timing";
 import { matchFrame, matchTimeLabel } from "../live-match/lib/clock";
 
 type Props = {
-  script: MatchScript;
+  script: ZonedScript;
+  broadcast?: Broadcast | null;
   kickoffMs: number;
   serverNowMs: number;
   isDemo: boolean;
   hasResult: boolean;
 };
 
-export function LiveMatch({ script, kickoffMs, serverNowMs, isDemo, hasResult }: Props) {
+function LiveBroadcast({ script, broadcast, kickoffMs, serverNowMs }: {
+  script: ZonedScript; broadcast: Broadcast; kickoffMs: number; serverNowMs: number;
+}) {
+  const router = useRouter();
+  const [clock, setClock] = useState({ serverNowMs, elapsed: 0 });
+  const now = serverNowMs + (clock.serverNowMs === serverNowMs ? clock.elapsed : 0);
+  const [first, second] = broadcast.halves;
+  const inBreak = !second && now >= Date.parse(broadcast.halftimeStarts);
+  const triggerAt = second ? Date.parse(second.start) + second.duration : Date.parse(broadcast.halftimeEnds);
+  const shouldTrigger = now >= triggerAt;
+
+  useEffect(() => {
+    const receivedAt = performance.now();
+    const timer = window.setInterval(() => setClock({ serverNowMs, elapsed: performance.now() - receivedAt }), 250);
+    return () => window.clearInterval(timer);
+  }, [serverNowMs]);
+
+  useEffect(() => {
+    let active = true;
+    let pending = false;
+    async function update() {
+      if (pending) return;
+      pending = true;
+      try {
+        if (shouldTrigger) {
+          await fetch("/api/match/" + encodeURIComponent(script.matchId) + "/second-half", { method: "POST" });
+        }
+      } catch {
+        // Bağlantı geri geldiğinde sonraki yoklama tekrar dener.
+      } finally {
+        pending = false;
+        if (active) router.refresh();
+      }
+    }
+    const timer = window.setInterval(() => void update(), inBreak && !shouldTrigger ? 3000 : 1000);
+    if (inBreak || shouldTrigger) void update();
+    return () => { active = false; window.clearInterval(timer); };
+  }, [router, script.matchId, shouldTrigger, inBreak]);
+
+  if (inBreak && first) {
+    return <Halftime id={script.matchId} homeId={broadcast.homeId} homeName={script.home.name} awayName={script.away.name}
+      events={first.events}
+      remainingMs={Date.parse(broadcast.halftimeEnds) - now} manager={broadcast.manager} />;
+  }
+  return <MatchPlayer script={script} startAt={kickoffMs} serverNow={serverNowMs} liveIsGrowing />;
+}
+
+export function LiveMatch({ broadcast, ...props }: Props) {
+  if (broadcast) return <LiveBroadcast {...props} broadcast={broadcast} />;
+  return <WaitingMatch {...props} />;
+}
+
+function WaitingMatch({ script, kickoffMs, serverNowMs, isDemo, hasResult }: Props) {
   const router = useRouter();
   const [clock, setClock] = useState({ serverNowMs, elapsedMs: 0 });
   const [replayStartMs, setReplayStartMs] = useState<number | null>(null);

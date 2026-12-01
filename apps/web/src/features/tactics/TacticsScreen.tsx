@@ -6,29 +6,21 @@ import { canPlaySlot, isAvailable, naturalRole } from "@futballion/bot-manager";
 import { FORMATIONS, ROLE_LABELS, type Player, type SubstitutionRule, type Tactic } from "@futballion/shared";
 import { useToast } from "../notifications/ToastProvider";
 import { loadClub, type SavedClub } from "../team-builder/lib/storage";
+import { EnergyValue } from "../squad/EnergyValue";
 import { fullName } from "../squad/lib/squad";
 import { saveRemoteTactic } from "./lib/actions";
 import { INSTRUCTIONS, instructionKeys, isInstructionValue } from "./lib/instructions";
-import { assignStarter, autoLineup, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES, pitchCoverage, reconcileSubstitutionPlan, toggleSubstitute } from "./lib/lineup";
+import { assignStarter, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES, reconcileSubstitutionPlan, toggleSubstitute } from "./lib/lineup";
 import { loadTactic, saveTactic } from "./lib/storage";
 
 const control = "min-h-11 rounded-lg border border-brand-green bg-brand-charcoal px-3 text-brand-silver";
 const panel = "min-w-0 space-y-3 rounded-xl border border-brand-green bg-brand-deep p-4";
 
-function Pitch({ tactic, players, selected, onSelect, showCoverage }: {
-  tactic: Tactic; players: Player[]; selected: number; showCoverage: boolean; onSelect: (index: number) => void;
+function Pitch({ tactic, players, selected, onSelect }: {
+  tactic: Tactic; players: Player[]; selected: number; onSelect: (index: number) => void;
 }) {
   return (
     <div className="relative mx-auto aspect-[4/5] w-full max-w-md rounded-xl bg-brand-deep">
-      {showCoverage && (
-        <div aria-label="Bölge kapsamı" className="absolute inset-0 grid grid-cols-5 grid-rows-6 overflow-hidden rounded-xl">
-          {pitchCoverage(tactic).map(({ zone, coverage }) => (
-            <div key={zone.band * 5 + zone.lane} role="img"
-              aria-label={"Şerit " + (zone.band + 1) + ", koridor " + (zone.lane + 1) + (coverage ? ": kapsanıyor" : ": boş")}
-              className={"border border-brand-silver/20 " + (coverage === 0 ? "bg-brand-charcoal" : coverage < 1 ? "bg-brand-green/40" : "bg-brand-green")} />
-          ))}
-        </div>
-      )}
       <svg viewBox="0 0 320 400" aria-hidden="true" className="absolute inset-0 h-full w-full text-brand-silver/55"
         fill="none" stroke="currentColor" strokeWidth="1.5">
         <rect x="9" y="9" width="302" height="382" rx="4" />
@@ -46,6 +38,7 @@ function Pitch({ tactic, players, selected, onSelect, showCoverage }: {
             title={ROLE_LABELS[role]} style={{ left: `${x}%`, top: `${y}%` }}>
             <span className="block truncate">{ROLE_LABELS[role]}</span>
             <span className="block truncate">{player ? player.lastName : "Boş"}</span>
+            {player && <EnergyValue condition={player.condition} />}
           </button>
         );
       })}
@@ -56,7 +49,6 @@ function Pitch({ tactic, players, selected, onSelect, showCoverage }: {
 function TacticEditor({ players, initial, localClub }: { players: Player[]; initial: Tactic; localClub?: SavedClub }) {
   const [tactic, setTactic] = useState(initial);
   const [selected, setSelected] = useState(0);
-  const [showCoverage, setShowCoverage] = useState(false);
   const [isSaving, startSaving] = useTransition();
   const toast = useToast();
   const slot = getSlots(tactic.formation)[selected];
@@ -107,22 +99,15 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
                 {FORMATIONS.map((formation) => <option key={formation}>{formation}</option>)}
               </select>
             </label>
-            <button type="button" className={control} onClick={() => update(autoLineup(tactic, players))}>Otomatik diz</button>
           </div>
           <h2 className="font-display text-xl font-bold">İlk 11</h2>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={showCoverage} className="accent-brand-lime"
-              onChange={(event) => setShowCoverage(event.target.checked)} />
-            Bölge kapsamasını göster
-          </label>
-          {showCoverage && <p className="text-xs">Koyu hücreler boş. Yeşil koyulaştıkça kapsama azalır.</p>}
-          <Pitch showCoverage={showCoverage} tactic={tactic} players={players} selected={selected} onSelect={setSelected} />
+          <Pitch tactic={tactic} players={players} selected={selected} onSelect={setSelected} />
           <label className="grid gap-1">
             {selected + 1}. yuva · {ROLE_LABELS[slot.role]}
             <select className={`${control} w-full`} value={tactic.startingEleven[selected]}
               onChange={(event) => update(assignStarter(tactic, selected, event.target.value, players))}>
               <option value="">Boş bırak</option>
-              {players.filter((p) => p.id === starter?.id || (isAvailable(p) && canPlaySlot(p, slot.role))).map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]}</option>)}
+              {players.filter((p) => p.id === starter?.id || (isAvailable(p) && canPlaySlot(p, slot.role))).map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]} · Enerji %{Math.round(p.condition)}</option>)}
             </select>
           </label>
           {starter && (
@@ -138,6 +123,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
                 return player && (
                   <li key={id} className="flex items-center justify-between gap-2">
                     <span>#{player.shirtNumber} {fullName(player)}</span>
+                    <EnergyValue condition={player.condition} />
                     <button type="button" className={control} aria-label={`${fullName(player)} yedeklerden çıkar`}
                       onClick={() => update(toggleSubstitute(tactic, id))}>Çıkar</button>
                   </li>
@@ -149,7 +135,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
               <select className={`${control} w-full disabled:opacity-60`} value="" disabled={tactic.substitutes.length >= MAX_SUBSTITUTES || !benchOptions.length}
                 onChange={(event) => update(toggleSubstitute(tactic, event.target.value))}>
                 <option value="">Oyuncu seç</option>
-                {benchOptions.map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]}</option>)}
+                {benchOptions.map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]} · Enerji %{Math.round(p.condition)}</option>)}
               </select>
             </label>
           </section>
@@ -207,7 +193,7 @@ function SubstitutionPlan({ tactic, players, onChange }: {
           <li key={index} className="flex items-center justify-between gap-2 text-sm">
             <span>{rule.minute}′ · {name(rule.outgoingId)} → {name(rule.incomingId)}
               {rule.condition === "leading" && " · Öndeysek"}
-              {rule.condition === "fitness" && ` · Kondisyon %${rule.threshold} altındaysa`}
+              {rule.condition === "fitness" && ` · Enerji %${rule.threshold} altındaysa`}
             </span>
             <button type="button" className={control} onClick={() =>
               onChange({ ...tactic, substitutionPlan: plan.filter((_, i) => i !== index) })}>Sil</button>
@@ -238,14 +224,14 @@ function SubstitutionPlan({ tactic, players, onChange }: {
           }}>
             <option value="minute">Belirli dakikada</option>
             <option value="leading">Öndeysek</option>
-            <option value="fitness">Kondisyon eşik altındaysa</option>
+            <option value="fitness">Enerji eşik altındaysa</option>
           </select>
         </label>
         <label className="grid gap-1">{condition === "minute" ? "Dakika" : "Bu dakikadan itibaren"}
           <input className={control} type="number" min={1} max={90} value={minute || ""}
             onChange={(event) => setMinute(Number(event.target.value))} />
         </label>
-        {condition === "fitness" && <label className="grid gap-1">Kondisyon eşiği (%)
+        {condition === "fitness" && <label className="grid gap-1">Enerji eşiği (%)
           <input className={control} type="number" min={1} max={100} value={threshold || ""}
             onChange={(event) => setThreshold(Number(event.target.value))} />
         </label>}
