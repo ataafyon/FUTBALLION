@@ -4,9 +4,10 @@ import { positionsAt } from "@futballion/match-motion";
 import { actionAt, DEMO_SCRIPT, type ScriptAction } from "@futballion/match-script";
 import { AWAY_TEAM, HOME_TEAM } from "../../demo-match/sample-teams";
 import { prepareMatchScript } from "../../live-match-data/script";
-import { PerspectiveCamera, Vector3 } from "three";
+import { OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 import { BALL_RADIUS, ballRelease, playerFacing, stagedBallAt } from "../../live-match/lib/staging";
-import { advanceCameraFrame, BROADCAST_FOV, BROADCAST_POSITION, getCameraPose, MOBILE_BROADCAST_FOV, mobileBroadcastPosition, smoothCameraPose, type CameraFrame, type CameraMode, type CameraVector } from "./camera-path";
+import { applyMatchCamera } from "./MatchCameraSystem";
+import { CAMERA_MODES, advanceCameraFrame, BROADCAST_FOV, BROADCAST_POSITION, getCameraPose, MOBILE_BROADCAST_FOV, mobileBroadcastPosition, smoothCameraPose, type CameraFrame, type CameraMode, type CameraVector } from "./camera-path";
 
 const ball = { x: 52.5, y: 34 };
 const action: ScriptAction = {
@@ -73,71 +74,50 @@ describe("kamera yolu", () => {
     }
   });
 
-  it("kuş bakışında topun üstüne, oyuncu modunda bakış yönünün arkasına geçer", () => {
-    expect(getCameraPose("overhead", ball).position).toEqual([0, 75, 0.1]);
-    expect(getCameraPose("behind-player", ball, undefined, {
-      actorPosition: { x: 60.5, y: 36 }, actorDirection: { x: 0, y: 2 },
+  it("oyuncu arkasında oyuncunun bakış yönünü kullanır", () => {
+    expect(getCameraPose("cinematic", ball, undefined, {
+      behindPlayer: true, actorPosition: { x: 60.5, y: 36 }, actorDirection: { x: 0, y: 2 },
     })).toEqual({ position: [8, 4, -7], target: [8, 1.2, 7] });
   });
 
-  it("golde top yerine golcüyü, tekrarda iki kalenin de arkasından topu kadraja alır", () => {
+  it("sinematikte golcüyü, tüneli ve iki kaleden tekrarı kadraja alır", () => {
     const goal = { ...action, kind: "goal" } as const;
-    expect(getCameraPose("overhead", ball, { ...goal, kind: "celebration" }, {
+    expect(getCameraPose("cinematic", ball, { ...goal, kind: "celebration" }, {
       actorPosition: { x: 92.5, y: 36 },
     }).target).toEqual([40, 1.2, 2]);
-    expect(getCameraPose("overhead", ball, action, { replayGoal: goal }))
-      .toEqual({ position: [66, 13, 8], target: [0, 1, 0] });
-    expect(getCameraPose("broadcast", ball, action, { replayGoal: { ...goal, side: "away" } }).position[0])
-      .toBeLessThan(-52.5);
-  });
-
-  it("topun varış noktasına doğru en çok 300 ms önden bakar", () => {
-    const pass = { ...action, ball: { from: ball, to: { x: 62.5, y: 34 }, height: 0 } };
-    expect(getCameraPose("overhead", ball, pass, { timeMs: 1000 }).target[0]).toBe(6);
-    expect(getCameraPose("overhead", pass.ball.to, pass, { timeMs: 1499 }).target[0]).toBe(10);
-  });
-
-  it("önemli an başlangıcında 300 ms boyunca yakınlaşmaya devam eder", () => {
-    const wide = getCameraPose("overhead", ball);
-    const zoom = getCameraPose("overhead", ball, action);
-    let frame = advanceCameraFrame(undefined, "overhead", ball, 1000, 1 / 60);
-    for (let i = 1; i <= 18; i++) {
-      const next = advanceCameraFrame(frame, "overhead", ball, 1000 + i * 1000 / 60, 1 / 60, action);
-      expect(next.pose.position[1]).toBeLessThan(frame.pose.position[1]);
-      frame = next;
+    expect(getCameraPose("cinematic", ball, action, { tunnel: [0, 0, -41.6] }).target)
+      .toEqual([0, 1.25, -41.6]);
+    for (const side of ["home", "away"] as const) {
+      const end = side === "home" ? 1 : -1;
+      expect(getCameraPose("cinematic", ball, action, { replayGoal: { ...goal, side } }).position[0]).toBe(end * 66);
+      expect(getCameraPose("behind-goal", ball, action, { goalEnd: end }).position[0]).toBe(end * 65);
     }
-    expect(frame.pose.position[1]).toBeGreaterThan(zoom.position[1] + (wide.position[1] - zoom.position[1]) * 0.1);
   });
 
-  it("oyuncu değişiminden 600 ms sonra bile yeni konuma yaklaşmaya devam eder", () => {
-    const context = { actorPosition: { x: 62.5, y: 34 } };
-    let frame = advanceCameraFrame(undefined, "behind-player", ball, 0, 1 / 60);
-    for (let i = 1; i <= 36; i++) {
-      frame = advanceCameraFrame(frame, "behind-player", ball, i * 1000 / 60, 1 / 60, undefined, context);
+  it.each([0.75, 1.6, 2.4])("kuş bakışında dört saha köşesi görünür (oran %s)", (aspect) => {
+    const camera = new OrthographicCamera();
+    const frame = advanceCameraFrame(undefined, "overhead", ball, 0, 1 / 60);
+    applyMatchCamera(camera, frame, aspect, false, [0, 0, 0]);
+    expect(camera.isOrthographicCamera).toBe(true);
+    for (const x of [-52.5, 52.5]) for (const z of [-34, 34]) {
+      const point = new Vector3(x, 0, z).project(camera);
+      expect(Math.max(Math.abs(point.x), Math.abs(point.y))).toBeLessThanOrEqual(1);
     }
-    expect(frame.pose.position[0]).toBeLessThan(getCameraPose("behind-player", ball, undefined, context).position[0] - 1);
   });
 
-  it("oynatma hızını, sarmayı ve planlı kesmeleri ayırt eder", () => {
-    const frame = advanceCameraFrame(undefined, "overhead", ball, 1000, 1 / 60);
-    const moved = { x: 70, y: 34 };
-    const target = getCameraPose("overhead", moved);
-    expect(advanceCameraFrame(frame, "overhead", moved, 1067, 1 / 60).pose).not.toEqual(target);
-    for (const time of [800, 1400]) {
-      expect(advanceCameraFrame(frame, "overhead", moved, time, 1 / 60).pose).toEqual(target);
-    }
+  it("sarmayı, kutlamayı ve projeksiyon değişimini kesme olarak işaretler", () => {
+    const frame = advanceCameraFrame(undefined, "broadcast", ball, 1000, 1 / 60);
+    expect(advanceCameraFrame(frame, "broadcast", ball, 1067, 1 / 60).cut).toBeUndefined();
+    expect(advanceCameraFrame(frame, "broadcast", ball, 800, 1 / 60).cut).toBe("seek");
+    expect(advanceCameraFrame(frame, "overhead", ball, 1017, 1 / 60).cut).toBe("projection");
     const celebration = { ...action, kind: "celebration", t: 1010 } as const;
-    const cut = advanceCameraFrame(frame, "overhead", moved, 1017, 1 / 60, celebration);
-    expect(cut.pose).toEqual(getCameraPose("overhead", moved, celebration));
-    expect(advanceCameraFrame(cut, "overhead", ball, 1034, 1 / 60, celebration).pose)
-      .not.toEqual(getCameraPose("overhead", ball, celebration));
-    const replayGoal = { ...action, kind: "goal" } as const;
-    expect(advanceCameraFrame(frame, "overhead", moved, 1017, 1 / 60, action, { replayGoal }).pose)
-      .toEqual(getCameraPose("overhead", moved, action, { replayGoal }));
+    const cut = advanceCameraFrame(frame, "cinematic", ball, 1017, 1 / 60, celebration);
+    expect(cut.cut).toBe("presentation");
+    expect(advanceCameraFrame(cut, "cinematic", ball, 1034, 1 / 60, celebration).cut).toBeUndefined();
   });
 });
 
-const modes: CameraMode[] = ["broadcast", "overhead", "behind-player"];
+const modes = CAMERA_MODES;
 const distance = (a: CameraVector, b: CameraVector) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const teams = [HOME_TEAM, AWAY_TEAM];
 const players = teams.flatMap((team) => team.lineup.map((player, index) => ({
@@ -208,16 +188,12 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])("60 FPS kamera hareket sınırları, maç tohu
   const result = simulateMatch(HOME_TEAM, AWAY_TEAM, seed);
   const { script, isDemo } = prepareMatchScript("m" + seed, seed, result, DEMO_SCRIPT, players);
   expect(isDemo).toBe(false);
-  const highlight = script.actions.find((item, index) => index > 0 && item.highlight
-    && item.kind !== "celebration" && item.duration > 350 && !script.actions[index - 1].highlight);
-  expect(highlight).toBeDefined();
   const frames: Partial<Record<CameraMode, CameraFrame>> = {};
   let positionMax = 0;
-  let targetMax = 0;
   let lastAction: ScriptAction | undefined;
   let release: ReturnType<typeof ballRelease>;
-  let zoomStart: number | undefined;
-  let zoomMeasured = false;
+  const cameras = new Map(modes.map((mode) => [mode, new PerspectiveCamera(48, 1.6, 0.15, 300)]));
+  let sampled = 0;
   for (let i = 0; i * 1000 / 60 <= script.durationMs; i++) {
     const time = i * 1000 / 60;
     const action = actionAt(script, time);
@@ -231,29 +207,21 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8])("60 FPS kamera hareket sınırları, maç tohu
     for (const mode of modes) {
       const previous = frames[mode];
       const next = advanceCameraFrame(previous, mode, staged, time, 1 / 60, active, context);
-      if (mode === "overhead" && previous && active && active === highlight) {
-        if (action !== lastAction) zoomStart = previous.pose.position[1];
-        if (!zoomMeasured && zoomStart !== undefined && time >= active.t + 300) {
-          const desired = getCameraPose(mode, staged, active, { ...context, timeMs: time });
-          expect(next.pose.position[1]).toBeLessThan(zoomStart);
-          expect(next.pose.position[1]).toBeGreaterThan(desired.position[1] + (zoomStart - desired.position[1]) * 0.1);
-          expect(advanceCameraFrame({ ...previous, timeMs: time - 500 }, mode, staged, time, 1 / 60, active, context).pose)
-            .toEqual(desired);
-          zoomMeasured = true;
-        }
+      if (previous && !next.cut) {
+        positionMax = Math.max(positionMax, distance(previous.pose.position, next.pose.position));
       }
-      const cut = mode !== "broadcast" && active?.highlight && active.kind === "celebration" && action !== lastAction;
-      if (previous && !cut) {
-        const from = previous.trackingPose ?? previous.pose;
-        const to = next.trackingPose ?? next.pose;
-        positionMax = Math.max(positionMax, distance(from.position, to.position));
-        targetMax = Math.max(targetMax, distance(from.target, to.target));
+      if (mode !== "overhead" && !next.cue && sampled < 200 && time >= sampled * script.durationMs / 200) {
+        const camera = cameras.get(mode)!;
+        const point = [staged.x - 52.5, staged.z + BALL_RADIUS, staged.y - 34] as const;
+        applyMatchCamera(camera, next, 1.6, true, point);
+        const projected = new Vector3(...point).project(camera);
+        expect(Math.max(Math.abs(projected.x), Math.abs(projected.y))).toBeLessThanOrEqual(0.70001);
+        if (mode === "cinematic") sampled++;
       }
       frames[mode] = next;
     }
     lastAction = action;
   }
   expect(positionMax).toBeLessThanOrEqual(1.2);
-  expect(targetMax).toBeLessThanOrEqual(1.5);
-  expect(zoomMeasured).toBe(true);
+  expect(sampled).toBe(200);
 }, 15_000);

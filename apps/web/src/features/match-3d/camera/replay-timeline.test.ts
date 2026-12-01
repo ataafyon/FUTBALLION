@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { actionAt, DEMO_SCRIPT } from "@futballion/match-script";
-import { createCameraTimeline } from "./replay-timeline";
+import { cameraCues, cinematicReplayAt, createCameraTimeline } from "./replay-timeline";
 
 describe("gol tekrarı", () => {
   const goal = DEMO_SCRIPT.actions.find((action) => action.kind === "goal")!;
@@ -35,4 +35,16 @@ describe("gol tekrarı", () => {
     const frameAt = createCameraTimeline({ ...DEMO_SCRIPT, actions: [] });
     expect(frameAt(500)).toEqual({ liveTimeMs: 500, sceneTimeMs: 500 });
   });
+});
+
+it("gol sevinci sırasında yalnızca oynanmış şutu yarı hızda gösterir ve kaleyi hatırlar", () => {
+  const celebration = DEMO_SCRIPT.actions.find((action) => action.kind === "celebration")!;
+  const { previousGoal, end } = cameraCues(DEMO_SCRIPT).get(celebration)!;
+  expect(end).toBe(previousGoal?.side === "home" ? 1 : -1);
+  const start = celebration.t + celebration.duration * 0.4;
+  expect(cinematicReplayAt(celebration, previousGoal, start - 1)).toBeUndefined();
+  const first = cinematicReplayAt(celebration, previousGoal, start)!;
+  expect(first.sceneTimeMs).toBeLessThan(previousGoal!.t);
+  expect(cinematicReplayAt(celebration, previousGoal, start + 100)?.sceneTimeMs).toBe(first.sceneTimeMs + 50);
+  expect(cinematicReplayAt(celebration, previousGoal, celebration.t + celebration.duration)).toBeUndefined();
 });
