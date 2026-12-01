@@ -1,5 +1,5 @@
 import { chromium, expect } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const [destination, baseUrl = "http://127.0.0.1:3100"] = process.argv.slice(2);
@@ -59,12 +59,12 @@ try {
         await page.waitForTimeout(450);
         samples.push(await canvas.evaluate(({ dataset }) => ({
           fps: Number(dataset.stadiumFps), calls: Number(dataset.stadiumCalls),
-          textureMiB: Number(dataset.stadiumTextureMib),
+          triangles: Number(dataset.stadiumTriangles), textureMiB: Number(dataset.stadiumTextureMib),
         })));
       }
       const mean = (key) => samples.reduce((sum, sample) => sum + sample[key], 0) / samples.length;
       results.push({ cihaz: device, kalite: quality, fps: mean("fps").toFixed(1),
-        çizim: mean("calls").toFixed(1), çimMiB: mean("textureMiB").toFixed(1) });
+        çizim: mean("calls").toFixed(1), üçgen: mean("triangles").toFixed(1), çimMiB: mean("textureMiB").toFixed(1) });
       if (device === "masaüstü") {
         if (liveOnly) await broadcastSettings.click();
         await canvas.screenshot({ path: join(destination, `${liveOnly ? "canli" : "kalite"}-${quality}.png`), timeout: 45_000 });
@@ -74,6 +74,7 @@ try {
     expect(errors).toEqual([]);
     await page.close();
   }
+  await writeFile(join(destination, "performans.json"), JSON.stringify(results, null, 2) + "\n");
   console.table(results);
 } finally {
   await browser.close();

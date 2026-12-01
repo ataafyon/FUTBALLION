@@ -59,11 +59,12 @@ const lightLabels = {
   day: "Gündüz", evening: "Akşam", night: "Gece",
 } satisfies Record<Lighting, string>;
 
-export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, perimeter,
+export function PitchScene({ children, lowQuality, ultra = false, openRoof = false, pattern, teamColors, perimeter,
   crowdDensity, readCrowdFrame, lighting = "night", matchId, scoreboard, rainEnabled = false, animate = children != null, className = "aspect-[16/10] w-full" }: {
   children?: ReactNode | ((colors: SceneColors, mobile: boolean) => ReactNode);
   lowQuality?: boolean;
   ultra?: boolean;
+  openRoof?: boolean;
   pattern?: MowingPattern;
   teamColors?: readonly [string, string];
   perimeter?: PerimeterConfig;
@@ -115,10 +116,10 @@ export function PitchScene({ children, lowQuality, ultra = false, pattern, teamC
           <StadiumLighting colors={colors} lighting={lighting} weather={weather} lowQuality={simplified} rainSeed={rainSeed} />
           <mesh position={[0, -0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[600, 600]} />
-            <meshBasicMaterial color={colors.deep} />
+            <meshBasicMaterial color={colors.charcoal} />
           </mesh>
           <group position={pitchOrigin}>
-            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} perimeter={perimeter}
+            <Stadium openRoof={openRoof} colors={colors} lowQuality={simplified} teamColors={teamColors} perimeter={perimeter}
               crowdDensity={crowdDensity} readCrowdFrame={readCrowdFrame} />
             {scoreboard && <StadiumScoreboard colors={colors} {...scoreboard} />}
             <Field colors={colors} lowQuality={simplified} ultra={ultra} pattern={pattern} />

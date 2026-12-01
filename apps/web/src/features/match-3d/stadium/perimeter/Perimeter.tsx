@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { CanvasTexture, ExtrudeGeometry, Object3D, Shape, SRGBColorSpace, type InstancedMesh } from "three";
+import { CanvasTexture, Color, ExtrudeGeometry, Object3D, Shape, SRGBColorSpace, type InstancedMesh } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneColors } from "../../scene/Field";
 import { MIDFIELD } from "../../scene/geometry";
@@ -133,6 +133,17 @@ function archFrame(outerWidth: number, outerHeight: number, innerWidth: number, 
   return archTop(shape, innerWidth, innerHeight, -1).closePath();
 }
 
+const cameraEquipment = [
+  box(73, 1.19, -4.85, 0.58, 0.37, 0.68),
+  box(73, 1.19, -4.43, 0.32, 0.27, 0.21),
+  box(73, 0.54, -4.85, 0.10, 1.08, 0.10),
+  box(73, 0.07, -4.85, 0.80, 0.14, 0.68),
+  box(74.1, 0.26, -4.9, 0.70, 0.52, 0.62),
+];
+
+const tunnelLights = [-1.2, -2.6].flatMap((depth) => [-2.23, 2.23].map((x) =>
+  box(MIDFIELD + x, 0.88, TUNNEL_FRONT + depth, 0.10, 1.76, 0.07)));
+
 const tunnel = archFrame(TUNNEL_WIDTH / 2, TUNNEL_HEIGHT, 2.37, 2.45);
 const opening = arch(2.37, 2.45);
 const trim = archFrame(2.51, 2.59, 2.37, 2.45);
@@ -154,6 +165,7 @@ function PlayerTunnel({ colors, club }: { colors: SceneColors; club?: PerimeterC
         <meshBasicMaterial color={colors.charcoal} />
       </mesh>
       <Boxes boxes={[box(MIDFIELD, -0.02, TUNNEL_FRONT - TUNNEL_DEPTH / 2, 4.74, 0.04, TUNNEL_DEPTH)]} color={colors.charcoal} />
+      <Boxes boxes={tunnelLights} color={colors.green} />
       <Crest club={club} colors={colors} at={[MIDFIELD, 2.46, TUNNEL_FRONT + 0.01]} />
     </group>
   );
@@ -162,12 +174,15 @@ function PlayerTunnel({ colors, club }: { colors: SceneColors; club?: PerimeterC
 export function Perimeter({ colors, config }: { colors: SceneColors; config?: PerimeterConfig }) {
   const stadium = useStadiumSettings();
   const simple = stadium?.structure.roofScale === 0;
+  const grass = stadium?.grassColor ?? colors.green;
+  const runoff = useMemo(() => new Color(grass).multiplyScalar(0.55).getStyle(), [grass]);
   return (
     <group name="Perimeter">
-      <Boxes boxes={grassRunoff} color={colors.green} />
+      <Boxes boxes={grassRunoff} color={runoff} />
       <Boxes boxes={walkways} color={colors.deep} />
       {!simple && <Boxes boxes={barriers} color={colors.charcoal} />}
       <group name="TechnicalArea"><Boxes boxes={technicalLines} color={colors.silver} /></group>
+      {!simple && <Boxes boxes={cameraEquipment} color={colors.charcoal} />}
       {!simple && <AdvertisingBoard colors={colors} ads={config?.ads} />}
       {benches.map((bench, index) => <TeamBench key={bench.x} bench={bench} colors={colors} club={config?.clubs?.[index]} />)}
       {!simple && <PlayerTunnel colors={colors} club={stadium?.crest ?? config?.clubs?.[0]} />}

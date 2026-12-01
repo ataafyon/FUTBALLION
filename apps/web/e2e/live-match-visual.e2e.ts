@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { matchTimeAt } from "@futballion/match-script";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { sampleMatchScript } from "../src/app/(game)/mac/sample-script";
 
 test.use({
@@ -42,6 +42,35 @@ async function pixelHealth(page: Page, png: Buffer) {
   }, png.toString("base64"));
 }
 
+async function attachReferenceComparison(
+  page: Page, info: TestInfo, label: string, actual: Buffer,
+  crop: [number, number, number, number],
+) {
+  const referencePath = process.env.FUTBALLION_STADIUM_REFERENCE;
+  if (!referencePath) return;
+  const reference = await readFile(referencePath);
+  const comparison = await page.evaluate(async ({ reference, actual, crop }) => {
+    const [before, after] = await Promise.all([reference, actual].map(async (base64) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${base64}`;
+      await image.decode();
+      return image;
+    }));
+    const canvas = document.createElement("canvas");
+    const [x, y, width, height] = crop;
+    const referenceWidth = Math.round(after.height * width / height);
+    canvas.width = referenceWidth + after.width;
+    canvas.height = after.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(before, x, y, width, height, 0, 0, referenceWidth, after.height);
+    ctx.drawImage(after, referenceWidth, 0);
+    return canvas.toDataURL().split(",")[1]!;
+  }, { reference: reference.toString("base64"), actual: actual.toString("base64"), crop });
+  const file = info.outputPath(`referans-${label}.png`);
+  await writeFile(file, Buffer.from(comparison, "base64"));
+  await info.attach(`Referans ve oyun – ${label}`, { path: file, contentType: "image/png" });
+}
+
 test("Figürün altı dönüş açısı", async ({ page }, info) => {
   test.setTimeout(120_000);
   const shaderErrors: string[] = [];
@@ -66,6 +95,34 @@ test("Figürün altı dönüş açısı", async ({ page }, info) => {
   }
   expect(images[0]!.equals(images[4]!)).toBe(false);
   expect(shaderErrors).toEqual([]);
+});
+
+test("Dört stadyum varyasyonu referansla karşılaştırılır", async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/mac/3d-demo");
+  await page.waitForURL((url) => url.pathname === "/giris" || url.pathname === "/mac/3d-demo");
+  test.skip(new URL(page.url()).pathname === "/giris", "Stadyum demosu onaylı oturum gerektiriyor.");
+  const preview = page.getByTestId("stadium-preview");
+  await page.getByRole("button", { name: "Durdur", exact: true }).click();
+  await page.getByRole("button", { name: "Kuş bakışı", exact: true }).click();
+  const canvas = preview.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-camera-moving", "false");
+  const variants = [
+    { key: "league", label: "Standart Lig", crop: [25, 746, 231, 119] },
+    { key: "premium", label: "Premium Arena", crop: [273, 746, 229, 119] },
+    { key: "training", label: "Antrenman Sahası", crop: [518, 746, 226, 119] },
+    { key: "final", label: "Kupa Finali", crop: [762, 746, 224, 119] },
+  ] as const;
+  for (const { key, label, crop } of variants) {
+    await page.getByLabel("Stadyum varyasyonu").selectOption(key);
+    await expect(preview).toHaveAttribute("data-stadium-variant", key);
+    await canvas.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const png = await canvas.screenshot({ path: info.outputPath(`varyasyon-${key}.png`) });
+    expect((await pixelHealth(page, png)).varied).toBe(true);
+    await info.attach(`Stadyum – ${label}`, { body: png, contentType: "image/png" });
+    await attachReferenceComparison(page, info, label, png, [...crop]);
+  }
 });
 
 for (const mode of ["yayin", "2d"] as const) {
@@ -113,6 +170,9 @@ for (const mode of ["yayin", "2d"] as const) {
         const { blackRatio, varied } = await pixelHealth(page, png);
         expect.soft(blackRatio, `${name}: saf siyah piksel oranı`).toBeLessThanOrEqual(mode === "yayin" ? 0.03 : 0.5);
         expect.soft(varied, `${name}: saha boş veya tek renk`).toBe(true);
+        if (mode === "yayin" && name === "00-baslangic") {
+          await attachReferenceComparison(page, info, "Yayın", png, [13, 113, 1133, 402]);
+        }
         if (mode === "yayin" && name === "01-ilk-sut") {
           const broadcastCalls = Number(await field.getAttribute("data-character-draw-calls"));
           expect(broadcastCalls).toBeGreaterThan(0);
@@ -154,6 +214,7 @@ for (const mode of ["yayin", "2d"] as const) {
         await expect(field).toHaveAttribute("data-camera-moving", "false", { timeout: 30_000 });
         const png = await field.screenshot({ path: info.outputPath(`yayin-${angle}.png`) });
         await info.attach(label, { body: png, contentType: "image/png" });
+        if (angle === "kus-bakisi") await attachReferenceComparison(page, info, label, png, [1164, 114, 495, 301]);
         const { blackRatio, varied } = await pixelHealth(page, png);
         expect.soft(blackRatio, `${label}: saf siyah piksel oranı`).toBeLessThanOrEqual(0.03);
         expect.soft(varied, `${label}: saha boş veya tek renk`).toBe(true);

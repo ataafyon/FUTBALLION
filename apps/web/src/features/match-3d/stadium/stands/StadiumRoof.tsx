@@ -27,19 +27,19 @@ function roofMaterial<T extends MeshBasicMaterial | MeshLambertMaterial>(materia
   return material;
 }
 
-export function StadiumRoof({ colors }: { colors: SceneColors }) {
+export function StadiumRoof({ colors, visible }: { colors: SceneColors; visible: boolean }) {
   const scale = useStadiumSettings()?.structure.roofScale ?? 1;
   const { charcoal, silver, lime } = colors;
   const roof = useMemo(() => roofSurfaces(charcoal, silver, lime, scale), [charcoal, silver, lime, scale]);
   const materials = useMemo(() => ({
-    panels: roofMaterial(new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }), roofHeight * scale),
+    panels: roofMaterial(new MeshLambertMaterial({ side: DoubleSide, vertexColors: true, emissive: charcoal, emissiveIntensity: 0.7 }), roofHeight * scale),
     lights: roofMaterial(new MeshBasicMaterial({ side: DoubleSide, vertexColors: true, toneMapped: false }), roofHeight * scale),
-  }), [scale]);
+  }), [charcoal, scale]);
   useEffect(() => () => { roof.panels.dispose(); roof.lights.dispose(); }, [roof]);
   useEffect(() => () => { materials.panels.dispose(); materials.lights.dispose(); }, [materials]);
   if (scale === 0) return null;
   return (
-    <group name="StadiumRoof" scale-y={scale}>
+    <group name="StadiumRoof" visible={visible} scale-y={scale}>
       <mesh geometry={roof.panels} material={materials.panels} />
       <mesh geometry={roof.lights} material={materials.lights} />
     </group>

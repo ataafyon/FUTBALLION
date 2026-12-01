@@ -50,7 +50,7 @@ export function generateGrass(size: number, pattern: MowingPattern) {
       const cut = pattern === "vertical" ? along : pattern === "horizontal" ? across
         : pattern === "checker" ? across * along : pattern === "diagonal" ? stripe((length + z) * Math.SQRT1_2)
         : pattern === "center-ring" && radius <= pitchMarkings.circleRadius
-          ? (Math.floor(radius / 2.3) % 2 ? -1 : 1) : pattern === "center-ring" ? along : stripe(radius);
+          ? (Math.floor(radius / 2.3) % 2 ? -1 : 1) : pattern === "center-ring" ? across * along : stripe(radius);
 
       // Aynı lif alanının eğimi, normal haritasının iki yatay bileşenini verir.
       const grain = noise(x, y >> 1);

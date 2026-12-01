@@ -44,6 +44,9 @@ export function createGrassMaterial({ green, silver }: { green: string; silver: 
         float paint = markingCoverage(pitchMetres);
         diffuseColor.rgb *= turf.rgb * (1.0 + (turf.a - 0.5) * angle * 0.16);
         diffuseColor.rgb = mix(diffuseColor.rgb, pitchPaint, paint);
+      `).replace("#include <emissivemap_fragment>", `
+        #include <emissivemap_fragment>
+        totalEmissiveRadiance += pitchPaint * (0.16 * paint);
       `)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         normal = normalize(mix(normal, nonPerturbedNormal, paint));`)

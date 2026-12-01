@@ -13,7 +13,9 @@ describe("stadyum yapılandırması", () => {
     expect(config).toEqual(stadiumConfigFor({ ...match }, { ...home }));
     expect(config.name).toBe("Işıkspor Stadyumu");
     expect(config.seatColors).toEqual([home.primaryColor, home.secondaryColor]);
-    expect(config.ads.map(({ accent }) => accent)).toEqual(config.seatColors);
+    expect(config.ads[0]).toMatchObject({ text: "FUTBALLION" });
+    expect(config.ads[0]?.accent).toBeUndefined();
+    expect(config.ads[1]?.accent).toBe(home.secondaryColor);
     expect(config.crest.shortName).toBe(home.shortName);
   });
 
@@ -33,7 +35,7 @@ describe("stadyum yapılandırması", () => {
     expect(stats[3]).toEqual(stats[0]);
     const final = stadiumConfigFor({ matchId: "örnek", venue: "final" }, home);
     const turf = generateGrass(64, final.pattern).color;
-    const league = generateGrass(64, "vertical").color;
+    const league = generateGrass(64, stadiumVariants.league.pattern).color;
     expect(turf.slice(0, 64 * 4)).toEqual(league.slice(0, 64 * 4));
     expect(turf).not.toEqual(league);
   });
