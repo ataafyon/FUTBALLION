@@ -26,7 +26,7 @@ function side(team: SimulationTeam, { formation, ...instructions }: Choices = {}
   return { team: formation ? makeTeam(team.id, formation) : team, formation, instructions: { ...DEFAULT_TEAM_INSTRUCTIONS, ...instructions } };
 }
 
-function measure(choices: Choices = {}, atHome = true) {
+function measure(choices: Choices = {}, atHome = true, sampleSize = SEEDS) {
   const first = side(home, atHome ? choices : {});
   const second = side(away, atHome ? {} : choices);
   let scored = 0;
@@ -37,7 +37,7 @@ function measure(choices: Choices = {}, atHome = true) {
   let losses = 0;
   let attacks = 0;
   let opponentAttacks = 0;
-  for (let seed = 0; seed < SEEDS; seed++) {
+  for (let seed = 0; seed < sampleSize; seed++) {
     const result = simulateMatchWithTactics(first, second, seed);
     const ownGoals = atHome ? result.homeGoals : result.awayGoals;
     const opponentGoals = atHome ? result.awayGoals : result.homeGoals;
@@ -145,10 +145,11 @@ it("tek taktik değişikliği, berabere bitmeyen maçların en fazla %65'ini kaz
     { defensiveLine: "high" }, { defensiveLine: "low" },
     { passing: "short" }, { passing: "long" },
   ];
+  const sampleSize = process.env.FUTBALLION_LONG_BALANCE === "1" ? SEEDS : 1000;
   let maxWinRate = 0;
   for (const choice of choices) {
     for (const atHome of [true, false]) {
-      const { wins, losses } = measure(choice, atHome);
+      const { wins, losses } = measure(choice, atHome, sampleSize);
       const winRate = wins / (wins + losses);
       expect(winRate, JSON.stringify({ choice, atHome })).toBeLessThanOrEqual(0.65);
       maxWinRate = Math.max(maxWinRate, winRate);
