@@ -1,6 +1,6 @@
 import { createRng, simulateMatchWithTactics } from "@futballion/engine";
 import { generateFixtures } from "@futballion/league";
-import { CLUBS_PER_LEAGUE, type Crest, type Fixture, type Player, type Tactic } from "@futballion/shared";
+import { CLUBS_PER_LEAGUE, energyAt, type Crest, type Fixture, type Player, type Tactic } from "@futballion/shared";
 import { generateBotClub } from "@futballion/worldgen";
 import { buildMatchTeam } from "./lineup";
 import { updateMatchSquad } from "./player-state";
@@ -59,21 +59,26 @@ export function createLocalSeason({
   return { version: 1, seed, season: 1, leagueId, clubs, players, fixtures, nextRound: 1 };
 }
 
-export function playRound(season: LocalSeason, round: number): LocalSeason {
+export function playRound(season: LocalSeason, round: number, hourlyBonus: (clubId: string) => number = () => 0): LocalSeason {
   if (round !== season.nextRound || !season.fixtures.some((fixture) => fixture.round === round)) return season;
 
   const clubs = new Map(season.clubs.map((club) => [club.id, club]));
   const players = { ...season.players };
   const side = (id: string) => buildMatchTeam(
-    clubs.get(id) ?? { id, name: id }, season.players[id] ?? [], season.tactics?.[id],
+    clubs.get(id) ?? { id, name: id }, players[id] ?? [], season.tactics?.[id],
   );
   const fixtures = season.fixtures.map((fixture) => {
     if (fixture.round !== round || fixture.result) return fixture;
+    for (const id of [fixture.homeClubId, fixture.awayClubId]) {
+      players[id] = (season.players[id] ?? []).map((player) => ({
+        ...player, condition: energyAt(player, fixture.kickoffAt, hourlyBonus(id)),
+      }));
+    }
     const home = side(fixture.homeClubId);
     const away = side(fixture.awayClubId);
     const result = simulateMatchWithTactics(home, away, fixture.seed);
     for (const { team } of [home, away]) {
-      players[team.id] = updateMatchSquad(season.players[team.id] ?? [], team, result.events);
+      players[team.id] = updateMatchSquad(players[team.id] ?? [], team, result.events, result.playerEnergy, fixture.kickoffAt);
     }
     return { ...fixture, result };
   });

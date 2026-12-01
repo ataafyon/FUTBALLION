@@ -10,7 +10,10 @@ export const CLUB_NAME_BLOCKLIST = [
   "Adana Demirspor", "Manisa",
 ] as const;
 
-/** Kulüp adının ilk kelimesi. Bir dünyada her kelime en fazla bir kez kullanılır (60 kelime ≥ 48 kulüp). */
+/**
+ * Kulüp adının ilk kelimesi. Bir dünyada her kelime en fazla bir kez kullanılır (60 kelime ≥ 48 kulüp).
+ * Kısa ad, adın ilk 3 harfidir; bu yüzden hiçbir iki kelime aynı 3 harfle başlamaz.
+ */
 export const CLUB_WORDS = [
   "Poyraz", "Lodos", "Meltem", "Çınar", "Şimşek", "Atmaca", "Yıldırım", "Toros",
   "Fırtına", "Ilgaz", "Kuzey", "Pusula", "Demirkaya", "Bulut", "Dalga", "Doruk",
@@ -18,11 +21,14 @@ export const CLUB_WORDS = [
   "Parıltı", "Sancak", "Şafak", "Taşkale", "Tunç", "Ufuk", "Yakamoz", "Yelken",
   "Zümrüt", "Çakmak", "Akıncı", "Alaca", "Anka", "Bozkır", "Çağlayan", "Deniz Feneri",
   "Gümüşsu", "Kalkan", "Karayel", "Kuşluk", "Mavi Dalga", "Pınar", "Sarıçam", "Tayfun",
-  "Volkan", "Yamaç", "Yörük", "Zirve", "Akdoğan", "Boz Rüzgar", "Çelikyurt",
-  "Gündoğdu", "Kayalar", "Sisli Vadi", "Kartal Yuvası", "Yeşilvadi",
+  "Volkan", "Yamaç", "Yörük", "Zirve", "Akdoğan", "Rüzgargülü", "Çelikyurt",
+  "Gündoğdu", "Kayalar", "Sisli Vadi", "Yalçınkaya", "Yeşilvadi",
 ] as const;
 
-const CLUB_SUFFIXES = ["spor", " SK", " FK", " Gücü", " İdman Yurdu", " Gençlik"] as const;
+export const CLUB_SUFFIXES = ["spor", " SK", " FK", " Gücü", " İdman Yurdu", " Gençlik"] as const;
+
+/** Kulüp adı sınırı (veritabanı ve kadro kurma kuralıyla aynı). */
+const CLUB_NAME_MAX_LENGTH = 24;
 
 function normalize(name: string): string {
   return name.normalize("NFC").trim().toLocaleUpperCase("tr-TR");
@@ -55,7 +61,9 @@ export function pickClubName(rng: () => number, usedNames: Iterable<string>): st
 
   const word = words[Math.floor(rng() * words.length)]!;
   // Çok kelimeli adlara "spor" yapıştırmak garip durur ("Mavi Dalgaspor"); onlara boşluklu ek ver.
-  const suffixes = word.includes(" ") ? CLUB_SUFFIXES.filter((s) => s !== "spor") : CLUB_SUFFIXES;
+  // Ad 24 karakteri aşmamalı: uzun kelimelere uzun ek ("İdman Yurdu") verilmez.
+  const suffixes = CLUB_SUFFIXES.filter((s) =>
+    !(word.includes(" ") && s === "spor") && [...(word + s)].length <= CLUB_NAME_MAX_LENGTH);
   const name = word + suffixes[Math.floor(rng() * suffixes.length)]!;
   if (isBlocked(name)) throw new Error(`Blocked club name generated: ${name}`);
   return name;

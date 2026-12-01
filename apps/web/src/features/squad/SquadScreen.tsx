@@ -1,5 +1,7 @@
 "use client";
 
+import { EnergyValue } from "./EnergyValue";
+
 import {
   ATTRIBUTE_GROUPS,
   ATTRIBUTE_LABELS,
@@ -91,23 +93,16 @@ function PlayerRow({
             {ROLE_LABELS[getPlayerRole(player)]}
           </span>
         </span>
-        <span className="text-sm text-brand-silver sm:text-center">{player.age} yaş</span>
-        <span className="hidden items-center gap-2 sm:flex" title="Kondisyon">
-          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-charcoal">
-            <span className="block h-full rounded-full bg-brand-green" style={{ width: `${player.condition}%` }} />
-          </span>
-          <span className="w-8 text-right font-mono text-xs text-brand-silver">%{player.condition}</span>
+        <span className="text-sm text-brand-silver sm:text-center">{player.age} yaş
+          <span className="block text-xs sm:hidden"><EnergyValue condition={player.condition} /></span>
         </span>
+        <span className="hidden text-xs sm:block"><EnergyValue condition={player.condition} /></span>
         <span className={`hidden text-brand-silver transition-transform sm:block ${open ? "rotate-180" : ""}`} aria-hidden>
           ▾
         </span>
       </button>
       {showStatus && (
         <dl className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2 text-xs text-brand-silver">
-          <div className="flex gap-1 sm:hidden">
-            <dt>Kondisyon</dt>
-            <dd>%{player.condition}</dd>
-          </div>
           <div className="flex gap-1">
             <dt>Moral</dt>
             <dd>%{player.morale}</dd>

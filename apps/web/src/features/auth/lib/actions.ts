@@ -51,6 +51,9 @@ export async function signUp(values: SignUpValues): Promise<AuthResult> {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const username = normalizeUsername(values.username);
+  // Eski üyelere verilen kullanıcı adları e-postayla eşleşmez; GoTrue bunu genel hata olarak döndürür.
+  const { data: available } = await supabase.rpc("username_available", { p_username: username });
+  if (available === false) return { fields: { username: "Bu kullanıcı adı kullanılıyor." } };
   const { data, error } = await supabase.auth.signUp({
     email: usernameToEmail(username),
     password: values.password,
