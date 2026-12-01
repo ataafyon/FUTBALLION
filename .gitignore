@@ -22,3 +22,4 @@ Thumbs.db
 
 # AI araçlarının kişisel ayarları
 .claude/settings.local.json
+test-results/

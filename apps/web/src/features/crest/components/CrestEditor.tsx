@@ -199,7 +199,7 @@ export function CrestEditor({
       )}
 
       {busy && <p className="text-sm text-brand-silver">Resim hazırlanıyor…</p>}
-      {uploadError && <p className="text-sm text-red-400">{uploadError}</p>}
+      {uploadError && <p role="alert" className="text-sm text-brand-silver">{uploadError}</p>}
       <p className="text-xs text-brand-silver/60">
         Gerçek bir kulübün logosunu veya uygunsuz bir resim kullanmak yasaktır; bildirilen logolar kaldırılır.
       </p>

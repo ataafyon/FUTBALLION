@@ -15,3 +15,13 @@ export function authErrorMessage(code: string | undefined): string {
       return "İşlem tamamlanamadı. Lütfen tekrar dene.";
   }
 }
+
+/**
+ * Giriş hatası: yalnızca gerçekten reddedilen ad/şifrede "hatalı" denir.
+ * Deneme sınırı ve bağlantı/sunucu hatası şifre yanlış sanılmasın.
+ */
+export function signInErrorMessage(error: { code?: string; status?: number }): string {
+  if (error.code === "over_request_rate_limit" || error.status === 429) return authErrorMessage("over_request_rate_limit");
+  if (!error.status || error.status >= 500) return authErrorMessage(undefined);
+  return "Kullanıcı adı veya şifre hatalı.";
+}

@@ -1,7 +1,15 @@
 import type { PitchPoint, ScriptAction } from "@futballion/match-script";
-import { CENTER, GOAL_HEIGHT, GOAL_WIDTH, MIDFIELD, PITCH_LENGTH } from "../scene/geometry";
+import { CENTER, GOAL_HEIGHT, GOAL_WIDTH, MIDFIELD, PITCH_LENGTH, PITCH_WIDTH } from "../scene/geometry";
 
-export type CameraMode = "broadcast" | "overhead" | "behind-player";
+export const CAMERA_MODES = ["broadcast", "tactical", "overhead", "behind-goal", "cinematic"] as const;
+export type CameraMode = typeof CAMERA_MODES[number];
+
+export const MATCH_FOV = 48;
+export function overheadBounds(aspect: number) {
+  const height = Math.max(PITCH_WIDTH + 8, (PITCH_LENGTH + 8) / aspect);
+  const width = height * aspect;
+  return { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 };
+}
 export type CameraVector = readonly [x: number, vertical: number, z: number];
 
 export interface CameraPose {
@@ -15,13 +23,18 @@ export interface CameraContext {
   actorDirection?: PitchPoint;
   replayGoal?: ScriptAction;
   timeMs?: number;
+  behindPlayer?: boolean;
+  goalEnd?: -1 | 1;
+  tunnel?: CameraVector;
 }
 
 export interface CameraFrame {
   pose: CameraPose;
   trackingPose?: CameraPose;
   timeMs: number;
-  cut?: ScriptAction;
+  cue?: ScriptAction;
+  cut?: "seek" | "presentation" | "framing" | "projection" | "preference";
+  mode: CameraMode;
 }
 
 export const BROADCAST_FOV = 35;
@@ -144,7 +157,7 @@ function predictBall(ball: PitchPoint, action?: ScriptAction, timeMs?: number): 
 }
 
 function closeUp(mode: CameraMode, action?: ScriptAction): boolean {
-  return mode !== "broadcast" && action?.highlight === true && action.kind === "celebration";
+  return mode === "cinematic" && action?.kind === "celebration";
 }
 
 export function getCameraPose(
@@ -161,22 +174,30 @@ export function getCameraPose(
   const actorX = actor.x - 52.5;
   const actorZ = actor.y - 34;
 
-  if (context.replayGoal) {
+  if (mode === "overhead") return { position: [0, 95, 0], target: still };
+  if (mode === "tactical") {
+    return { position: [x * 0.3, 77, 46 + z * 0.25], target: [x * 0.45, 0, z * 0.35] };
+  }
+  if (mode === "behind-goal") {
+    return { position: [(context.goalEnd ?? 1) * 65, 20, z * 0.15], target: groundPoint(ball, 0.9) };
+  }
+  if (mode === "cinematic" && context.replayGoal) {
     const goal = context.replayGoal;
     const goalX = goal.side === null ? (goal.ball?.to.x ?? ball.x) : goal.side === "home" ? 105 : 0;
     const end = goalX < 52.5 ? -1 : 1;
-    return { position: [end * 66, 13, 8], target: [x, 1, z] };
+    return { position: [end * 66, 10, 8], target: groundPoint(ball, (ball.z ?? 0) + 0.15) };
   }
 
+  if (mode === "cinematic" && context.tunnel) {
+    const [tx, ty, tz] = context.tunnel;
+    return { position: [tx + 7, ty + 2.7, tz + 12], target: [tx, ty + 1.25, tz] };
+  }
   if (closeUp(mode, action)) {
     return { position: [actorX + 4, 3.5, actorZ + 6], target: [actorX, 1.2, actorZ] };
   }
 
   const zoom = action?.highlight ? 0.86 : 1;
-  if (mode === "overhead") {
-    return { position: [x, 75 * zoom, z + 0.1], target: [x, 0, z] };
-  }
-  if (mode === "behind-player") {
+  if (mode === "cinematic" && context.behindPlayer) {
     const path = action?.ball;
     const fallback = action?.side === "away" ? -1 : 1;
     const dx = context.actorDirection?.x ?? (path ? path.to.x - path.from.x : fallback);
@@ -190,6 +211,9 @@ export function getCameraPose(
     };
   }
 
+  if (mode === "cinematic") {
+    return { position: [x + 5, 4.5, z + 14], target: groundPoint(ball, (ball.z ?? 0) + 0.3) };
+  }
   return broadcastPose(ball, focus, broadcastSubjects(ball, actor, action), action?.highlight === true);
 }
 
@@ -197,7 +221,7 @@ export function smoothCameraPose(previous: CameraPose, next: CameraPose, deltaSe
   if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return previous;
   const time = Math.min(deltaSeconds, 0.1);
   // Oyuncu değişiminde yayın açısından daha uzun bir geçiş kullan.
-  const frequency = mode === "behind-player" ? 5.5 : 7;
+  const frequency = mode === "cinematic" ? 5.5 : 7;
   const decay = Math.exp(-frequency * time);
   const spring = (from: CameraVector, to: CameraVector, speed: CameraVector, maxSpeed: number) => {
     const step = (axis: 0 | 1 | 2) => {
@@ -219,7 +243,7 @@ export function smoothCameraPose(previous: CameraPose, next: CameraPose, deltaSe
       velocity: [x.velocity * scale, y.velocity * scale, z.velocity * scale] as const,
     };
   };
-  const position = spring(previous.position, next.position, previous.velocity?.position ?? still, 71.9);
+  const position = spring(previous.position, next.position, previous.velocity?.position ?? still, Math.min(71.9, 1.2 / time));
   const target = spring(previous.target, next.target, previous.velocity?.target ?? still, 89.9);
   return { position: position.value, target: target.value,
     velocity: { position: position.velocity, target: target.velocity } };
@@ -234,26 +258,30 @@ export function advanceCameraFrame(
   action?: ScriptAction,
   context: CameraContext = {},
 ): CameraFrame {
-  const subjects = mode === "broadcast" && !context.replayGoal
+  const subjects = mode === "broadcast"
     ? broadcastSubjects(ball, context.actorPosition ?? action?.ball?.from ?? ball, action)
     : undefined;
   const target = subjects
     ? broadcastPose(ball, predictBall(ball, action, timeMs), subjects, action?.highlight === true)
     : getCameraPose(mode, ball, action, { ...context, timeMs });
-  const cut = context.replayGoal ?? (closeUp(mode, action) ? action : undefined);
+  const cue = mode === "cinematic"
+    ? context.replayGoal ?? (context.tunnel || closeUp(mode, action) ? action : undefined)
+    : undefined;
   const elapsedMs = previous ? timeMs - previous.timeMs : 0;
-  // Zaman okuyucusu sarma sinyali vermiyor. 4× oynatma ve saat yuvarlaması için pay bırak.
+  // 4× oynatma ve saat yuvarlaması için pay bırak.
   const seek = elapsedMs < 0 || elapsedMs > 4000 * deltaSeconds + 8;
-  const enteringCut = previous && cut && cut !== previous.cut
-    && (context.replayGoal !== undefined || previous.timeMs < cut.t);
-  const trackingPose = !previous || seek || enteringCut || (subjects && !previous.trackingPose)
-    ? target
-    : smoothCameraPose((subjects && previous.trackingPose) || previous.pose, target, deltaSeconds, mode);
-  if (subjects && trackingPose !== target) {
-    // İki yay aynı adımda ilerlese de hız sınırları farklı olduğundan yan açıyı yeniden kur.
+  const projectionChanged = previous && (mode === "overhead") !== (previous.mode === "overhead");
+  const cut = projectionChanged ? "projection"
+    : previous && previous.cue !== cue && (previous.cue || cue) ? "presentation"
+    : seek ? "seek" : undefined;
+  const trackingPose = !previous || cut ? target
+    : smoothCameraPose((previous.mode === mode && previous.trackingPose) || previous.pose, target, deltaSeconds, mode);
+  let pose = trackingPose;
+  if (subjects && trackingPose !== target && previous?.mode === mode) {
     const [x, , z] = trackingPose.target;
     const aligned = sidePose(x, z, trackingPose.position[1] / rise);
-    return { pose: keepSubjectsInFrame(aligned, target, subjects), trackingPose, timeMs, cut };
+    pose = keepSubjectsInFrame(aligned, target, subjects);
   }
-  return { pose: trackingPose, trackingPose: subjects ? trackingPose : undefined, timeMs, cut };
+  const jumped = previous && Math.hypot(...pose.position.map((value, axis) => value - previous.pose.position[axis]!)) > 1.2;
+  return { pose, trackingPose: subjects ? trackingPose : undefined, timeMs, mode, cue, cut: cut ?? (jumped ? "framing" : undefined) };
 }
