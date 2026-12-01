@@ -48,4 +48,4 @@ export function toRemoteSchedule(season: number, rows: readonly FixtureRow[], cl
   return { season, fixtures, rounds, nextRound, clubs: clubs.map((club) => toFixtureClub(club, userClubId)) };
 }
 
-export type RemoteSchedule = ReturnType<typeof toRemoteSchedule>;
+export type RemoteSchedule = ReturnType<typeof toRemoteSchedule> & { serverNowMs?: number };
