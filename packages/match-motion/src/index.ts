@@ -33,6 +33,7 @@ interface Frame {
   distances: number[];
   curves: Curve[];
   stopTimes: number[];
+  referee: PitchPoint;
 }
 
 interface Possession {
@@ -51,6 +52,7 @@ const STEERING_ANGLES = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2
 const receivingKinds = new Set(["kickoff", "pass", "long_ball", "corner", "free_kick"]);
 const takingKinds = new Set(["save", "tackle", "interception", "dribble"]);
 const strikingKinds = new Set(["shot", "header", "penalty"]);
+const cardKinds = new Set<ScriptAction["kind"]>(["yellow_card", "red_card"]);
 export const isStrike = (kind: ScriptAction["kind"]) => receivingKinds.has(kind) || strikingKinds.has(kind);
 
 export function isHeldSave(action?: ScriptAction) {
@@ -126,6 +128,7 @@ function ballAlongAction(action: ScriptAction, previous: PitchPoint, time: numbe
   const path = action.ball!;
   const elapsed = time - action.t;
   const windup = action.windupMs ?? 0;
+  if (Math.abs(elapsed - windup) < 1e-8) return path.from;
   if (action.setPiecePositions && elapsed < windup) {
     // Oyun durduğunda topu önceki konumundan vuruş noktasına taşı.
     const settle = action.kind === "corner" ? 3000 / speed : 0;
@@ -157,6 +160,7 @@ function possessionAfter(action: ScriptAction, previous: Possession): Possession
 }
 
 function possessionDuring(action: ScriptAction | undefined, previous: Possession): Possession {
+  if (action && (action.kind === "foul" || cardKinds.has(action.kind))) return { point: previous.point };
   if (action?.kind === "save" && !action.ball && action.actor) {
     return { owner: action.actor, point: previous.point };
   }
@@ -188,8 +192,8 @@ function destination(
   if (action?.kind === "substitution" && player.id === action.target)
     return { x: CENTER.x, y: player.side === "home" ? 1 : 67 };
 
-  if (action?.kind === "foul" && player.id === action.target) return point;
-  if ((action?.kind === "yellow_card" || action?.kind === "injury") && player.id === action.actor)
+  if (action?.kind === "foul" && player.id === action.target) return action.windupMs === undefined ? point : ball;
+  if (action && (cardKinds.has(action.kind) || action.kind === "injury") && player.id === action.actor)
     return point;
   if (action?.kind === "yellow_card" || action?.kind === "red_card") {
     return player.id === action.target ? point : home;
@@ -291,6 +295,7 @@ function compile(script: MatchScript) {
 
   const frames: Frame[] = [{
     time: 0, points: initial, speeds: players.map(() => 0),
+    referee: { x: CENTER.x - 12, y: CENTER.y - 9 },
     facings: players.map((player) => player.side === "home" ? 0 : Math.PI),
     distances: players.map(() => 0), curves: [], stopTimes: [], targetFacings: [], retreating: [],
   }];
@@ -300,6 +305,7 @@ function compile(script: MatchScript) {
   const possessions: Possession[] = [{ point: initialBall }];
   let before = initial;
   let time = 0;
+  const exits: (PitchPoint | undefined)[] = [];
 
   function advance(
     until: number, possession: Possession, action?: ScriptAction, upcoming?: ScriptAction,
@@ -318,6 +324,16 @@ function compile(script: MatchScript) {
       : action?.kind === "kickoff" ? action : undefined;
     const formation = kickoff?.kickoffPositions;
     const setup = action?.setPiecePositions;
+    const foul = action?.kind === "foul";
+    const card = action && cardKinds.has(action.kind);
+    const victimIndex = foul && action.target ? indices.get(action.target) : undefined;
+    const foulPoint = victimIndex === undefined ? undefined
+      : action?.windupMs === undefined ? before[victimIndex] : possession.point;
+    const upcomingFoul = upcoming?.kind === "foul" ? action?.ball?.to : undefined;
+    const contactPoint = foulPoint ?? upcomingFoul;
+    const foulContact = contactPoint
+      ? { x: contactPoint.x, y: contactPoint.y + (contactPoint.y < CENTER.y ? 0.98 : -0.98) } : undefined;
+    const offender = foul ? action.actor : upcomingFoul ? upcoming?.actor : undefined;
     const strikeTime = setup ? action!.t + (action!.windupMs ?? 0) : 0;
     // Sekiz saniyelik arada tünel yönündeki ilk adımları göster, ardından santraya dön.
     const tunnelWalkUntil = restart === "half_time_exit" ? time + 750 : time;
@@ -353,7 +369,8 @@ function compile(script: MatchScript) {
         const savingShot = player.role === "GK" && action?.target === player.id &&
           saveContact(upcoming) !== undefined && strikingKinds.has(action.kind);
         const occupied = (action?.actor === player.id && action.kind !== "miss" && action.kind !== "penalty_missed") || (action?.target === player.id &&
-          (action.kind === "foul" || (action.ball && (isStrike(action.kind) || saveContact(action) !== undefined))));
+          (action.kind === "foul" || cardKinds.has(action.kind)
+            || (action.ball && (isStrike(action.kind) || saveContact(action) !== undefined))));
         const preparation = !occupied && nextPoint && deadline !== undefined &&
           deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450;
         const holding = player.id === possession.owner && (!action?.ball || time < action.t + (action.windupMs ?? 0))
@@ -361,11 +378,14 @@ function compile(script: MatchScript) {
         // Gol sevinci sürerken oyuncular santra dizilişine dönmeye başlar.
         const returnSpot = goalKickoff?.kickoffPositions?.[player.id];
         const setPieceSpot = liningUp && !savingShot ? setup?.[player.id] : undefined;
-        const assignedGoal = off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } : setPieceSpot ?? formation?.[player.id] ?? returnSpot ??
+        const exit = exits[i];
+        const contact = player.id === offender ? foulContact : undefined;
+        const assignedGoal = exit ?? (off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } :
+          contact ?? setPieceSpot ?? formation?.[player.id] ?? returnSpot ??
           (holding && !occupied ? ball : preparation ? nextPoint :
-            destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, support));
+            destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, support)));
         const previousGoal = previousGoals[i];
-        const attackingBall = occupied || preparation || holding || setPieceSpot !== undefined;
+        const attackingBall = occupied || preparation || holding || contact !== undefined || setPieceSpot !== undefined;
         const freeMovement = !off[i] && !attackingBall && !formation && !returnSpot && !tunnelWalk && player.role !== "GK"
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
         const goal = freeMovement && previousGoal
@@ -382,7 +402,7 @@ function compile(script: MatchScript) {
         const canStop = speed > 0 && length <= speed * dt / 2 &&
           length + 1e-9 >= speed ** 2 / (2 * acceleration);
         // Son 1,5 metrede yana adımdan uzanmaya geçer.
-        const keeperLimit = savingShot ? (length > 1.5 ? 4 : limit) : limit;
+        const keeperLimit = exit ? 3.4 : savingShot ? (length > 1.5 ? 4 : limit) : limit;
         const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt, keeperLimit * paceFactor, acceleration);
         const distance = canStop ? length : (speed + next) * dt / 2;
         const desiredFacing = length > 1e-6 ? Math.atan2(bounded.y - start.y, bounded.x - start.x) : undefined;
@@ -416,7 +436,16 @@ function compile(script: MatchScript) {
         const turn = angleBetween(heading, facing);
         facings.push(facing + clamp(turn, -TURN_RATE * dt, TURN_RATE * dt));
       });
-      frames.push({ time: nextTime, points: after, speeds, facings, distances: [], curves: [], stopTimes: [], targetFacings: [], retreating: [] });
+      const incident = card && actorIndex !== undefined ? after[actorIndex]! : contactPoint;
+      const focus = incident ?? ball;
+      const offset = incident ? 1.8 : 12;
+      const refereeGoal = {
+        x: focus.x + (focus.x < CENTER.x ? offset : -offset),
+        y: focus.y + (focus.y < CENTER.y ? offset * 0.75 : -offset * 0.75),
+      };
+      const refereeDistance = metresBetween(frame.referee, refereeGoal);
+      const referee = between(frame.referee, refereeGoal, Math.min(1, 7 * dt / Math.max(0.01, refereeDistance)));
+      frames.push({ time: nextTime, points: after, speeds, facings, referee, distances: [], curves: [], stopTimes: [], targetFacings: [], retreating: [] });
       before = after;
       time = nextTime;
     }
@@ -427,7 +456,7 @@ function compile(script: MatchScript) {
     advance(action.t, previous, undefined, action);
     const actor = action.actor === undefined ? undefined : indices.get(action.actor);
     const target = action.target === undefined ? undefined : indices.get(action.target);
-    if (actor !== undefined && (action.kind === "substitution" || action.kind === "red_card")) off[actor] = true;
+    if (actor !== undefined && action.kind === "substitution") off[actor] = true;
     if (target !== undefined && action.kind === "substitution") {
       off[target] = false;
       if (actor !== undefined) homes[target] = homes[actor]!;
@@ -439,6 +468,11 @@ function compile(script: MatchScript) {
     const goalKickoff = restartIndex !== undefined && actions[restartIndex]?.restart === "goal"
       && actions[restartIndex + 1]?.kind === "kickoff" ? actions[restartIndex + 1] : undefined;
     advance(end, current, action, actions[i + 1], goalKickoff);
+    if (actor !== undefined && action.kind === "red_card") {
+      const point = before[actor]!;
+      exits[actor] = { x: point.x, y: point.y < CENTER.y ? -2 : 70 };
+      off[actor] = true;
+    }
     if (actor !== undefined && action.kind === "injury") off[actor] = true;
     const possession = { ...possessionAfter(action, current) };
     const owner = possession.owner === undefined ? undefined : indices.get(possession.owner);
@@ -470,6 +504,22 @@ function compile(script: MatchScript) {
 /** İlk kareden önce hesaplamayı tamamlar. Oynatma boyunca senaryo nesnesi sabit tutulur. */
 export function prepareMotion(script: MatchScript): void {
   if (!prepared.has(script)) prepared.set(script, compile(script));
+}
+
+/** Saha hakeminin konumu ve kart işareti. Koordinatlar metre cinsindendir. */
+export function refereeAt(script: MatchScript, ms: number) {
+  prepareMotion(script);
+  const { frames } = prepared.get(script)!;
+  const time = clamp(Number.isNaN(ms) ? 0 : ms, 0, script.durationMs);
+  const index = lastAt(frames, time, (frame) => frame.time);
+  const from = frames[index]!;
+  const to = frames[index + 1] ?? from;
+  const point = between(from.referee, to.referee, to.time === from.time ? 0 : (time - from.time) / (to.time - from.time));
+  const action = script.actions[lastAt(script.actions, time, (item) => item.t)];
+  if (action && time < action.t + action.duration && cardKinds.has(action.kind)) {
+    return { ...point, clip: "show_card" as const, card: action.kind === "yellow_card" ? "yellow" as const : "red" as const };
+  }
+  return point;
 }
 
 /** x/y/z metre, ms oynatma zamanıdır. Aynı senaryo ve zaman aynı kareyi verir. */
