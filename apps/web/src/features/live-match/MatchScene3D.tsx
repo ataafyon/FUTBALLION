@@ -6,7 +6,11 @@ import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Mesh } from "three";
-import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
+import { advanceCameraFrame, type CameraContext, type CameraFrame } from "../match-3d/camera/camera-path";
+import { createMatchCameraSystem } from "../match-3d/camera/MatchCameraSystem";
+import { cameraCues, cinematicReplayAt } from "../match-3d/camera/replay-timeline";
+import type { CameraPreference } from "../match-3d/camera/camera-preference";
+import { TUNNEL_TARGET } from "../match-3d/stadium/perimeter/layout";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
 import { DEFAULT_KIT } from "../match-3d/character/config";
@@ -26,7 +30,7 @@ type PlaybackProps = {
   script: MatchScript;
   readPosition: () => number;
   pausedPosition?: number;
-  mode: CameraMode;
+  cameraPreference: CameraPreference;
 };
 
 type Props = PlaybackProps & {
@@ -110,10 +114,22 @@ const officials = [
   { id: "far-assistant-referee", characterRole: "assistantReferee", x: MIDFIELD + 18, y: 0, z: -0.7, yaw: 0 },
 ] as const;
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, mode, ballColor }: PlaybackProps & { ballColor: string }) {
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, cameraPreference, ballColor }: PlaybackProps & { ballColor: string }) {
   const invalidate = useThree((state) => state.invalidate);
   const ballRef = useRef<Mesh>(null);
   const scene = useThree((state) => state.scene);
+  const { mode, behindPlayer, autoGoal, goalEnd } = cameraPreference;
+  const get = useThree((state) => state.get);
+  const set = useThree((state) => state.set);
+  const cameraSystem = useMemo(() => createMatchCameraSystem(), []);
+  useLayoutEffect(() => {
+    const original = get().camera;
+    return () => {
+      cameraSystem.restore();
+      set({ camera: original });
+    };
+  }, [cameraSystem, get, set]);
+  const cues = useMemo(() => cameraCues(script), [script]);
   const goals = useMemo(() => prepareGoalStaging(script), [script]);
   useLayoutEffect(() => () => showNetImpact(scene), [scene]);
   const kits = useMemo(() => kitColors(script.home, script.away), [script.home, script.away]);
@@ -138,6 +154,8 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   const frame = useRef<{
     script?: MatchScript;
     position: number;
+    posePosition?: number;
+    preference?: CameraPreference;
     camera?: CameraFrame;
     action?: ReturnType<typeof actionAt>;
     release?: ReturnType<typeof ballRelease>;
@@ -149,10 +167,14 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
 
   useLayoutEffect(() => {
     invalidate();
-  }, [invalidate, script, pausedPosition, mode]);
+  }, [invalidate, script, pausedPosition, cameraPreference]);
 
-  useFrame(({ camera }, delta) => {
-    const position = pausedPosition ?? readPosition();
+  useFrame(({ camera, size, gl, invalidate }, delta) => {
+    const livePosition = pausedPosition ?? readPosition();
+    const liveAction = actionAt(script, livePosition);
+    const cue = liveAction && cues.get(liveAction);
+    const replay = mode === "cinematic" ? cinematicReplayAt(liveAction, cue?.previousGoal, livePosition) : undefined;
+    const position = replay?.sceneTimeMs ?? livePosition;
     const current = frame.current;
     const newScript = current.script !== script;
     const changed = newScript || position !== current.position;
@@ -208,6 +230,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       placements.current.length = actors.length;
     }
     if (!current.ball) return;
+    const aspect = Math.max(1, size.width) / Math.max(1, size.height);
     const { action, ball, context, direction } = current;
     const active = action && position < action.t + action.duration ? action : undefined;
     const actor = active ? current.actor : undefined;
@@ -218,23 +241,33 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       direction.x = Math.cos(facing);
       direction.y = Math.sin(facing);
     }
-    const previousCamera = newScript || pausedPosition !== undefined ? undefined : current.camera;
-    current.camera = advanceCameraFrame(previousCamera, mode, ball, position, delta, active, context);
-    if (mode === "broadcast" && (action?.kind === "half_time" || action?.kind === "full_time")) {
-      const targetZ = -17;
-      const scale = 2.3;
-      camera.position.set(0, BROADCAST_POSITION[1] * scale, targetZ + BROADCAST_POSITION[2] * scale);
-      camera.lookAt(0, 0, targetZ);
-      return;
+    context.behindPlayer = behindPlayer;
+    context.goalEnd = autoGoal ? cue?.end ?? goalEnd : goalEnd;
+    context.replayGoal = replay?.goal;
+    context.tunnel = mode === "cinematic" && active?.restart === "half_time_exit" && position < active.t + 750
+      ? [TUNNEL_TARGET[0] - MIDFIELD, TUNNEL_TARGET[1], TUNNEL_TARGET[2] - CENTER] : undefined;
+    const pausedSeek = pausedPosition !== undefined && current.posePosition !== livePosition;
+    const reducedMotionCut = current.preference !== cameraPreference
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const previousCamera = newScript ? undefined : current.camera;
+    current.camera = advanceCameraFrame(pausedSeek || reducedMotionCut ? undefined : previousCamera,
+      mode, ball, livePosition, delta, active, context);
+    if (previousCamera && (pausedSeek || reducedMotionCut)) {
+      current.camera.cut = pausedSeek ? "seek" : "preference";
     }
-    if (mode === "broadcast" && position <= 1_200) {
-      camera.position.set(0, 61, 98);
-      camera.lookAt(0, 0, -5);
-      return;
-    }
-    camera.position.set(...current.camera.pose.position);
-    camera.lookAt(...current.camera.pose.target);
-  }, -2);
+    const portrait = window.matchMedia("(orientation: portrait) and (max-width: 767px)").matches;
+    const nextCamera = cameraSystem.update(scene, current.camera, aspect, portrait, [ball.x - MIDFIELD, ball.z + BALL_RADIUS, ball.y - CENTER]);
+    if (camera !== nextCamera) set({ camera: nextCamera });
+    gl.domElement.dataset.cameraCut = current.camera.cut ?? "";
+    gl.domElement.dataset.stadiumDrawCalls = String(gl.info.render.calls);
+    gl.domElement.dataset.goalReplay = replay ? "true" : "false";
+    current.posePosition = livePosition;
+    current.preference = cameraPreference;
+    const velocity = current.camera.pose.velocity;
+    const moving = !!velocity && (Math.hypot(...velocity.position) > 0.02 || Math.hypot(...velocity.target) > 0.02);
+    gl.domElement.dataset.cameraMoving = String(moving);
+    if (pausedPosition !== undefined && (moving || changed || previousCamera?.mode !== mode)) invalidate();
+  }, -0.5);
 
   return (
     <>
