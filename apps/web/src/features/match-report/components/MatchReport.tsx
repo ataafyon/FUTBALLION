@@ -1,6 +1,9 @@
 import type { Crest, MatchEventType, Player } from "@futballion/shared";
 import { ClubCrest } from "../../crest/components/ClubCrest";
+import { sidePlayerIds } from "../lib/analysis-view";
 import { matchStatistics } from "../lib/statistics";
+import { MatchAnalysisView } from "./MatchAnalysisView";
+import { ReportTabs } from "./ReportTabs";
 import type { TrainingMatchResult } from "../lib/training-absences";
 
 type ReportClub = {
@@ -45,35 +48,8 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
     { label: "İsabet", home: `%${home.accuracy}`, away: `%${away.accuracy}` },
   ];
 
-  return (
-    <div className="space-y-4">
-      <section aria-label="Maç skoru" className="rounded-2xl border border-brand-green bg-brand-deep p-4 text-center sm:p-8">
-        <p className="mb-5 text-sm font-semibold">{minute === undefined ? "Maç sonu" : `${minute}. dakika`}</p>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8">
-          <div className="flex min-w-0 flex-col items-center gap-2">
-            <ClubCrest crest={homeClub.crest} name={homeClub.name} size={56} />
-            <p className="break-all text-sm font-semibold sm:text-base">{homeClub.name}</p>
-            <p className="text-xs">Ev sahibi</p>
-          </div>
-          <p aria-label={`Skor ${homeGoals} - ${awayGoals}`} className="whitespace-nowrap font-display text-3xl font-extrabold italic tabular-nums sm:text-5xl">
-            {homeGoals} – {awayGoals}
-          </p>
-          <div className="flex min-w-0 flex-col items-center gap-2">
-            <ClubCrest crest={awayClub.crest} name={awayClub.name} size={56} />
-            <p className="break-all text-sm font-semibold sm:text-base">{awayClub.name}</p>
-            <p className="text-xs">Deplasman</p>
-          </div>
-        </div>
-      </section>
-
-      {minute === undefined && absences.length > 0 && (
-        <section className="rounded-2xl border border-brand-green bg-brand-deep p-4 text-brand-silver">
-          <h2 className="font-display text-xl font-bold">Antrenmanda olduğu için oynamadı</h2>
-          <ul className="mt-2 list-disc pl-5">
-            {absences.map(([id, name]) => <li key={id}>{name}</li>)}
-          </ul>
-        </section>
-      )}
+  const details = (
+    <>
       <div className="grid items-start gap-4 md:grid-cols-2">
         <section className="rounded-2xl border border-brand-green/60 bg-brand-deep/40 p-4">
           <h2 className="font-display text-xl font-bold italic">Maç istatistikleri</h2>
@@ -142,6 +118,53 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
           </ul>
         </section>
       )}
+    </>
+  );
+
+  return (
+    <div className="space-y-4">
+      <section aria-label="Maç skoru" className="rounded-2xl border border-brand-green bg-brand-deep p-4 text-center sm:p-8">
+        <p className="mb-5 text-sm font-semibold">{minute === undefined ? "Maç sonu" : `${minute}. dakika`}</p>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-8">
+          <div className="flex min-w-0 flex-col items-center gap-2">
+            <ClubCrest crest={homeClub.crest} name={homeClub.name} size={56} />
+            <p className="break-all text-sm font-semibold sm:text-base">{homeClub.name}</p>
+            <p className="text-xs">Ev sahibi</p>
+          </div>
+          <p aria-label={`Skor ${homeGoals} - ${awayGoals}`} className="whitespace-nowrap font-display text-3xl font-extrabold italic tabular-nums sm:text-5xl">
+            {homeGoals} – {awayGoals}
+          </p>
+          <div className="flex min-w-0 flex-col items-center gap-2">
+            <ClubCrest crest={awayClub.crest} name={awayClub.name} size={56} />
+            <p className="break-all text-sm font-semibold sm:text-base">{awayClub.name}</p>
+            <p className="text-xs">Deplasman</p>
+          </div>
+        </div>
+      </section>
+
+      {minute === undefined && absences.length > 0 && (
+        <section className="rounded-2xl border border-brand-green bg-brand-deep p-4 text-brand-silver">
+          <h2 className="font-display text-xl font-bold">Antrenmanda olduğu için oynamadı</h2>
+          <ul className="mt-2 list-disc pl-5">
+            {absences.map(([id, name]) => <li key={id}>{name}</li>)}
+          </ul>
+        </section>
+      )}
+      {minute === undefined ? (
+        <ReportTabs label="Maç raporu bölümleri" tabs={[
+          { id: "olaylar", label: "Olaylar", content: details },
+          {
+            id: "analiz", label: "Analiz", content: (
+              <MatchAnalysisView analysis={result.analysis} teams={{ home: homeClub.name, away: awayClub.name }}
+                sidePlayers={{
+                  home: sidePlayerIds(result, "home", homeClub.players),
+                  away: sidePlayerIds(result, "away", awayClub.players),
+                }}
+                nameOf={(id) => names.get(id) ?? result.substitutes?.[id]?.name ?? "Oyuncu"} />
+            ),
+          },
+        ]} />
+      ) : details}
     </div>
   );
 }
