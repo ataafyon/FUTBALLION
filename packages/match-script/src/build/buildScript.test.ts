@@ -88,7 +88,9 @@ describe("buildScript", () => {
 
   it("sakin dakikaları en çok 2000 ms içinde bir veya iki sessiz hareketle oynatır", () => {
     const script = build();
-    const quietMinutes = new Set(script.actions.filter((action) => !action.highlight && !action.restart).map((action) => action.minute));
+    // 45. dakikada devre arası düdüğünden önce top orta sahaya geri oynanabilir; o dakika sakin dakika sayılmaz.
+    const quietMinutes = new Set(script.actions.filter((action) => !action.highlight && !action.restart && action.minute !== 45)
+      .map((action) => action.minute));
     expect(quietMinutes.size).toBeGreaterThan(0);
     for (const minute of quietMinutes) {
       const actions = script.actions.filter((action) => action.minute === minute);
@@ -97,7 +99,7 @@ describe("buildScript", () => {
       expect(actions.reduce((total, action) => total + action.duration, 0)).toBeLessThanOrEqual(2000);
       for (const action of actions) {
         expect(action).toMatchObject({ highlight: false, commentary: "", ball: expect.any(Object) });
-        expect(["pass", "dribble"]).toContain(action.kind);
+        expect(["pass", "long_ball", "dribble"]).toContain(action.kind);
       }
     }
   });
@@ -203,5 +205,27 @@ describe("buildScript", () => {
       })),
     });
     expect(() => build(0)).toThrow(RangeError);
+  });
+
+  it("takım eğilimi sakin oyunda pas boyunu değiştirir, sonucu değiştirmez", () => {
+    const lineup = (side: "home" | "away") => DEMO_SCRIPT.players
+      .filter((player) => player.side === side)
+      .map(({ id, name, role }) => ({ id, name, position: role, rating: 50 }));
+    const quietPassLength = (passing: "short" | "long") => {
+      const lengths: number[] = [];
+      for (const seed of [1, 2, 3, 4]) {
+        const simulated = simulateMatch({ id: "yildiz", name: "Y", lineup: lineup("home") },
+          { id: "karakartal", name: "K", lineup: lineup("away") }, seed);
+        const script = buildScript(simulated, DEMO_SCRIPT, DEMO_SCRIPT.players, seed,
+          { tendencies: { home: { passing }, away: { passing } } });
+        expect(script.actions.at(-1)?.score).toEqual({ home: simulated.homeGoals, away: simulated.awayGoals });
+        for (const { highlight, restart, kind, ball } of script.actions) {
+          if (highlight || restart || !ball || (kind !== "pass" && kind !== "long_ball")) continue;
+          lengths.push(Math.hypot(ball.to.x - ball.from.x, ball.to.y - ball.from.y));
+        }
+      }
+      return lengths.reduce((sum, length) => sum + length, 0) / lengths.length;
+    };
+    expect(quietPassLength("long")).toBeGreaterThan(quietPassLength("short") + 2);
   });
 });
