@@ -10,7 +10,9 @@ import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useQualityPreference } from "./useQualityPreference";
 import { matchFrame, matchTimeLabel } from "./lib/clock";
+import { goalBannerAt, minuteLabel, scoreAt, timelineAt } from "./lib/scoreboard";
 import { MatchLineups } from "./MatchLineups";
+import { EventTimeline, GoalBand, Scorebug } from "./Scorebug";
 import { MatchPitch } from "./MatchPitch";
 import { useMatchClock } from "./useMatchClock";
 
@@ -33,6 +35,11 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
   const elapsedMs = clock.waiting ? -1 : clock.position;
   const pausedPosition = clock.playing && !clock.waiting ? undefined : elapsedMs;
   const frame = matchFrame(script, elapsedMs);
+  // Skor, gol bandı ve olay çizelgesi aynı andan hesaplanır: golün olduğu an (spoiler yok).
+  const score = scoreAt(script, elapsedMs);
+  const timeline = timelineAt(script, elapsedMs);
+  const banner = goalBannerAt(script, elapsedMs);
+  const clockLabel = matchTimeLabel(frame);
   const [mode, setMode] = useState<CameraMode>("broadcast");
   const quality = useQualityPreference();
   const using3D = quality.preference !== "2d";
@@ -46,13 +53,16 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
 
   return (
     <section aria-label="Canlı maç oynatıcısı" data-camera-mode={mode} className="relative isolate mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-brand-green bg-brand-charcoal p-3 text-brand-silver [@media(orientation:landscape)_and_(max-height:540px)]:fixed [@media(orientation:landscape)_and_(max-height:540px)]:inset-0 [@media(orientation:landscape)_and_(max-height:540px)]:z-50 [@media(orientation:landscape)_and_(max-height:540px)]:max-w-none [@media(orientation:landscape)_and_(max-height:540px)]:rounded-none">
-      <header className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-display font-extrabold">
-        <h2 className="min-w-0 break-words">{script.home.name}</h2>
-        <div>
-          <p aria-label={`Skor ${frame.score.home} – ${frame.score.away}`} className="text-2xl tabular-nums leading-none">{frame.score.home} – {frame.score.away}</p>
-          <p className="text-sm tabular-nums text-brand-lime">{matchTimeLabel(frame)}</p>
+      <header className="shrink-0 space-y-1">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-display font-extrabold">
+          <h2 className="min-w-0 break-words">{script.home.name}</h2>
+          <div>
+            <p aria-label={`Skor ${score.home} – ${score.away}`} className="text-2xl tabular-nums leading-none">{score.home} – {score.away}</p>
+            <p className="text-sm tabular-nums text-brand-lime">{clockLabel}</p>
+          </div>
+          <h2 className="min-w-0 break-words">{script.away.name}</h2>
         </div>
-        <h2 className="min-w-0 break-words">{script.away.name}</h2>
+        <EventTimeline teams={script} entries={timeline} />
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
@@ -62,28 +72,26 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
             FPS ölçülüyor…
           </output>
         )}
-        {frame.goal && (
-          <div className="pointer-events-none absolute left-1/2 top-2 z-30 -translate-x-1/2 rounded-lg bg-brand-charcoal/80 px-3">
-            <strong className="font-display text-2xl font-black italic text-brand-lime sm:text-4xl">GOL!</strong>
+        <Scorebug teams={script} score={score} clock={clockLabel} />
+        <GoalBand teams={script} banner={banner} />
+        {using3D && showPhoneHint && !banner && (
+          // Görüntünün üstünde durur; altyazıyı aşağı itip boşluk bırakmaz.
+          <div className="absolute bottom-2 left-2 z-20 hidden items-center gap-2 rounded-lg bg-brand-charcoal/85 px-2 py-1 text-xs [@media(orientation:portrait)_and_(max-width:767px)]:flex">
+            <p>Yatay çevir / Tam ekran</p>
+            <button type="button" className={button} onClick={() => setShowPhoneHint(false)}>Kapat</button>
           </div>
         )}
       </div>
 
-      {using3D && showPhoneHint && (
-        <div className="hidden items-center justify-between gap-2 rounded-lg bg-brand-deep px-2 py-1 text-xs [@media(orientation:portrait)_and_(max-width:767px)]:flex">
-          <p>Yatay çevir / Tam ekran</p>
-          <button type="button" className={button} onClick={() => setShowPhoneHint(false)}>Kapat</button>
-        </div>
-      )}
-
-      <div aria-label="Spiker altyazıları" className="flex h-28 shrink-0 flex-col justify-end overflow-auto rounded-lg bg-brand-deep/40 p-2 text-sm [@media(orientation:landscape)_and_(max-height:540px)]:h-20">
-        <ul className="overflow-auto" aria-hidden="true">
-          {frame.subtitles.map((item) => (
-            <li key={item.id} className={item === frame.action ? "font-bold text-brand-lime" : "text-brand-silver/80"}>{item.commentary}</li>
-          ))}
-        </ul>
-        <p aria-live="polite" aria-atomic="true" className={frame.action ? "sr-only" : ""}>{frame.action?.commentary ?? "Maçın başlaması bekleniyor."}</p>
-      </div>
+      {/* Görünür metin ve ekran okuyucu metni tek listeden: yeni satır bir kez okunur. */}
+      <ol role="log" aria-live="polite" aria-label="Spiker altyazıları" className="flex h-28 shrink-0 flex-col justify-end overflow-auto rounded-lg bg-brand-deep/40 p-2 text-sm [@media(orientation:landscape)_and_(max-height:540px)]:h-20">
+        {frame.subtitles.length === 0 && <li>Maçın başlaması bekleniyor.</li>}
+        {frame.subtitles.map((item) => (
+          <li key={item.id} className={item === frame.action ? "font-bold text-brand-lime" : "text-brand-silver/80"}>
+            <span className="mr-1.5 tabular-nums">{minuteLabel(item.minute)}</span>{item.commentary}
+          </li>
+        ))}
+      </ol>
 
       <div className="flex shrink-0 flex-wrap items-center gap-1.5" aria-label="Oynatma kontrolleri" role="group">
         <button type="button" className={button} disabled={liveIsGrowing} onClick={clock.togglePlaying}>
