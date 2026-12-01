@@ -46,6 +46,7 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withRoot
   if (!player || (action.windupMs !== undefined && Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
   const animation = characterAnimation(player, ms, action);
   const part = action.kind === "header" ? "head" : action.kind === "save" ? "hands" : "foot";
+  // Temas, sahada çizilen oyuncunun aynı gövde ölçüleri ve iskeletiyle hesaplanır.
   const { point, forward: normal } = animationContact(part, bodyFor(action.actor), animation);
   const facing = player.facing;
   // Topun merkezi, temas yüzeyinin önünde bir top yarıçapı kadar.

@@ -7,8 +7,12 @@ import { BROADCAST_FOV, BROADCAST_POSITION, MOBILE_BROADCAST_FOV, mobileBroadcas
 import { pitchPixelRatio } from "../quality/render-quality";
 import type { MowingPattern } from "../stadium/pitch/grass";
 import type { PerimeterConfig } from "../stadium/perimeter/Perimeter";
+import type { CrowdDensity } from "../stadium/stands/layout";
+import type { CrowdFrame } from "../stadium/stands/StadiumCrowd";
 import { Field, type SceneColors } from "./Field";
-import { FollowShadow } from "./FollowShadow";
+import { StadiumLighting } from "../stadium/lighting/StadiumLighting";
+import { matchVisualSeed, weatherFor, type Lighting } from "../stadium/lighting/environment";
+import { StadiumScoreboard, type ScoreboardProps } from "../stadium/scoreboard/StadiumScoreboard";
 import { pitchOrigin } from "./geometry";
 import { PlayerMeshes } from "./PlayerMeshes";
 import { Stadium } from "./Stadium";
@@ -51,21 +55,32 @@ function CameraLens({ portrait }: { portrait: boolean }) {
   return null;
 }
 
-const FLOODLIGHTS = [[-64, 18, -45], [64, 18, 45], [-64, 18, 45], [64, 18, -45]] as const;
+const lightLabels = {
+  day: "Gündüz", evening: "Akşam", night: "Gece",
+} satisfies Record<Lighting, string>;
 
-export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, perimeter, animate = children != null, className = "aspect-[16/10] w-full" }: {
+export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, perimeter,
+  crowdDensity, readCrowdFrame, lighting = "night", matchId, scoreboard, rainEnabled = false, animate = children != null, className = "aspect-[16/10] w-full" }: {
   children?: ReactNode | ((colors: SceneColors, mobile: boolean) => ReactNode);
   lowQuality?: boolean;
   ultra?: boolean;
   pattern?: MowingPattern;
   teamColors?: readonly [string, string];
   perimeter?: PerimeterConfig;
+  crowdDensity?: CrowdDensity;
+  readCrowdFrame?: () => CrowdFrame;
+  lighting?: Lighting;
+  matchId?: string;
+  rainEnabled?: boolean;
+  scoreboard?: ScoreboardProps;
   animate?: boolean;
   className?: string;
 }) {
   const mobile = useSyncExternalStore(subscribeToMobile, isMobile, getServerQuality);
   const portrait = useSyncExternalStore(subscribeToPortrait, isPortraitPhone, getServerPortrait);
   const simplified = lowQuality ?? mobile;
+  const weather = matchId ? weatherFor(matchId) : "clear";
+  const rainSeed = weather === "rain" && rainEnabled && !simplified && matchId ? matchVisualSeed(matchId) : undefined;
   const container = useRef<HTMLDivElement>(null);
   const [colors, setColors] = useState<SceneColors>();
 
@@ -82,7 +97,7 @@ export function PitchScene({ children, lowQuality, ultra = false, pattern, teamC
   }, []);
 
   return (
-    <div ref={container} role="img" aria-label="Gece ışıkları altında üç boyutlu futbol sahası"
+    <div ref={container} role="img" aria-label={`${lightLabels[lighting]} ışığında üç boyutlu futbol sahası`}
       className={className + " overflow-hidden rounded-xl bg-brand-charcoal"}>
       {colors && (
         <Canvas camera={{ position: [...BROADCAST_POSITION], fov: BROADCAST_FOV, near: 1, far: 300 }}
@@ -97,19 +112,15 @@ export function PitchScene({ children, lowQuality, ultra = false, pattern, teamC
           }}
           fallback={<p className="p-4 text-brand-silver">Cihazınız üç boyutlu sahayı desteklemiyor.</p>}>
           <CameraLens portrait={portrait} />
-          <color attach="background" args={[colors.charcoal]} />
+          <StadiumLighting colors={colors} lighting={lighting} weather={weather} lowQuality={simplified} rainSeed={rainSeed} />
           <mesh position={[0, -0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <planeGeometry args={[600, 600]} />
             <meshBasicMaterial color={colors.deep} />
           </mesh>
-          <hemisphereLight args={[colors.silver, colors.deep, 1.65]} />
-          {!simplified && <FollowShadow color={colors.silver} />}
-          {(simplified ? FLOODLIGHTS.slice(0, 2) : FLOODLIGHTS.slice(1)).map((position, index) => (
-            <directionalLight key={index} position={[...position]} color={colors.silver}
-              intensity={simplified ? 1.2 : 0.55} />
-          ))}
           <group position={pitchOrigin}>
-            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} perimeter={perimeter} />
+            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} perimeter={perimeter}
+              crowdDensity={crowdDensity} readCrowdFrame={readCrowdFrame} />
+            {scoreboard && <StadiumScoreboard colors={colors} {...scoreboard} />}
             <Field colors={colors} lowQuality={simplified} ultra={ultra} pattern={pattern} />
             <PlayerMeshes lowQuality={simplified} shadowColor={colors.charcoal}>
               {typeof children === "function" ? children(colors, mobile) : children}
