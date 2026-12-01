@@ -6,15 +6,15 @@ export const H = 1.8;
 /** Kılavuzdaki oranlar (H'nin katı). */
 export const RATIO = {
   headHeight: 0.28,
-  headWidth: 0.32,
+  headWidth: 0.28,
   torso: 0.36,
   legs: 0.36,
   shoulderWidth: 0.36,
-  armDiameter: 0.09,
+  armDiameter: 0.10,
   legDiameter: 0.12,
   handWidth: 0.1,
   footLength: 0.17,
-  footWidth: 0.12,
+  footWidth: 0.125,
 } as const;
 
 /** Metre cinsinden ölçüler. */
@@ -42,9 +42,11 @@ export const REGION = {
   leg: 5,
   sock: 6,
   boot: 7,
+  sleeve: 8,
+  shortLeg: 9,
 } as const;
 export type Region = keyof typeof REGION;
-export const REGION_COUNT = 8;
+export const REGION_COUNT = Object.keys(REGION).length;
 
 /** Bağlama (A-poz) kemik konumları, dünya koordinatında. Sol = +X (figürün solu). */
 export type BoneName =
@@ -73,15 +75,23 @@ export const BONE_PARENT: Record<BoneName, BoneName | null> = {
 type V3 = readonly [number, number, number];
 
 const SHOULDER_X = DIM.shoulderWidth / 2 - DIM.armRadius;
-const SHOULDER_Y = DIM.neckY - 0.1;
-const HIP_X = 0.12;
+const SHOULDER_Y = DIM.neckY - 0.078;
+const HIP_X = 0.143;
 /** A-poz: kollar dikeyden bu açıyla dışa açık. */
-export const A_POSE_ANGLE = (32 * Math.PI) / 180;
-export const UPPER_ARM = 0.27;
-export const FOREARM = 0.24;
+export const A_POSE_ANGLE = (13 * Math.PI) / 180;
+export const UPPER_ARM = 0.195;
+export const FOREARM = 0.17;
 export const THIGH = 0.29;
 export const CALF = 0.29;
 export const ANKLE_Y = DIM.hipY - THIGH - CALF;
+export const BOOT_TIP_Y = 0.046;
+export const BOOT_CENTER_Y = 0.074;
+export const BOOT_CENTER_Z = DIM.footLength * 0.25;
+export const HAND_CENTER_OFFSET = DIM.handRadius * 0.55;
+export const IDLE_ELBOW = -0.13;
+export const SHORT_HEM_Y = DIM.hipY - 0.115;
+export const SOCK_TOP_Y = DIM.hipY - 0.229;
+export const CUFF_DISTANCE = 0.128;
 
 const armPoint = (side: 1 | -1, length: number): V3 => [
   side * (SHOULDER_X + Math.sin(A_POSE_ANGLE) * length),
