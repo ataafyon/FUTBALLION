@@ -6,14 +6,15 @@ import LiveMatchPage from "./page";
 vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({
   redirect: (href: string) => { throw new Error(href); },
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("../../../../lib/supabase/server", () => ({ getSupabaseServerClient: vi.fn() }));
 vi.mock("../../../../features/live-match/LiveMatch", () => ({ LiveMatch: () => "Örnek maç" }));
 vi.mock("../sample-script", () => ({ sampleMatchScript: vi.fn() }));
 
 const kickoff = "2026-12-01T12:00:00Z";
-const live = { id: "mac-1", kickoff_at: kickoff };
-const upcoming = { id: "siradaki", kickoff_at: "2026-12-02T12:00:00Z" };
+const live = { id: "mac-1", kickoff_at: kickoff, home_club_id: "mavi", away_club_id: "rakip" };
+const upcoming = { ...live, id: "siradaki", kickoff_at: "2026-12-02T12:00:00Z" };
 
 function useDatabase(fixtures: (typeof live)[], hasClub = true, signedIn = true) {
   vi.spyOn(Date, "now").mockReturnValue(Date.parse(kickoff));
@@ -36,31 +37,49 @@ function useDatabase(fixtures: (typeof live)[], hasClub = true, signedIn = true)
   };
   fixtureQuery.order.mockImplementationOnce(() => fixtureQuery)
     .mockImplementationOnce(async () => ({ data: fixtures, error: null }));
-  const from = vi.fn().mockReturnValueOnce(clubQuery).mockReturnValueOnce(fixtureQuery);
+  const opponentQuery = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data: { name: "Kuzey SK" }, error: null }),
+  };
+  const from = vi.fn().mockReturnValueOnce(clubQuery).mockReturnValueOnce(fixtureQuery)
+    .mockReturnValueOnce(opponentQuery);
   vi.mocked(getSupabaseServerClient).mockResolvedValue({
     auth: { getUser: vi.fn().mockResolvedValue({ data: { user: signedIn ? { id: "menajer" } : null } }) },
     from,
   } as unknown as Awaited<ReturnType<typeof getSupabaseServerClient>>);
-  return { from, clubQuery, fixtureQuery };
+  return { from, clubQuery, fixtureQuery, opponentQuery };
 }
 
 afterEach(() => vi.restoreAllMocks());
 
 it("başlama saatinde canlı maçı seçer ve sorguyu menajerin kulübüyle sınırlar", async () => {
-  const earlier = { id: "onceki", kickoff_at: "2026-11-29T12:00:00Z" };
+  const earlier = { ...live, id: "onceki", kickoff_at: "2026-11-29T12:00:00Z" };
   const { from, clubQuery, fixtureQuery } = useDatabase([earlier, live, upcoming]);
 
   await expect(LiveMatchPage()).rejects.toThrow("/mac/mac-1/canli");
   expect(from.mock.calls).toEqual([["clubs"], ["member_fixtures"]]);
   expect(clubQuery.eq).toHaveBeenCalledWith("manager_id", "menajer");
-  expect(fixtureQuery.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2]]);
+  expect(fixtureQuery.eq.mock.calls).toEqual([["season", 2]]);
   expect(fixtureQuery.or).toHaveBeenCalledWith("home_club_id.eq.mavi,away_club_id.eq.mavi");
   expect(fixtureQuery.is).toHaveBeenCalledWith("result", null);
   expect(fixtureQuery.order.mock.calls).toEqual([["kickoff_at"], ["id"]]);
 });
 
-it("yalnızca gelecek maçlar varsa en yakın maça yönlendirir", async () => {
-  useDatabase([upcoming, { id: "daha-sonra", kickoff_at: "2026-12-04T12:00:00Z" }]);
+it("en yakın maç kapalıysa rakibi, saati ve fikstür bağlantısını gösterir", async () => {
+  const { opponentQuery } = useDatabase([upcoming, { ...upcoming, id: "daha-sonra", kickoff_at: "2026-12-04T12:00:00Z" }]);
+
+  const html = renderToStaticMarkup(await LiveMatchPage());
+  expect(html).toContain("Sıradaki maç: Kuzey SK");
+  expect(html).toContain("15:00");
+  expect(html).toContain("Canlı izleme maç saatinden 5 dakika önce açılır.");
+  expect(html).toContain('href="/fikstur"');
+  expect(opponentQuery.eq).toHaveBeenCalledWith("id", "rakip");
+});
+
+it("en yakın maçın açılma anında maç sayfasına yönlendirir", async () => {
+  useDatabase([upcoming]);
+  vi.mocked(Date.now).mockReturnValue(Date.parse(upcoming.kickoff_at) - 5 * 60_000);
 
   await expect(LiveMatchPage()).rejects.toThrow("/mac/siradaki/canli");
 });

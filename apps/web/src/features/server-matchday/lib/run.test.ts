@@ -135,6 +135,20 @@ describe("Sunucu maç günü", () => {
     expect(resolveMatchTactic(home.id, home.players, tactic)).toBeUndefined();
   });
 
+  it("satılan ilk 11 oyuncusunu yedekle değiştirir ve satılan yedeği çıkarır", () => {
+    const sold = new Set([keeper.id, savedTactic.substitutes.at(-1)!]);
+    const players = home.players.filter(({ id }) => !sold.has(id));
+    const tactic = resolveMatchTactic(home.id, players, savedTactic, new Set(), sold);
+    expect(tactic).toMatchObject({
+      formation: savedTactic.formation,
+      instructions: savedTactic.instructions,
+      startingEleven: [reserveKeeper.id, ...savedTactic.startingEleven.slice(1)],
+      substitutes: savedTactic.substitutes.filter((id) => id !== reserveKeeper.id && !sold.has(id)),
+    });
+    expect(resolveMatchTactic(home.id, players, { ...savedTactic, substitutes: [] }, new Set(), sold))
+      .toMatchObject({ formation: savedTactic.formation, startingEleven: [undefined, ...savedTactic.startingEleven.slice(1)] });
+  });
+
   it("sakat ve cezalı oyuncuları yerine en uygun yedeklerle değiştirir", () => {
     const [injured, suspended] = savedTactic.startingEleven;
     const [injuredReserve, firstReserve, secondReserve, unusedReserve] = savedTactic.substitutes;
@@ -204,6 +218,36 @@ describe("Sunucu maç günü", () => {
     expect(players.filter((p) => p.conditionChange < 0).length).toBeGreaterThanOrEqual(22);
     expect(await runMatchday(store, finish)).toBe(0);
     expect(store.saveMatch).toHaveBeenCalledOnce();
+  });
+
+  it("dostluk maçı ceza ve sakatlık sayacını azaltmaz, kartları cezaya saymaz (#474)", async () => {
+    const [injured, suspended] = home.players.slice(20, 22);
+    const marked = {
+      ...home,
+      players: home.players.map((player) =>
+        player.id === injured!.id ? { ...player, injury: { matchesRemaining: 2 } }
+          : player.id === suspended!.id ? { ...player, suspensionMatches: 2 } : player),
+    };
+    async function finalStates(friendly: boolean) {
+      const match = { ...fixture, id: friendly ? "dostluk" : "lig", round: friendly ? 0 : 1, friendly };
+      const store = makeStore([match]);
+      store.loadClub.mockImplementation(async (id) => id === home.id ? marked : away);
+      for (let tick = 0; tick <= 6; tick++) await runMatchday(store, new Date(now.getTime() + tick * 300_000));
+      expect(store.saveMatch).toHaveBeenCalledOnce();
+      return new Map(store.saveMatch.mock.calls[0]![2].map((state) => [state.id, state]));
+    }
+
+    const friendly = await finalStates(true);
+    expect(friendly.get(injured!.id)!.injury).toEqual({ matchesRemaining: 2 });
+    expect(friendly.get(suspended!.id)!.suspensionMatches).toBe(2);
+    for (const player of marked.players) {
+      expect(friendly.get(player.id)!.yellowCards).toBe(player.yellowCards);
+    }
+    expect([...friendly.values()].filter((state) => state.conditionChange < 0).length).toBeGreaterThanOrEqual(11);
+
+    const league = await finalStates(false);
+    expect(league.get(injured!.id)!.injury).toEqual({ matchesRemaining: 1 });
+    expect(league.get(suspended!.id)!.suspensionMatches).toBe(1);
   });
 
   it("ikinci çalıştırmada kadro okumaz ve kayıt yapmaz", async () => {
