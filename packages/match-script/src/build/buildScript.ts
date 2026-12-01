@@ -197,6 +197,7 @@ export function buildScript(
   let position = CENTER;
   let holder: ScriptPlayer | undefined;
   let elapsed = 0;
+  let redExitDeadline = 0;
   let restartSide: Side | undefined;
   let secondHalfPending = false;
   let tunnelStepSeconds = 4;
@@ -268,6 +269,7 @@ export function buildScript(
     drafts.push({
       kind, side, commentary, duration, score, highlight,
       ...(to && (kick || windup > 0) && { windupMs: distance > 0 ? windup : 0 }),
+      ...(kind === "foul" && { windupMs: duration / 2 }),
       ...(actor && { actor: actor.id }),
       ...(target && { target: target.id }),
       ...(path ? { ball: path } : to && distance > 0 && { ball: { from: position, to, height } }),
@@ -286,6 +288,8 @@ export function buildScript(
         end = { x: CENTER.x + (player.home.x - CENTER.x) * 0.45, y: player.side === "home" ? 2 : 66 };
       else if (kind === "celebration" && player.side === side && actor)
         end = { x: side === "home" ? 102 : 3, y: at(actor).y < 34 ? 3 : 65 };
+      if (kind === "foul" && (player === actor || player === target)) end = position;
+      if ((kind === "yellow_card" || kind === "red_card") && (player === actor || player === target)) end = start;
       if (player.role === "GK") end = inPenaltyArea(end, player.side, 0.05);
       const estimate = setup ? travel : player === actor ? duration + lead : duration;
       const fraction = Math.min(1, estimate * 0.005 / Math.max(0.01, metresBetween(start, end)));
@@ -534,15 +538,44 @@ export function buildScript(
         }
         case "yellow":
         case "red": {
-          const previous = drafts.at(-1);
-          if (!(event.type === "red" && previous?.kind === "yellow_card" && previous.actor === actor?.id && previous.side === side)) {
-            const victimSide = opponent(side);
+          const victimSide = opponent(side);
+          const zone = actor ? at(actor) : position;
+          const spot = { x: Math.max(1, Math.min(104, zone.x)), y: Math.max(1, Math.min(67, zone.y)) };
+          const victim = nearest(victimSide, spot, undefined, true) ?? nearest(victimSide, spot);
+          if (actor && victim) {
             gain(victimSide);
-            const victim = holder;
-            emit("foul", side, "Hakem faulü verdi.", 2, actor, victim);
+            if (holder === victim) carry(victimSide, spot);
+            else pass(victimSide, victim, spot);
+            const approach = approachMs(metresBetween(at(actor), spot) + 8) / 1000;
+            emit("foul", side, "Hakem faulü verdi.", Math.max(4, 2 * approach), actor, victim);
           }
-          emit(event.type === "yellow" ? "yellow_card" : "red_card", side,
-            event.type === "yellow" ? "Hakem sarı kart gösterdi." : "Hakem kırmızı kart gösterdi.", 3, actor);
+
+          // İkinci sarı ve kırmızı aynı faulün ardından gelir.
+          const next = events[eventIndex];
+          const secondYellow = event.type === "yellow" && next?.type === "red"
+            && next.minute === minute && next.playerId === event.playerId && next.teamId === event.teamId;
+          const showCard = (type: "yellow" | "red") => emit(type === "yellow" ? "yellow_card" : "red_card", side,
+            type === "yellow" ? "Hakem sarı kart gösterdi." : "Hakem kırmızı kart gösterdi.", 3, actor, victim);
+          showCard(event.type);
+          if (secondYellow) {
+            showCard("red");
+            eventIndex++;
+          }
+          if (actor && (event.type === "red" || secondYellow)) {
+            const cardStart = elapsed + drafts.slice(0, -1).reduce((sum, draft) => sum + draft.duration, 0);
+            redExitDeadline = cardStart + 15_000 * speed;
+            active[side] = active[side].filter((player) => player !== actor);
+            if (holder === actor) holder = undefined;
+          }
+          if (actor && victim) {
+            const aim = pitch(victimSide, 94, 34);
+            const receiver = nearest(victimSide, aim, victim, true);
+            const landing = receiver ? shape(receiver, position, victimSide) : aim;
+            const setup = setPieceFormation([...active.home, ...active.away], "free_kick", victimSide, position, victim);
+            const shortPass = { x: position.x, y: position.y + (position.y < CENTER.y ? 5 : -5) };
+            pass(victimSide, receiver, metresBetween(position, landing) >= 1 ? landing : shortPass,
+              "free_kick", victim, setup);
+          }
           break;
         }
         case "substitution": {
@@ -573,7 +606,7 @@ export function buildScript(
           if (holder === actor) holder = undefined;
           break;
       }
-      if (actor && (event.type === "injury" || event.type === "red")) {
+      if (actor && event.type === "injury") {
         active[side] = active[side].filter((player) => player !== actor);
         if (holder === actor) holder = undefined;
       }
@@ -589,7 +622,10 @@ export function buildScript(
       emit("half_time", null, "İlk yarı sona erdi.", tunnelStepSeconds, undefined, undefined, CENTER);
       drafts.at(-1)!.restart = "half_time_exit";
     }
-    if (minute === lastMinute) emit("full_time", null, "Maç sona erdi.", 4);
+    if (minute === lastMinute) {
+      const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration, 0);
+      emit("full_time", null, "Maç sona erdi.", Math.max(4, (redExitDeadline - finalWhistle) / 1000));
+    }
     if (!drafts.length) quietPlay();
 
     for (const draft of drafts) {
