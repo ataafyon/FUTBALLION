@@ -1,7 +1,7 @@
 import { chooseTactic } from "@futballion/bot-manager";
 import { createRng, POSITION_WEIGHTS, teamStrength } from "@futballion/engine";
 import { calculateStandings, generateFixtures } from "@futballion/league";
-import { buildMatchTeam, playRound, type LocalSeason } from "@futballion/matchday";
+import { buildMatchTeam, playRound, startNextLocalSeason, type LocalSeason } from "@futballion/matchday";
 import {
   CLUBS_PER_LEAGUE, FACILITY_MIN_LEVEL, ROUNDS_PER_SEASON, STARTING_ATTRIBUTE,
   type Player, type Tactic,
@@ -99,6 +99,7 @@ export function simulateSeason(seed: number) {
         const { attributes, condition } = applyTraining(player, {
           intensity: "medium", focus: "physical", trainingGroundLevel: FACILITY_MIN_LEVEL,
           minutesPlayed: minutes.get(player.id) ?? 0, seed: nextSeed(rng),
+          session: { duration: 90, second: false },
         });
         return { ...player, attributes, condition };
       }),
@@ -106,12 +107,13 @@ export function simulateSeason(seed: number) {
     season = { ...season, players };
   }
 
+  const nextSeason = startNextLocalSeason(season, nextSeed(rng));
   return {
     matches,
     standings: calculateStandings(season.clubs.map(({ id }) => id), season.fixtures),
-    development: Object.values(season.players).flat().map((player) => ({
-      age: player.age,
+    development: Object.entries(nextSeason.players).flatMap(([id, squad]) => squad.map((player, index) => ({
+      age: season.players[id]![index]!.age,
       change: attributeScore(player) - STARTING_ATTRIBUTE,
-    })),
+    }))),
   };
 }
