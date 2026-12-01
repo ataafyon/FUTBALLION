@@ -25,7 +25,7 @@ import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
 import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
-import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
+import { BALL_RADIUS, ballRelease, officialAnimation, playerAnimationFrame, playerFacing, playerLift, prepareGoalStaging, stagedBallAt, stagedGoalAt } from "./lib/staging";
 
 type PlaybackProps = {
   script: MatchScript;
@@ -217,7 +217,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
         if (!location) continue;
         const placement = placements.current[i] ??= { x: 0, y: 0, z: 0, yaw: 0 };
         placement.x = location.x;
-        placement.y = 0;
+        placement.y = playerLift(action, time, player.id);
         placement.z = location.y;
         placement.yaw = Math.PI / 2 - playerFacing(location);
         placement.animation = () => playerAnimationFrame(action, time, location, player.id,
