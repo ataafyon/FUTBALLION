@@ -5,6 +5,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneColors } from "../../scene/Field";
 import { FollowShadow } from "../../scene/FollowShadow";
 import type { Lighting, Weather } from "./environment";
+import { stadiumQuality } from "../../quality/quality";
+import { useStadiumSettings } from "../StadiumSettings";
 import { createRain, lightPresets } from "./visuals";
 
 function Rain({ seed, color }: { seed: number; color: string }) {
@@ -55,6 +57,9 @@ export function StadiumLighting({ colors, lighting, weather, lowQuality, rainSee
   lowQuality: boolean;
   rainSeed?: number;
 }) {
+  const config = useStadiumSettings();
+  const scale = config?.structure.lights ?? 1;
+  const shadows = config ? stadiumQuality[config.quality].shadows : !lowQuality;
   const preset = lightPresets[lighting];
   const sky = useMemo(() => new Color(colors.charcoal).lerp(new Color(colors.silver),
     preset.sky + (weather === "fog" ? 0.12 : 0)), [colors, preset, weather]);
@@ -64,10 +69,10 @@ export function StadiumLighting({ colors, lighting, weather, lowQuality, rainSee
       <color attach="background" args={[sky]} />
       {weather === "fog" && <fog attach="fog" args={[sky, 48, 170]} />}
       <hemisphereLight args={[colors.silver, colors.deep, preset.fill + (overcast ? 0.2 : 0)]} />
-      <directionalLight position={[48, 38, 32]} color={colors.silver} intensity={preset.cross} />
+      <directionalLight position={[48, 38, 32]} color={colors.silver} intensity={preset.cross * scale} />
       <directionalLight position={[-45, 75, -55]} color={colors.silver}
-        intensity={lowQuality ? preset.key + 1.25 : preset.key} />
-      {!lowQuality && <FollowShadow color={colors.silver} />}
+        intensity={(shadows ? preset.key : preset.key + 1.25) * scale} />
+      {shadows && <FollowShadow color={colors.silver} />}
       <FloodlightTowers colors={colors} daylight={lighting === "day"} />
       {weather === "rain" && rainSeed !== undefined && <Rain seed={rainSeed} color={colors.silver} />}
     </>

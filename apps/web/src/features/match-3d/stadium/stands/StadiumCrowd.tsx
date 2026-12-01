@@ -2,7 +2,9 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BoxGeometry, CircleGeometry, Color, DoubleSide, InstancedMesh, MeshBasicMaterial, Object3D, PlaneGeometry, SphereGeometry, Vector3, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { occupiedSeats, sections, standPoint, type CrowdDensity, type Supporters } from "./layout";
+import { useStadiumSettings } from "../StadiumSettings";
+import { stadiumQuality } from "../../quality/quality";
+import { occupiedSeats, rowCount, standSeats, sections, standPoint, type CrowdDensity, type Supporters } from "./layout";
 import type { SeatingProps } from "./StadiumStand";
 
 export type CrowdFrame = { seconds: number; home: number; away: number };
@@ -61,6 +63,11 @@ export function StadiumCrowd({ seats, colors, teamColors, lowQuality, density, r
   density: CrowdDensity;
   readFrame?: () => CrowdFrame;
 }) {
+  const config = useStadiumSettings();
+  const rows = config?.structure.rows ?? rowCount;
+  const quality = config ? stadiumQuality[config.quality] : undefined;
+  const lod = quality?.crowdLod ?? (lowQuality ? 0 : 44);
+  const ratio = quality?.crowdRatio ?? 1;
   const crowd = useMemo(() => {
     const cue = { value: new Vector3() };
     const near = spectatorGeometry(false);
@@ -69,8 +76,8 @@ export function StadiumCrowd({ seats, colors, teamColors, lowQuality, density, r
       home: { near: spectatorMaterial(false, "home", cue), far: spectatorMaterial(true, "home", cue) },
       away: { near: spectatorMaterial(false, "away", cue), far: spectatorMaterial(true, "away", cue) },
     };
-    const filled = occupiedSeats(seats, density);
-    const groups = lowQuality ? [filled.filter(({ side }) => side === "home"), filled.filter(({ side }) => side === "away")]
+    const filled = occupiedSeats(rows === rowCount ? seats : standSeats(lowQuality, rows), density, ratio);
+    const groups = lod === 0 ? [filled.filter(({ side }) => side === "home"), filled.filter(({ side }) => side === "away")]
       : sections.map(({ index }) => filled.filter((seat) => seat.section === index));
     const transform = new Object3D();
     const neutral = new Color("#7193b9");
@@ -94,7 +101,7 @@ export function StadiumCrowd({ seats, colors, teamColors, lowQuality, density, r
       return [{ mesh, palette, center: new Vector3(...standPoint(index, 0.5, 8, 5)) }];
     });
     return { near, far, materials, cue, batches };
-  }, [seats, colors, teamColors, lowQuality, density]);
+  }, [seats, colors, teamColors, lowQuality, density, rows, ratio, lod]);
   useEffect(() => () => {
     crowd.batches.forEach(({ mesh }) => mesh.dispose());
     crowd.near.dispose();
@@ -106,11 +113,11 @@ export function StadiumCrowd({ seats, colors, teamColors, lowQuality, density, r
   useFrame(({ camera, clock }) => {
     const frame = readFrame?.();
     crowd.cue.value.set(frame?.seconds ?? clock.elapsedTime, frame?.home ?? 0, frame?.away ?? 0);
-    if (lowQuality) return;
+    if (lod === 0) return;
     for (const { mesh, palette, center } of crowd.batches) {
       cameraLocal.copy(camera.position);
       mesh.worldToLocal(cameraLocal);
-      const close = cameraLocal.distanceToSquared(center) < 44 ** 2;
+      const close = cameraLocal.distanceToSquared(center) < lod ** 2;
       setCrowdLod(mesh, close ? crowd.near : crowd.far, close ? palette.near : palette.far);
     }
   });

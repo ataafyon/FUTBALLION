@@ -7,6 +7,8 @@ import { AdvertisingBoard } from "./AdvertisingBoard";
 import type { Advertisement } from "./advertising";
 import { barriers, benches, BENCH_DEPTH, BENCH_TOP, BENCH_WIDTH, box, grassRunoff, technicalLines, TUNNEL_DEPTH, TUNNEL_FRONT, TUNNEL_HEIGHT, TUNNEL_TARGET, TUNNEL_WIDTH, walkways, type Box, type Point } from "./layout";
 
+import { useStadiumSettings } from "../StadiumSettings";
+
 export type PerimeterClub = { shortName: string; primaryColor: string };
 export type PerimeterConfig = {
   ads?: readonly Advertisement[];
@@ -158,15 +160,17 @@ function PlayerTunnel({ colors, club }: { colors: SceneColors; club?: PerimeterC
 }
 
 export function Perimeter({ colors, config }: { colors: SceneColors; config?: PerimeterConfig }) {
+  const stadium = useStadiumSettings();
+  const simple = stadium?.structure.roofScale === 0;
   return (
     <group name="Perimeter">
       <Boxes boxes={grassRunoff} color={colors.green} />
       <Boxes boxes={walkways} color={colors.deep} />
-      <Boxes boxes={barriers} color={colors.charcoal} />
+      {!simple && <Boxes boxes={barriers} color={colors.charcoal} />}
       <group name="TechnicalArea"><Boxes boxes={technicalLines} color={colors.silver} /></group>
-      <AdvertisingBoard colors={colors} ads={config?.ads} />
+      {!simple && <AdvertisingBoard colors={colors} ads={config?.ads} />}
       {benches.map((bench, index) => <TeamBench key={bench.x} bench={bench} colors={colors} club={config?.clubs?.[index]} />)}
-      <PlayerTunnel colors={colors} club={config?.clubs?.[0]} />
+      {!simple && <PlayerTunnel colors={colors} club={stadium?.crest ?? config?.clubs?.[0]} />}
     </group>
   );
 }

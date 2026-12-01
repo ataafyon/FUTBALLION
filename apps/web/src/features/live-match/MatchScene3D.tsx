@@ -14,12 +14,12 @@ import { TUNNEL_TARGET } from "../match-3d/stadium/perimeter/layout";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
 import { DEFAULT_KIT } from "../match-3d/character/config";
-import type { QualityPreference } from "../match-3d/quality/quality";
-import { pitchPixelRatio } from "../match-3d/quality/render-quality";
+import { stadiumQuality, type RenderQuality, type QualityPreference } from "../match-3d/quality/quality";
+import { stadiumConfigFor, type StadiumConfig } from "../match-3d/stadium/config";
+import { StadiumSettings } from "../match-3d/stadium/StadiumSettings";
 import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { PitchScene } from "../match-3d/scene/PitchScene";
-import { lightingFor } from "../match-3d/stadium/lighting/environment";
 import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
 import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
@@ -39,10 +39,12 @@ type Props = PlaybackProps & {
   time: string;
   preference: QualityPreference;
   fpsOutput: RefObject<HTMLOutputElement | null>;
+  stadium?: StadiumConfig;
+  showRenderStats?: boolean;
 };
 
-function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "preference" | "fpsOutput"> & {
-  playing: boolean; mobile: boolean;
+function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats }: Pick<Props, "preference" | "fpsOutput" | "showRenderStats"> & {
+  playing: boolean; quality: RenderQuality;
 }) {
   const get = useThree((state) => state.get);
   const sampler = useRef<((delta: number) => void) | null>(null);
@@ -63,13 +65,12 @@ function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "p
       });
     }
     // PitchScene ayarı değiştiğinde Canvas, alt bileşenlerin efektlerinden önce yapılandırılır.
-    if (preference === "high" || preference === "ultra") setShadows(true);
-    if (preference === "low") {
-      setShadows(false);
-    }
+    const profile = stadiumQuality[quality];
+    setShadows(profile.shadows);
     const { enabled } = gl.shadowMap;
     const setResolution = (stage: number) => {
-      const dpr = pitchPixelRatio(window.devicePixelRatio, mobile, preference === "low", stage);
+      const cap = stage === 2 ? 1 : stage === 1 ? 1.25 : profile.pixelRatio;
+      const dpr = Math.max(1, Math.min(window.devicePixelRatio, cap));
       if (get().viewport.dpr !== dpr) get().setDpr(dpr);
     };
     setResolution(0);
@@ -90,8 +91,19 @@ function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "p
       const sampled = sampleFrame(measurement, delta * 1000);
       if (!sampled) return;
       if (preference === "auto" && measurement.stage >= 1) setShadows(false);
-      if (mobile || preference === "auto") setResolution(measurement.stage);
-      if (fpsOutput.current) fpsOutput.current.textContent = Math.round(measurement.fps) + " FPS";
+      if (preference === "auto") setResolution(measurement.stage);
+      const size = Math.min(profile.textureSize, gl.capabilities.maxTextureSize);
+      const grassMiB = (2 * size ** 2 * 4 * (4 / 3) / 1024 ** 2).toFixed(1);
+      const fps = measurement.fps.toFixed(1);
+      const calls = gl.info.render.calls;
+      const { dataset } = gl.domElement;
+      dataset.stadiumQuality = quality;
+      dataset.stadiumFps = fps;
+      dataset.stadiumCalls = String(calls);
+      dataset.stadiumTextureMib = grassMiB;
+      if (fpsOutput.current) fpsOutput.current.textContent = showRenderStats
+        ? `${fps} FPS · ${calls} çizim çağrısı · ${grassMiB} MiB çim dokusu (tahmini) · ${gl.info.memory.textures} doku`
+        : `${fps} FPS`;
     }
 
     sampler.current = update;
@@ -100,7 +112,7 @@ function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "p
       document.removeEventListener("visibilitychange", reset);
       if (preference === "auto") setShadows(enabled);
     };
-  }, [get, preference, fpsOutput, mobile]);
+  }, [get, preference, fpsOutput, quality, showRenderStats]);
 
   useFrame((_, delta) => {
     if (playing) sampler.current?.(delta);
@@ -284,13 +296,13 @@ const densityLabels = {
   empty: "Boş", sparse: "Az", medium: "Orta", high: "Yüksek", full: "Tam dolu",
 } satisfies Record<CrowdDensity, string>;
 
-export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, ...props }: Props) {
+export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, stadium, showRenderStats, ...props }: Props) {
   const [density, setDensity] = useState<CrowdDensity>("high");
-  const lowQuality = preference === "auto" ? undefined : preference === "low";
-  const { home, away } = props.script;
-  const perimeter = useMemo(() => ({ clubs: [home, away] as const }), [home, away]);
-  const teamColors = useMemo(() => [home.primaryColor, away.primaryColor] as const, [home.primaryColor, away.primaryColor]);
-  const lighting = useMemo(() => lightingFor(kickoffAt), [kickoffAt]);
+  const { matchId, home, away } = props.script;
+  const config = useMemo(() => stadium ?? stadiumConfigFor({ matchId, kickoffAt }, home), [stadium, matchId, kickoffAt, home]);
+  const quality = preference === "auto" || preference === "2d" ? config.quality : preference;
+  const settings = useMemo(() => ({ ...config, quality }), [config, quality]);
+  const perimeter = useMemo(() => ({ clubs: [home, away] as const, ads: config.ads }), [home, away, config.ads]);
   const cues = useMemo(() => crowdCues(props.script), [props.script]);
   function readCrowdFrame() {
     const ms = props.pausedPosition ?? props.readPosition();
@@ -298,21 +310,24 @@ export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, sc
   }
   return (
     <div className="relative h-full w-full">
-      <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} teamColors={teamColors}
-        lighting={lighting} rainEnabled={preference === "high" || preference === "ultra"} matchId={props.script.matchId} scoreboard={{ score, time, clubs: perimeter.clubs }}
-        crowdDensity={density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined} className="h-full w-full">
-        {(colors, mobile) => (
-          <>
-            <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
-            <PlayersAndBall {...props} ballColor={colors.silver} />
-          </>
-        )}
-      </PitchScene>
-      <select aria-label="Seyirci yoğunluğu" value={density}
+      <StadiumSettings.Provider value={settings}>
+        <PitchScene lowQuality={quality === "low"} perimeter={perimeter} teamColors={config.seatColors} pattern={config.pattern}
+          lighting={config.lighting} rainEnabled={stadiumQuality[quality].particles} matchId={matchId} scoreboard={{ score, time, clubs: perimeter.clubs }}
+          crowdDensity={stadium ? config.crowdDensity : density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined} className="h-full w-full">
+          {(colors) => (
+            <>
+              <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined}
+                quality={quality} showRenderStats={showRenderStats} />
+              <PlayersAndBall {...props} ballColor={colors.silver} />
+            </>
+          )}
+        </PitchScene>
+      </StadiumSettings.Provider>
+      {!stadium && <select aria-label="Seyirci yoğunluğu" value={density}
         className="absolute bottom-2 right-2 min-h-11 rounded bg-brand-charcoal/90 px-2 font-display text-sm text-brand-silver"
         onChange={(event) => setDensity(event.currentTarget.value as CrowdDensity)}>
         {Object.entries(densityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      </select>}
     </div>
   );
 });
