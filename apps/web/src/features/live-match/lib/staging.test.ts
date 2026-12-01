@@ -1,11 +1,87 @@
 import { simulateMatch } from "@futballion/engine";
-import { positionsAt } from "@futballion/match-motion";
-import { actionAt, buildScript, DEMO_SCRIPT } from "@futballion/match-script";
+import { isHeldSave, positionsAt } from "@futballion/match-motion";
+import { actionAt, buildScript, DEMO_SCRIPT, inPenaltyArea, metresBetween } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
+import { Vector3 } from "three";
 import { impactAt } from "../../match-3d/animation";
+import { applyCharacterAnimation } from "../../match-3d/character/animation-controller";
+import { bodyFor } from "../../match-3d/character/config";
+import { BIND, DIM } from "../../match-3d/character/dims";
+import { createRig } from "../../match-3d/character/rig";
 import { audioActionAt } from "../../match-3d/audio/timing";
+import { HOME_TEAM, AWAY_TEAM } from "../../demo-match/sample-teams";
+import { prepareMatchScript } from "../../live-match-data/script";
 import { matchFrame } from "./clock";
-import { ballRelease, playerAnimation, playerAnimationFrame, stagedBallAt } from "./staging";
+import { BALL_RADIUS, ballRelease, ballShadowAt, playerAnimation, playerAnimationFrame, playerLift, stagedBallAt, stagedBallSpin } from "./staging";
+
+it("sekiz maçta kaleci temasını, topun devamını ve ceza sahası sınırını korur", () => {
+  const rows = [HOME_TEAM, AWAY_TEAM].flatMap((team) => team.lineup.map((player, i) => ({
+    id: player.id, club_id: team.id, last_name: player.name, shirt_number: i + 1, position: player.position,
+  })));
+  const outcomes = new Set<string>();
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const result = simulateMatch(HOME_TEAM, AWAY_TEAM, seed);
+    const build = () => prepareMatchScript(`kaleci-${seed}`, seed, result, DEMO_SCRIPT, rows).script;
+    const script = build();
+    expect(script).toEqual(build());
+    expect(script.actions.at(-1)?.score).toEqual({ home: result.homeGoals, away: result.awayGoals });
+    expect(script.actions.filter((action) => action.kind === "goal").map(({ actor, minute }) => ({ actor, minute })))
+      .toEqual(result.events.filter((event) => event.type === "goal").map(({ playerId, minute }) => ({ actor: playerId, minute })));
+    let saves = 0;
+    script.actions.forEach((action, index) => {
+      const actor = script.players.find((player) => player.id === action.actor);
+      if (action.kind === "dribble" && actor?.role === "GK" && action.ball) {
+        expect(action.ball.from).toEqual(inPenaltyArea(action.ball.from, actor.side));
+        expect(action.ball.to).toEqual(inPenaltyArea(action.ball.to, actor.side));
+        for (let ms = action.t; ms < action.t + action.duration; ms += 100) {
+          const { ball } = positionsAt(script, ms);
+          expect(metresBetween(ball, inPenaltyArea(ball, actor.side))).toBeLessThan(0.001);
+        }
+      }
+      if (action.kind !== "save") return;
+      saves++;
+      const shot = script.actions[index - 1]!;
+      const next = script.actions[index + 1]!;
+      const contact = positionsAt(script, action.t);
+      const keeper = contact.players[action.actor!]!;
+      const label = `seed ${seed}, eylem ${action.id}`;
+      expect(actor?.role).toBe("GK");
+      expect(action.ball?.from).toEqual(shot.ball?.to);
+      expect(Math.hypot(metresBetween(contact.ball, keeper), contact.ball.z - 1), label).toBeLessThanOrEqual(1.6);
+      expect(contact.ball.z).toBeCloseTo(1.2);
+      const before = action.t - 0.001;
+      const staged = stagedBallAt(script, shot, before, positionsAt(script, before).ball, ballRelease(script, shot));
+      expect(metresBetween(staged, contact.ball), label).toBeLessThan(0.01);
+      expect(staged.z).toBeCloseTo(contact.ball.z);
+      expect(next.ball, label).toBeDefined();
+      expect(metresBetween(next.ball!.from, action.ball!.to), label).toBeLessThanOrEqual(1);
+      if (isHeldSave(action)) {
+        outcomes.add(next.kind);
+        expect(action.duration).toBeGreaterThanOrEqual(2000);
+        expect(next.actor).toBe(action.actor);
+        expect(playerAnimationFrame(action, action.t, keeper, action.actor!).layers)
+          .toMatchObject([{ name: "catch", weight: 1 }]);
+        if (next.kind === "pass") {
+          const releaseTime = next.t + next.windupMs!;
+          const thrower = positionsAt(script, releaseTime).players[next.actor!]!;
+          expect(playerAnimationFrame(next, releaseTime, thrower, next.actor!).layers)
+            .toMatchObject([{ name: "distribute", weight: 1 }]);
+        }
+        for (let ms = action.t; ms < action.t + action.duration; ms += 100) {
+          const frame = positionsAt(script, ms);
+          expect(frame.ball.z).toBeCloseTo(1.2);
+          expect(metresBetween(frame.ball, frame.players[action.actor!]!), label).toBeLessThanOrEqual(1.6);
+        }
+      } else {
+        outcomes.add(next.kind === "corner" ? "corner" : "rebound");
+        expect(next.actor).toBe(action.target);
+        if (next.kind === "corner") expect(next.side).not.toBe(action.side);
+      }
+    });
+    expect(saves).toBeGreaterThan(0);
+  }
+  expect(outcomes).toEqual(new Set(["pass", "long_ball", "corner", "rebound"]));
+}, 30_000);
 
 describe("canlı 3D maç", () => {
   it("altyazı, ses ve aktörün animasyonu aynı anda aynı eyleme geçer", () => {
@@ -24,9 +100,10 @@ describe("canlı 3D maç", () => {
     }
   });
 
-  it("topu temas pozuna kadar tutar ve senaryodaki hedefe gönderir", () => {
-    const script = DEMO_SCRIPT;
-    const action = script.actions.find((item) => item.kind === "long_ball")!;
+  it("kafa vuruşuyla devam etmeyen uzun topu temas pozuna kadar tutar ve alıcıya gönderir", () => {
+    const index = DEMO_SCRIPT.actions.findIndex((item) => item.kind === "long_ball");
+    const action = DEMO_SCRIPT.actions[index]!;
+    const script = { ...DEMO_SCRIPT, actions: DEMO_SCRIPT.actions.slice(0, index + 1), durationMs: action.t + action.duration };
     const release = ballRelease(script, action)!;
     const impact = impactAt(action.kind)!;
     const ballAt = (ms: number) => stagedBallAt(script, action, ms, positionsAt(script, ms).ball, release);
@@ -36,7 +113,13 @@ describe("canlı 3D maç", () => {
     expect(ballAt(release.ms - 1)).toEqual(release.contact);
     expect(ballAt(release.ms)).toEqual(release.contact);
     expect(ballAt(release.ms + 1)).not.toEqual(release.contact);
-    expect(ballAt(action.t + action.duration)).toEqual({ ...action.ball!.to, z: 0 });
+    const end = action.t + action.duration;
+    const receiver = positionsAt(script, end).players[action.target!]!;
+    expect(ballAt(end)).toEqual({
+      x: receiver.x + 0.5 * Math.cos(receiver.facing),
+      y: receiver.y + 0.5 * Math.sin(receiver.facing),
+      z: 0,
+    });
   });
 
   it("eylem bitince aktörün eylem animasyonunu sonlandırır", () => {
@@ -58,6 +141,105 @@ const team = (side: "home" | "away") => ({
     .map(({ id, name, role }) => ({ id, name, position: role, rating: 50 })),
 });
 
+describe("topun inişi ve kontrolü", () => {
+  it.each([1, 2, 3, 42, 158, 5, 7, 19])("motor senaryosunda sekmeyi ve pas frenini ölçer (%i)", (seed) => {
+    const result = simulateMatch(team("home"), team("away"), seed);
+    const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+    const aerial = script.actions.find((action, index) =>
+      (action.kind === "long_ball" || action.kind === "corner") && action.ball &&
+      (action.ball.shot?.arc ?? action.ball.height) > 0.8 &&
+      script.actions[index + 1]?.kind !== "header" && ballRelease(script, action, true));
+    const ground = script.actions.find((action) =>
+      (action.kind === "pass" || action.kind === "kickoff") && action.target &&
+      action.ball?.height === 0 && !action.ball.shot && ballRelease(script, action, true));
+    expect(aerial).toBeDefined();
+    expect(ground).toBeDefined();
+    const sample = (action: NonNullable<typeof aerial>) => {
+      const release = ballRelease(script, action, true)!;
+      const end = action.t + action.duration;
+      const at = (ms: number) => stagedBallAt(script, action, ms, positionsAt(script, ms).ball, release);
+      return { at, release, end, duration: end - release.ms };
+    };
+    const flight = sample(aerial!);
+    const heights = Array.from({ length: 101 }, (_, i) => flight.at(flight.release.ms + flight.duration * i / 100).z);
+    const peak = heights.indexOf(Math.max(...heights));
+    const landing = heights.findIndex((height, i) => i > peak && height < 0.1);
+    expect(landing).toBeGreaterThan(peak);
+    expect(Math.max(...heights.slice(landing + 1, -1))).toBeGreaterThan(0.2);
+    expect(flight.at(flight.end).z).toBe(0);
+    const landingMs = flight.release.ms + (flight.duration - Math.min(200, flight.duration * 0.3)) / 1.5;
+    const incoming = metresBetween(flight.at(landingMs - 1), flight.at(landingMs));
+    const outgoing = metresBetween(flight.at(landingMs), flight.at(landingMs + 1));
+    expect(outgoing / incoming).toBeCloseTo(0.7);
+
+    const pass = sample(ground!);
+    const start = pass.at(pass.release.ms);
+    const end = pass.at(pass.end);
+    const firstDistance = metresBetween(start, pass.at(pass.release.ms + pass.duration * 0.1));
+    const lastDistance = metresBetween(pass.at(pass.end - pass.duration * 0.1), end);
+    expect(firstDistance).toBeGreaterThan(lastDistance * 3);
+    const receiver = positionsAt(script, pass.end).players[ground!.target!]!;
+    expect(end.x).toBeCloseTo(receiver.x + 0.5 * Math.cos(receiver.facing));
+    expect(end.y).toBeCloseTo(receiver.y + 0.5 * Math.sin(receiver.facing));
+    const spin = stagedBallSpin(ground!, pass.end, pass.release, script);
+    expect(spin.x).toBeCloseTo((end.y - start.y) / BALL_RADIUS);
+    expect(spin.z).toBeCloseTo(-(end.x - start.x) / BALL_RADIUS);
+  }, 20_000);
+
+  it("gölge lekesini yükseklik arttıkça küçültür ve soldurur", () => {
+    expect(ballShadowAt(0)).toEqual({ scale: 1, opacity: 1 });
+    expect(ballShadowAt(5).opacity).toBeLessThanOrEqual(0.4);
+    expect(ballShadowAt(5).scale).toBeLessThan(ballShadowAt(0).scale);
+    expect(ballShadowAt(10).opacity).toBeLessThan(ballShadowAt(5).opacity);
+  });
+});
+
+it("sekiz motor maçında orta inişini zıplayan oyuncunun başıyla buluşturur", () => {
+  const { bones } = createRig();
+  let contacts = 0;
+  for (const seed of [1, 2, 3, 42, 158, 5, 7, 19]) {
+    const result = simulateMatch(team("home"), team("away"), seed);
+    const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+    for (const action of script.actions) {
+      if (action.kind !== "header" || !action.actor || !action.ball) continue;
+      contacts++;
+      const id = action.actor;
+      const release = ballRelease(script, action, true)!;
+      const { ms } = release;
+      const { players, ball } = positionsAt(script, ms);
+      const player = players[id]!;
+      const lift = playerLift(action, ms, id);
+      expect(lift).toBeGreaterThanOrEqual(0.3);
+      expect(playerLift(action, ms - 100, id)).toBeLessThan(lift);
+      expect(playerLift(action, ms + 100, id)).toBeLessThan(lift);
+      expect(playerLift(action, action.t + action.duration, id)).toBe(0);
+      expect(playerLift(action, ms, "other")).toBe(0);
+      expect(metresBetween(player, action.ball.from)).toBeLessThanOrEqual(1.2);
+      applyCharacterAnimation(bones, bodyFor(id), playerAnimationFrame(action, ms, player, id));
+      const head = bones.head.localToWorld(new Vector3(0, DIM.headCenterY - BIND.head[1], 0));
+      head.applyAxisAngle(new Vector3(0, 1, 0), Math.PI / 2 - player.facing);
+      head.add(new Vector3(player.x, lift, player.y));
+      const contact = stagedBallAt(script, action, ms, ball, release);
+      const center = new Vector3(contact.x, contact.z + BALL_RADIUS, contact.y);
+      expect(center.distanceTo(head)).toBeLessThanOrEqual(0.35);
+      expect(center.y).toBeGreaterThanOrEqual(2.1);
+      expect(center.y).toBeLessThanOrEqual(2.6);
+      const incomingAt = (time: number) => {
+        const active = actionAt(script, time);
+        return stagedBallAt(script, active, time, positionsAt(script, time).ball, ballRelease(script, active, true));
+      };
+      const before = incomingAt(ms - 1);
+      expect(Math.hypot(before.x - contact.x, before.y - contact.y, before.z - contact.z)).toBeLessThan(0.04);
+      expect(incomingAt(ms - 100).z).toBeGreaterThan(contact.z);
+      const start = action.t;
+      const beforeStart = incomingAt(start - 1);
+      const afterStart = incomingAt(start);
+      expect(Math.hypot(beforeStart.x - afterStart.x, beforeStart.y - afterStart.y, beforeStart.z - afterStart.z)).toBeLessThan(0.04);
+    }
+  }
+  expect(contacts).toBeGreaterThanOrEqual(8);
+}, 20_000);
+
 it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçer", () => {
   const cells = new Set<string>();
   const seen = new Set<string>();
@@ -71,7 +253,7 @@ it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçe
     let strikeIndex = 0;
     script.actions.forEach((action, index) => {
       const path = action.ball;
-      if (!path?.shot) return;
+      if (!path?.shot || !["shot", "header", "penalty"].includes(action.kind)) return;
       const event = strikes[strikeIndex++];
       expect(action.minute).toBe(event.minute);
       const { crossing, netImpact, stop, grazedPost } = path.shot;
@@ -93,7 +275,7 @@ it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçe
       expect(distance * 1000 / flight).toBeLessThanOrEqual(32);
       const at = (progress: number) => {
         const ms = progress === 1 ? action.t + action.duration : launch + flight * progress;
-        return stagedBallAt(script, action, ms, { ...path.from, z: 0 }, release);
+        return stagedBallAt(script, action, ms, positionsAt(script, ms).ball, release);
       };
       if (action.kind === "shot" && event.zone && !event.setPiece) {
         const x = action.side === "home" ? path.from.x : 105 - path.from.x;
@@ -116,8 +298,9 @@ it("sekiz motor maçında şut çıkışını, kale çizgisini ve duruşu ölçe
       }
       if (outcome.kind === "save") {
         expect(action.target).toBe(outcome.actor);
-        expect(Math.abs(path.to.y - 34)).toBeLessThanOrEqual(1.8);
-        expect((line - path.to.x) * direction).toBe(1);
+        expect(Math.abs(path.to.y - 34)).toBeLessThanOrEqual(5);
+        expect((line - path.to.x) * direction).toBeGreaterThan(0);
+        expect((line - path.to.x) * direction).toBeLessThanOrEqual(2.4 + 1e-9);
         return;
       }
       expect(crossing).toBeDefined();

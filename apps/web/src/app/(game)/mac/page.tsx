@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { prepareMatchScript } from "@/features/live-match-data/script";
 import { MatchReport } from "@/features/match-report/components/MatchReport";
-import { playDemoMatch } from "@/features/match-report/lib/demo-match";
+import { demoScriptInput, playDemoMatch } from "@/features/match-report/lib/demo-match";
 import { MatchViewer } from "@/features/match-viewer/MatchViewer";
-import { pickLineup } from "@/features/season/lib/demo-season";
 import { loadClub } from "@/features/team-builder/lib/storage";
 
 function loadDemoMatch() {
@@ -14,14 +13,8 @@ function loadDemoMatch() {
   if (!club) return null;
   const seed = crypto.getRandomValues(new Uint32Array(1))[0]!;
   const match = playDemoMatch(club, seed);
-  const { homeClub, awayClub, result } = match;
-  const team = ({ name, shortName, kits }: typeof homeClub | typeof awayClub) => ({
-    name, shortName, primaryColor: kits.home.primary, secondaryColor: kits.home.secondary,
-  });
-  const players = [homeClub, awayClub].flatMap(({ id, players }) => pickLineup(players).map((player, index) => ({
-    id: player.id, club_id: id, last_name: player.name, shirt_number: index + 1, position: player.position,
-  })));
-  const { script } = prepareMatchScript("kulup-demo", seed, result, { home: team(homeClub), away: team(awayClub) }, players);
+  const { teams, players } = demoScriptInput(match);
+  const { script } = prepareMatchScript("kulup-demo", seed, match.result, teams, players);
   return { ...match, script };
 }
 

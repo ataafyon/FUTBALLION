@@ -21,8 +21,28 @@ function isVowel(char: string): boolean {
   return VOWELS.includes(char);
 }
 
-/** Ekin uyacağı "okunuş": kısaltmada son harfin adı, değilse kelimenin kendisi. */
+const ONES = ["sıfır", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
+const TENS = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
+
+/** Sayının okunuşunda son kelime: "1907" → "yedi", "1960" → "altmış", "2000" → "bin". */
+function lastSpokenNumberWord(digits: string): string {
+  const trimmed = digits.replace(/0+$/, "");
+  const zeros = digits.length - trimmed.length;
+  const last = Number(trimmed.at(-1) ?? 0);
+  if (last === 0) return ONES[0]!;
+  if (zeros === 0) return ONES[last]!;
+  if (zeros === 1) return TENS[last]!;
+  if (zeros === 2) return "yüz";
+  if (zeros < 6) return "bin";
+  if (zeros < 9) return "milyon";
+  return "milyar";
+}
+
+/** Ekin uyacağı "okunuş": kısaltmada son harfin adı, sayıda okunuşu, değilse kelimenin kendisi. */
 function pronounce(rawWord: string): string {
+  // Rakamla biten ad okunduğu gibi ek alır: "Kartal 1907" → "yedi" → "1907'nin".
+  const number = /([0-9]+)[^\p{L}\p{N}]*$/u.exec(rawWord);
+  if (number) return lastSpokenNumberWord(number[1]!);
   // Nokta gibi harf olmayan işaretler okunmaz: "S.K." → "SK" ("se-ka").
   const word = rawWord.replace(/[^\p{L}]/gu, "") || rawWord;
   const lower = word.toLocaleLowerCase("tr-TR");

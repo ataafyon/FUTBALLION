@@ -2,12 +2,15 @@ import type { MatchScript, ScriptAction } from "./types";
 
 /** `ms` anında süren (yoksa en son başlamış) eylem. Spiker metni ve animasyon aynı eylemi kullanır. */
 export function actionAt(script: MatchScript, ms: number): ScriptAction | undefined {
-  let current: ScriptAction | undefined;
-  for (const action of script.actions) {
-    if (action.t > ms) break;
-    current = action;
+  const { actions } = script;
+  let low = 0;
+  let high = actions.length;
+  while (low < high) {
+    const mid = low + Math.floor((high - low) / 2);
+    if (actions[mid]!.t > ms) high = mid;
+    else low = mid + 1;
   }
-  return current;
+  return actions[low - 1];
 }
 
 /**

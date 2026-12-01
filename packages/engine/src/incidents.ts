@@ -1,4 +1,4 @@
-import type { TeamInstructions } from "@futballion/shared";
+import { cardMultiplier, injuryMultiplier, type TeamInstructions } from "@futballion/shared";
 import type { SimulationPlayer } from "./tactics";
 
 export const INCIDENT_EFFECTS = {
@@ -6,8 +6,7 @@ export const INCIDENT_EFFECTS = {
   base: { yellow: 0.017, directRed: 0.00035, injury: 0.0017 },
   pressing: { low: 0.8, medium: 1, high: 1.4 },
   // Kondisyon 100'den 0'a düştükçe risk doğrusal olarak artar.
-  maxConditionIncrease: { cards: 0.5, injury: 1.5 },
-  experience: { minAge: 30, cardMultiplier: 0.7 },
+  maxConditionIncrease: { cards: 0.5 },
   // Sarı kartlı oyuncu daha temkinli oynar. İkinci sarı kırmızıya dönüşür.
   bookedMultiplier: 0.45,
   redMatchesOut: 1,
@@ -15,14 +14,14 @@ export const INCIDENT_EFFECTS = {
   maxInjuryMatchesOut: 3,
 } as const;
 
-export function prepareIncidentRisk(player: SimulationPlayer, pressing: TeamInstructions["pressing"]) {
+export function prepareIncidentRisk(player: SimulationPlayer, pressing: TeamInstructions["pressing"], energy = player.condition ?? 100) {
   const effects = INCIDENT_EFFECTS;
-  const condition = Math.min(100, Math.max(0, player.condition ?? 100));
+  const condition = Math.min(100, Math.max(0, energy));
   const fatigue = 1 - condition / 100;
   const pressingMultiplier = effects.pressing[pressing];
-  const experience = (player.age ?? 0) >= effects.experience.minAge ? effects.experience.cardMultiplier : 1;
+  const experience = cardMultiplier(player.age ?? 26);
   const cardFatigue = 1 + fatigue * effects.maxConditionIncrease.cards;
-  const injuryFatigue = 1 + fatigue * effects.maxConditionIncrease.injury;
+  const injuryFatigue = injuryMultiplier(condition, player.age ?? 26);
 
   return (lineupShare: number) => {
     // Yuvarlama farkı oluşmaması için eski çarpım ve toplam sırasını koru.

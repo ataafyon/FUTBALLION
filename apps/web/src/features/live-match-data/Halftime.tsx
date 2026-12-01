@@ -2,18 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { DEFAULT_TEAM_INSTRUCTIONS, type MatchEvent, type TeamInstructions } from "@futballion/shared";
+import { INSTRUCTIONS, instructionKeys } from "../tactics/lib/instructions";
 import { halftimeStats, type ManagerPanel, type Swap } from "./broadcast";
 import { submitIntervention } from "./submit-intervention";
 
 const control = "rounded border border-brand-green bg-brand-charcoal p-2 text-brand-silver";
-const levels = { low: "Düşük", medium: "Orta", high: "Yüksek" };
-const choices = {
-  style: ["Oyun tarzı", { attacking: "Hücum", balanced: "Dengeli", defensive: "Savunma" }],
-  pressing: ["Pres", levels],
-  tempo: ["Tempo", levels],
-  defensiveLine: ["Savunma hattı", levels],
-  passing: ["Pas tipi", { short: "Kısa", mixed: "Karışık", long: "Uzun" }],
-} satisfies Record<keyof TeamInstructions, [string, Record<string, string>]>;
 
 function InterventionForm({ id, manager, locked }: { id: string; manager: ManagerPanel; locked: boolean }) {
   const [instructions, setInstructions] = useState(manager.saved?.instructions ?? manager.instructions ?? DEFAULT_TEAM_INSTRUCTIONS);
@@ -45,13 +38,14 @@ function InterventionForm({ id, manager, locked }: { id: string; manager: Manage
       <fieldset disabled={locked || pending} className="space-y-3 disabled:opacity-60">
         <legend className="font-display text-lg font-bold">Takım talimatları</legend>
         <div className="grid gap-2 sm:grid-cols-3">
-          {(Object.keys(choices) as (keyof TeamInstructions)[]).map((key) => {
-            const [label, options] = choices[key];
+          {instructionKeys.map((key) => {
+            // Taktik ekranıyla aynı adlar (tek kaynak): "Karma", "Geride / İleride"…
+            const { label, options } = INSTRUCTIONS[key];
             return (
               <label key={key} className="grid gap-1">{label}
                 <select className={control} value={instructions[key]} onChange={(event) =>
                   setInstructions({ ...instructions, [key]: event.currentTarget.value })}>
-                  {Object.entries(options).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                  {Object.entries(options).map(([value, [name]]) => <option key={value} value={value}>{name}</option>)}
                 </select>
               </label>
             );
@@ -93,8 +87,9 @@ function InterventionForm({ id, manager, locked }: { id: string; manager: Manage
   );
 }
 
-export function Halftime({ id, homeId, events, remainingMs, manager }: {
-  id: string; homeId: string; events: MatchEvent[]; remainingMs: number; manager: ManagerPanel | null;
+export function Halftime({ id, homeId, homeName, awayName, events, remainingMs, manager }: {
+  id: string; homeId: string; homeName: string; awayName: string;
+  events: MatchEvent[]; remainingMs: number; manager: ManagerPanel | null;
 }) {
   const { home, away } = halftimeStats(events, homeId);
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -102,7 +97,13 @@ export function Halftime({ id, homeId, events, remainingMs, manager }: {
   return (
     <section className="space-y-3 rounded-2xl border border-brand-green bg-brand-deep p-5 text-brand-silver">
       <h1 className="font-display text-2xl font-bold">Devre arası</h1>
-      <p className="font-display text-3xl font-bold" aria-label="İlk yarı skoru">{home.goals} – {away.goals}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center">
+        <p className="break-words font-semibold">{homeName}</p>
+        <p className="font-display text-3xl font-bold tabular-nums"
+          aria-label={`İlk yarı skoru: ${homeName} ${home.goals}, ${awayName} ${away.goals}`}>{home.goals} – {away.goals}</p>
+        <p className="break-words font-semibold">{awayName}</p>
+      </div>
+      <p className="text-sm">Sayılarda soldaki {homeName}, sağdaki {awayName}.</p>
       <dl className="grid grid-cols-3 gap-2">
         <div><dt>Şut</dt><dd>{home.shots} – {away.shots}</dd></div>
         <div><dt>Korner</dt><dd>{home.corners} – {away.corners}</dd></div>

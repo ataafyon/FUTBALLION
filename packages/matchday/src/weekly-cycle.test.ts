@@ -17,7 +17,8 @@ describe("haftalık sezon döngüsü", () => {
     for (let week = 1; week <= 30; week++) current = applyWeeklyCycle(current, { seed: week });
     expect(current.nextRound).toBe(31);
     expect(current.players.user![0]!.attributes.pace).toBeGreaterThan(STARTING_ATTRIBUTES.pace);
-    expect(current.players.user![1]!.attributes.pace).toBeLessThan(STARTING_ATTRIBUTES.pace);
+    expect(current.players.user![1]!.attributes.pace).toBeGreaterThan(STARTING_ATTRIBUTES.pace);
+    expect(current.players.user![1]!.attributes.pace).toBeLessThan(current.players.user![0]!.attributes.pace);
     for (const player of Object.values(current.players).flat()) {
       expect(player.morale).toBeGreaterThanOrEqual(0);
       expect(player.morale).toBeLessThanOrEqual(100);
@@ -98,8 +99,13 @@ describe("haftalık sezon döngüsü", () => {
   });
 
   it("tesis seviyelerini kullanır ve morali maç gücüne yansıtır", () => {
-    const base = applyWeeklyCycle(season, { seed: 42 });
-    const upgraded = applyWeeklyCycle(season, {
+    const kickoff = season.fixtures.find((fixture) => fixture.homeClubId === userClub.id || fixture.awayClubId === userClub.id)!.kickoffAt;
+    const conditionUpdatedAt = new Date(Date.parse(kickoff) - 48 * 3_600_000).toISOString();
+    const resting = { ...season, players: { ...season.players,
+      user: season.players.user!.map((player) => ({ ...player, condition: 40, conditionUpdatedAt })),
+    } };
+    const base = applyWeeklyCycle(resting, { seed: 42 });
+    const upgraded = applyWeeklyCycle(resting, {
       seed: 42,
       facilities: {
         trainingGround: { level: 10, upgradeCompletesAt: null },

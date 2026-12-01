@@ -6,6 +6,10 @@ GitHub Actions maç günü uç noktasını beş dakikada bir çağıracak şekil
 
 Migration sonrası yetki denetimini test veritabanında [devre arası SQL testiyle](../apps/web/src/features/server-matchday/lib/halftime-access.test.sql) yapın.
 
+Her çağrı, maç işleminin ardından hizmet rolüyle süresi dolan açık artırmaları sonuçlandırır. Transfer hataları sunucu günlüğüne yazılır ve maç yanıtını değiştirmez. Türkiye saatiyle 22.00–00.00 arasında dünya başına günde bir bot ilanı turu yürütülür. Her turda mevcut açık ilanlar hesaba katılır ve fazla oyuncusu olan bot kulüplerden toplam en fazla üç ilan açılır.
+
+PM onayıyla uygulanacak #469 migration’ı: `20261202000000_transfer_sunucusu.sql`. Uygulamadan sonra [transfer SQL regresyonunu](../packages/fairplay/transfer-rpc-regression.sql) test veritabanında çalıştırın.
+
 ## Kurulum
 
 1. Uygulamanın yayınlandığı ortamda sunucu ortam değişkeni olarak `CRON_SECRET` tanımlayın. Güçlü ve rastgele bir değer kullanın. Ortam değişikliğinin etkin olması için gerekiyorsa uygulamayı yeniden yayınlayın.

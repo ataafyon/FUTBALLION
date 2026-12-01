@@ -112,7 +112,7 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
             {Object.entries(result.playerMinutes).map(([id, played]) => (
               <li key={id} className="flex justify-between gap-2">
                 <span>{names.get(id) ?? "Oyuncu"}</span>
-                <span className="tabular-nums">{played} dk</span>
+                <span className="tabular-nums">{played} dk{result.playerEnergy?.[id] !== undefined && ` · Enerji %${Math.round(result.playerEnergy[id])}`}</span>
               </li>
             ))}
           </ul>
