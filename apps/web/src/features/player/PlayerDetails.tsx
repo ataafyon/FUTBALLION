@@ -20,7 +20,7 @@ function PlayerStatus({ player }: { player: Player }) {
     { label: "Sakatlık", value: player.injury ? `${player.injury.matchesRemaining} maç kaldı` : "Yok" },
     { label: "Ceza", value: player.suspensionMatches > 0 ? `${player.suspensionMatches} maç kaldı` : "Yok" },
     { label: "Sözleşme", value: `${player.contractYears} yıl kaldı` },
-    { label: "Maaş", value: `${player.salary.toLocaleString("tr-TR")} / maç günü` },
+    { label: "Maaş", value: `${player.salary.toLocaleString("tr-TR")} AS / maç günü` },
   ];
 
   return (
