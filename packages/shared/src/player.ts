@@ -128,6 +128,7 @@ export interface Player {
   attributes: PlayerAttributes;
   /** 0–100. Maç ve antrenmanla düşer, dinlenince yenilenir. */
   condition: number;
+  conditionUpdatedAt?: string;
   /** 0–100. */
   morale: number;
   injury: Injury | null;

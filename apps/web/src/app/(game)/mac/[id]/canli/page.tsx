@@ -17,7 +17,7 @@ export default async function LiveMatchPage({ params, searchParams }: {
   const { report, ...live } = match;
   if (!showReport) {
     if (!live.hasResult || live.serverNowMs < live.kickoffMs) return <WaitingMatch key={id} {...live} />;
-    return <LiveMatch key={id} script={live.script} startAt={live.kickoffMs} serverNow={live.serverNowMs} reportHref="?rapor=1" />;
+    return <LiveMatch key={id} script={live.script} startAt={live.kickoffMs} kickoffAt={live.kickoffMs} serverNow={live.serverNowMs} reportHref="?rapor=1" />;
   }
 
   return (

@@ -377,10 +377,10 @@ export function buildScript(
             const victimSide = opponent(side);
             gain(victimSide);
             const victim = holder;
-            emit("foul", side, "Hakem faulü verdi.", 3, actor, victim);
+            emit("foul", side, "Hakem faulü verdi.", 2, actor, victim);
           }
           emit(event.type === "yellow" ? "yellow_card" : "red_card", side,
-            event.type === "yellow" ? "Hakem sarı kart gösterdi." : "Hakem kırmızı kart gösterdi.", 4, actor);
+            event.type === "yellow" ? "Hakem sarı kart gösterdi." : "Hakem kırmızı kart gösterdi.", 3, actor);
           break;
         }
         case "substitution": {
