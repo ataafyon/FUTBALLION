@@ -1,5 +1,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
+import { useStadiumSettings } from "../StadiumSettings";
+import { stadiumQuality } from "../../quality/quality";
 import { pitchAnisotropy } from "../../quality/render-quality";
 import { MIDFIELD, CENTER, PITCH_LENGTH, PITCH_WIDTH } from "../../scene/geometry";
 import { createGrassMaterial } from "./GrassMaterial";
@@ -10,10 +12,12 @@ export function FootballPitch({ green, silver, lowQuality, ultra, pattern }: {
   green: string; silver: string; lowQuality: boolean; ultra: boolean; pattern: MowingPattern;
 }) {
   const gl = useThree((state) => state.gl);
-  const size = Math.min(grassTextureSize(ultra), gl.capabilities.maxTextureSize);
+  const config = useStadiumSettings();
+  const grassColor = config?.grassColor ?? green;
+  const size = Math.min(config ? stadiumQuality[config.quality].textureSize : grassTextureSize(ultra), gl.capabilities.maxTextureSize);
   const anisotropy = pitchAnisotropy(gl.capabilities.getMaxAnisotropy(), lowQuality);
-  const material = useMemo(() => createGrassMaterial({ green, silver }, size, pattern, anisotropy),
-    [green, silver, size, pattern, anisotropy]);
+  const material = useMemo(() => createGrassMaterial({ green: grassColor, silver }, size, pattern, anisotropy),
+    [grassColor, silver, size, pattern, anisotropy]);
   useEffect(() => () => {
     material.map?.dispose();
     material.normalMap?.dispose();

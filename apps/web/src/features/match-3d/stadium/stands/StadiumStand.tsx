@@ -2,10 +2,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, CanvasTexture, Color, DoubleSide, Object3D, RepeatWrapping, SRGBColorSpace, type InstancedMesh } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneColors } from "../../scene/Field";
-import type { standSeats } from "./layout";
+import { useStadiumSettings } from "../StadiumSettings";
+import { rowCount, standSeats, tierBreak } from "./layout";
 import { standSurfaces } from "./surfaces";
 
-function tierBanner(colors: SceneColors) {
+function tierBanner(colors: SceneColors, brand: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 64;
@@ -18,7 +19,7 @@ function tierBanner(colors: SceneColors) {
   context.font = `italic 800 36px ${font || "sans-serif"}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText("FUTBALLION", 225, 34);
+  context.fillText(brand, 225, 34, 290);
   context.fillStyle = colors.lime;
   for (const x of [373, 393, 413]) {
     context.beginPath();
@@ -40,10 +41,14 @@ export type SeatingProps = {
   teamColors?: readonly [string, string];
 };
 
-export function StadiumStand({ colors, seats, teamColors }: SeatingProps) {
+export function StadiumStand({ colors, seats: baseSeats, teamColors }: SeatingProps) {
+  const config = useStadiumSettings();
+  const rows = config?.structure.rows ?? rowCount;
+  const seats = useMemo(() => rows === rowCount ? baseSeats : standSeats(false, rows), [baseSeats, rows]);
+  const brand = config?.scoreboardBrand ?? "FUTBALLION";
   const { charcoal, silver, lime } = colors;
-  const surfaces = useMemo(() => standSurfaces(charcoal, silver, lime), [charcoal, silver, lime]);
-  const banner = useMemo(() => tierBanner(colors), [colors]);
+  const surfaces = useMemo(() => standSurfaces(charcoal, silver, lime, rows), [charcoal, silver, lime, rows]);
+  const banner = useMemo(() => rows > tierBreak ? tierBanner(colors, brand) : null, [colors, brand, rows]);
   const chairs = useRef<InstancedMesh>(null);
   const geometry = useMemo(() => {
     const back = new BoxGeometry(0.47, 0.38, 0.085).rotateX(-0.13).translate(0, 0.4, -0.16);
@@ -83,9 +88,9 @@ export function StadiumStand({ colors, seats, teamColors }: SeatingProps) {
       <mesh geometry={surfaces.concrete}>
         <meshLambertMaterial vertexColors side={DoubleSide} />
       </mesh>
-      <mesh geometry={surfaces.banner}>
+      {rows > tierBreak && <mesh geometry={surfaces.banner}>
         <meshBasicMaterial map={banner} color={banner ? undefined : charcoal} side={DoubleSide} />
-      </mesh>
+      </mesh>}
       <instancedMesh ref={chairs} args={[geometry, undefined, seats.length]}>
         <meshLambertMaterial />
       </instancedMesh>

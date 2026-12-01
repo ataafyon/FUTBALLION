@@ -22,7 +22,7 @@ function surface() {
   };
 }
 
-export function standSurfaces(charcoal: string, silver: string, lime: string) {
+export function standSurfaces(charcoal: string, silver: string, lime: string, rows = rowCount) {
   const concrete = surface();
   const banner = surface();
   const navy = new Color("#202e47");
@@ -36,7 +36,7 @@ export function standSurfaces(charcoal: string, silver: string, lime: string) {
     const band = (target: ReturnType<typeof surface>, a: number, b: number,
       d: number, bottom: number, top: number, color: Color, repeats?: number) =>
       target.quad(point(a, d, bottom), point(b, d, bottom), point(b, d, top), point(a, d, top), color, repeats);
-    for (let row = 0; row < rowCount; row++) {
+    for (let row = 0; row < rows; row++) {
       const { depth, height } = rowAt(row);
       const previous = rowAt(row - 1);
       for (const [start, end] of standBays(section, row < 4)) {
@@ -70,7 +70,7 @@ export function standSurfaces(charcoal: string, silver: string, lime: string) {
   return { concrete: concrete.geometry(), banner: banner.geometry() };
 }
 
-export function roofSurfaces(charcoal: string, silver: string, lime: string) {
+export function roofSurfaces(charcoal: string, silver: string, lime: string, scale = 1) {
   const panels = surface();
   const lights = surface();
   const navy = new Color("#25344d");
@@ -78,7 +78,7 @@ export function roofSurfaces(charcoal: string, silver: string, lime: string) {
   const beam = navy.clone().lerp(new Color(silver), 0.39);
   const white = new Color(silver).lerp(new Color("#ffffff"), 0.75);
   const accent = new Color(lime).multiplyScalar(0.7);
-  const top = rim(22, roofHeight + 3);
+  const top = rim(22 * scale, roofHeight + 3);
   const lip = rim(8, roofHeight);
   for (const { index, length } of sections) {
     const next = (index + 1) % sections.length;
@@ -92,9 +92,9 @@ export function roofSurfaces(charcoal: string, silver: string, lime: string) {
       const start = i / bays;
       const width = 0.17 / length;
       panels.quad(point(start, 8, roofHeight - 0.18), point(start + width, 8, roofHeight - 0.18),
-        point(start + width, 22, roofHeight + 2.82), point(start, 22, roofHeight + 2.82), beam);
+        point(start + width, 22 * scale, roofHeight + 2.82), point(start, 22 * scale, roofHeight + 2.82), beam);
       panels.quad(point(start, 8, roofHeight - 0.36), point(start + width, 8, roofHeight - 0.36),
-        point((i + 1) / bays, 22, roofHeight + 2.82), point((i + 1) / bays - width, 22, roofHeight + 2.82), beam);
+        point((i + 1) / bays, 22 * scale, roofHeight + 2.82), point((i + 1) / bays - width, 22 * scale, roofHeight + 2.82), beam);
       for (let lamp = 0; lamp < 10; lamp++) {
         const a = mid + (lamp % 5 - 2.5) * 0.47 / length;
         const y = roofHeight - 0.64 - Math.floor(lamp / 5) * 0.28;

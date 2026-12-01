@@ -56,21 +56,24 @@ describe("otomatik görüntü kalitesi", () => {
 
 describe("görüntü ayarları", () => {
   it("manuel seçimi uygular ve otomatik seçimde ölçülen kaliteyi kullanır", () => {
-    const high = { mode: "3d", shadows: true, crowdRatio: 1, resolutionRatio: 1 };
-    const low = { mode: "3d", shadows: false, crowdRatio: 0.5, resolutionRatio: 0.75 };
+    const high = { mode: "3d", pixelRatio: 1.5, shadows: true, textureSize: 2048, crowdRatio: 1, crowdLod: 44, animatedAds: true, particles: true };
+    const low = { mode: "3d", pixelRatio: 1, shadows: false, textureSize: 2048, crowdRatio: 0.45, crowdLod: 0, animatedAds: false, particles: false };
+    const medium = { ...low, pixelRatio: 1.25, crowdRatio: 0.7, crowdLod: 24 };
+    const ultra = { ...high, pixelRatio: 2, textureSize: 4096, crowdRatio: 1, crowdLod: 60 };
     expect(getQualityProfile("auto", "high")).toEqual(high);
     expect(getQualityProfile("auto", "low")).toEqual(low);
     expect(getQualityProfile("high", "low")).toEqual(high);
-    expect(getQualityProfile("ultra", "low")).toEqual(high);
+    expect(getQualityProfile("medium", "high")).toEqual(medium);
+    expect(getQualityProfile("ultra", "low")).toEqual(ultra);
     expect(getQualityProfile("low", "high")).toEqual(low);
     expect(getQualityProfile("2d", "high")).toEqual({ mode: "2d" });
   });
 
   it("kayıtlı seçimleri okur ve geçersiz değerleri otomatik seçime döndürür", () => {
-    for (const preference of ["auto", "high", "ultra", "low", "2d"]) {
+    for (const preference of ["auto", "high", "ultra", "low", "medium", "2d"]) {
       expect(parseQualityPreference(preference)).toBe(preference);
     }
     expect(parseQualityPreference(null)).toBe("auto");
-    expect(parseQualityPreference("medium")).toBe("auto");
+    expect(parseQualityPreference("bilinmeyen")).toBe("auto");
   });
 });
