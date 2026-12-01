@@ -64,6 +64,11 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
       else toast.error("Taktik kaydedilemedi.");
       return;
     }
+    // GEL-12: taktik çevrimdışı kaydedilemez; sunucu doğrulaması şart (adil oyun).
+    if (!navigator.onLine) {
+      toast.error("Çevrimdışıyken taktik kaydedilemez. Bağlantı gelince tekrar dene.");
+      return;
+    }
     startSaving(async () => {
       try {
         const { error } = await saveRemoteTactic(tactic);

@@ -8,6 +8,8 @@ import { FullscreenButton } from "../fullscreen/FullscreenButton";
 import { MatchAudio } from "../match-3d/audio/MatchAudio";
 import { CameraModeSelector, type CameraMode } from "../match-3d/camera";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
+import { parseBatterySaverChoice } from "../match-3d/quality/battery-saver";
+import { useBatterySaver } from "../match-3d/quality/useBatterySaver";
 import { useQualityPreference } from "./useQualityPreference";
 import { matchFrame, matchTimeLabel } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
@@ -35,6 +37,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
   const frame = matchFrame(script, elapsedMs);
   const [mode, setMode] = useState<CameraMode>("broadcast");
   const quality = useQualityPreference();
+  const battery = useBatterySaver();
   const using3D = quality.preference !== "2d";
   const [showPhoneHint, setShowPhoneHint] = useState(true);
   const [showFps, setShowFps] = useState(false);
@@ -56,7 +59,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
-        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D ? <Scene3D script={script} readPosition={clock.readPosition} pausedPosition={pausedPosition} mode={mode} preference={quality.preference} fpsOutput={fpsOutput} batterySaver={battery.active} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
@@ -76,7 +79,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
         </div>
       )}
 
-      <div aria-label="Spiker altyazıları" className="flex h-28 shrink-0 flex-col justify-end overflow-auto rounded-lg bg-brand-deep/40 p-2 text-sm [@media(orientation:landscape)_and_(max-height:540px)]:h-20">
+      <div aria-label="Spiker altyazıları" className="[@media(orientation:landscape)_and_(max-height:540px)]:order-3 flex h-28 shrink-0 flex-col justify-end overflow-auto rounded-lg bg-brand-deep/40 p-2 text-sm [@media(orientation:landscape)_and_(max-height:540px)]:h-20">
         <ul className="overflow-auto" aria-hidden="true">
           {frame.subtitles.map((item) => (
             <li key={item.id} className={item === frame.action ? "font-bold text-brand-lime" : "text-brand-silver/80"}>{item.commentary}</li>
@@ -85,7 +88,7 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
         <p aria-live="polite" aria-atomic="true" className={frame.action ? "sr-only" : ""}>{frame.action?.commentary ?? "Maçın başlaması bekleniyor."}</p>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5" aria-label="Oynatma kontrolleri" role="group">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:order-2 [@media(orientation:landscape)_and_(max-height:540px)]:z-40 [@media(orientation:landscape)_and_(max-height:540px)]:-mt-14 [@media(orientation:landscape)_and_(max-height:540px)]:mx-2 [@media(orientation:landscape)_and_(max-height:540px)]:rounded-lg [@media(orientation:landscape)_and_(max-height:540px)]:bg-brand-charcoal/60 [@media(orientation:landscape)_and_(max-height:540px)]:p-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:backdrop-blur" aria-label="Oynatma kontrolleri" role="group">
         <button type="button" className={button} disabled={liveIsGrowing} onClick={clock.togglePlaying}>
           {clock.playing ? "Durdur" : !liveIsGrowing && clock.position >= script.durationMs ? "Tekrarı izle" : "Oynat"}
         </button>
@@ -124,12 +127,25 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
                 FPS göster
               </label>
             )}
+            {using3D && (
+              <label className="grid gap-1 font-display text-brand-silver">
+                Pil tasarrufu (30 fps, gölgesiz)
+                <select value={battery.choice} onChange={(event) => battery.setChoice(parseBatterySaverChoice(event.currentTarget.value))}
+                  className="min-h-9 rounded border border-brand-green bg-brand-charcoal px-2">
+                  <option value="auto">Otomatik (pil %20 altı)</option>
+                  <option value="on">Açık</option>
+                  <option value="off">Kapalı</option>
+                </select>
+              </label>
+            )}
             <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing} />
           </div>
         </details>
         <FullscreenButton className="relative z-40" />
       </div>
-      <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
+      <div className="[@media(orientation:landscape)_and_(max-height:540px)]:order-4">
+        <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
+      </div>
     </section>
   );
 }

@@ -5,7 +5,7 @@ import { allowsDemoTestPage } from "./features/auth/lib/demo-test-mode";
 
 const publicPaths = new Set([
   "/", "/giris", "/kayit", "/onay-bekleniyor", "/nasil-oynanir", "/vitrin",
-  "/manifest.webmanifest", "/api/cron/matchday",
+  "/manifest.webmanifest", "/api/cron/matchday", "/cevrimdisi",
 ]);
 
 export async function proxy(request: NextRequest) {
@@ -69,5 +69,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|brand/|favicon[.]ico$|icon[.]png$|apple-icon1?[.]png$|sw[.]js$).*)"],
+  matcher: ["/((?!_next/static|_next/image|brand/|favicon[.]ico$|icon[.]png$|apple-icon1?[.]png$|sw[.]js$|icons/).*)"],
 };

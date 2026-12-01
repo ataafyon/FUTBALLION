@@ -9,6 +9,7 @@ import { Mesh } from "three";
 import { advanceCameraFrame, BROADCAST_POSITION, type CameraContext, type CameraFrame, type CameraMode } from "../match-3d/camera/camera-path";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
 import { neutralAnimation } from "../match-3d/character/animation-controller";
+import { SAVER_FPS } from "../match-3d/quality/battery-saver";
 import type { QualityPreference } from "../match-3d/quality/quality";
 import { pitchPixelRatio } from "../match-3d/quality/render-quality";
 import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
@@ -25,6 +26,8 @@ type Props = {
   mode: CameraMode;
   preference: QualityPreference;
   fpsOutput: RefObject<HTMLOutputElement | null>;
+  /** GEL-12: pil tasarrufu → 30 fps, gölge ve yüksek kalite kapalı. */
+  batterySaver?: boolean;
 };
 
 function FrameQuality({ preference, fpsOutput, playing, mobile }: Pick<Props, "preference" | "fpsOutput"> & {
@@ -234,12 +237,14 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   );
 });
 
-export default memo(function MatchScene3D({ preference, fpsOutput, ...props }: Props) {
+export default memo(function MatchScene3D({ preference: chosen, fpsOutput, batterySaver = false, ...props }: Props) {
+  const preference = batterySaver && chosen !== "2d" ? "low" : chosen;
   const lowQuality = preference === "auto" ? undefined : preference === "low";
   const perimeter = useMemo(() => ({ clubs: [props.script.home, props.script.away] as const }),
     [props.script.home, props.script.away]);
   return (
-    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} animate={props.pausedPosition === undefined} className="h-full w-full">
+    <PitchScene lowQuality={lowQuality} ultra={preference === "ultra"} perimeter={perimeter} animate={props.pausedPosition === undefined}
+      maxFps={batterySaver ? SAVER_FPS : undefined} className="h-full w-full">
       {(colors, mobile) => (
         <>
           <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined} mobile={mobile} />
