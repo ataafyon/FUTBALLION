@@ -98,12 +98,38 @@ export function injuryRecoveryMultiplier(level: number): number {
 
 /** Maçlar arası yenilenmeye eklenen kondisyon puanı. */
 export function conditionRecoveryBonus(level: number): number {
-  return levelsAboveBase(level) * balance.fitnessCenter.conditionPointsPerLevel;
+  return levelsAboveBase(level) * balance.fitnessCenter.conditionPointsPerLevel / 48;
 }
 
 /** Maç günü başına brüt mağaza geliri. */
 export function fanShopIncome(level: number): number {
   return (levelsAboveBase(level) + balance.minLevel) * balance.fanShop.incomePerLevel;
+}
+
+function youthStep(level: number, atMin: number, atMax: number): number {
+  const steps = levelsAboveBase(level);
+  return Math.round(atMin + (atMax - atMin) * steps / (balance.maxLevel - balance.minLevel));
+}
+
+/** Akademide bir oyuncunun yetişme süresi (saat): seviye 1 → 240, seviye 10 → 72. */
+export function youthTrainingHours(level: number): number {
+  const { trainingHoursAtMin, trainingHoursAtMax } = balance.youthAcademy;
+  return youthStep(level, trainingHoursAtMin, trainingHoursAtMax);
+}
+
+/** Akademiden çıkan oyuncunun tüm özellik değeri: seviye 1 → 40, seviye 10 → 50. */
+export function youthAttributeValue(level: number): number {
+  const { attributeAtMin, attributeAtMax } = balance.youthAcademy;
+  return youthStep(level, attributeAtMin, attributeAtMax);
+}
+
+export const YOUTH_PLAYER_AGE = balance.youthAcademy.playerAge;
+
+/** 221 saat → "9 gün 5 saat". */
+export function formatTrainingHours(hours: number): string {
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  return [days > 0 ? `${days} gün` : "", rest > 0 ? `${rest} saat` : ""].filter(Boolean).join(" ") || "0 saat";
 }
 
 const numberFormat = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 });
@@ -117,11 +143,13 @@ export function facilityEffect(type: FacilityType, level: number): { label: stri
     case "physioClinic":
       return { label: "Sakatlık süresi çarpanı", value: `${numberFormat.format(injuryRecoveryMultiplier(level))} kat` };
     case "fitnessCenter":
-      return { label: "Kondisyon yenilenmesi", value: `+${numberFormat.format(conditionRecoveryBonus(level))} puan` };
+      return { label: "Enerji yenilenmesi", value: `+${numberFormat.format(conditionRecoveryBonus(level) * 48)} puan / 48 saat` };
     case "fanShop":
-      return { label: "Maç günü geliri", value: `${numberFormat.format(fanShopIncome(level))} oyun parası` };
+      return { label: "Maç günü geliri", value: `${numberFormat.format(fanShopIncome(level))} AS` };
     case "youthAcademy":
-      levelsAboveBase(level);
-      return { label: "Oyuncu yetiştirme", value: "Kurallar henüz belirlenmedi" };
+      return {
+        label: "Oyuncu yetiştirme",
+        value: `${formatTrainingHours(youthTrainingHours(level))}, güç ${youthAttributeValue(level)}`,
+      };
   }
 }

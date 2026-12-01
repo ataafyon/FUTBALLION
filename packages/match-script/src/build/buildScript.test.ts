@@ -25,6 +25,8 @@ const result: MatchResult = {
 
 const build = (speed = 1, seed = 158) =>
   buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed, { speed, matchId: "canli-mac" });
+const withoutSetPiecePreparation = ({ durationMs, actions }: ReturnType<typeof buildScript>) =>
+  durationMs - actions.reduce((total, action) => total + (action.setPiecePositions ? action.windupMs ?? 0 : 0), 0);
 
 describe("buildScript", () => {
   it("motorun ürettiği sonuçları doğrudan oynatır", () => {
@@ -39,7 +41,7 @@ describe("buildScript", () => {
       expect(validateScript(script)).toEqual([]);
       expect(script.actions.at(-1)?.score).toEqual({ home: simulated.homeGoals, away: simulated.awayGoals });
       expect(script.durationMs).toBeGreaterThanOrEqual(180_000);
-      expect(script.durationMs).toBeLessThanOrEqual(600_000);  // Sakin dakika 2 sn kuralı korunur; maç en çok ~10 dk.
+      expect(withoutSetPiecePreparation(script)).toBeLessThanOrEqual(600_000);
     }
   });
 
@@ -66,7 +68,7 @@ describe("buildScript", () => {
     expect(validateScript(script)).toEqual([]);
     expect(script.matchId).toBe("canli-mac");
     expect(script.durationMs).toBeGreaterThanOrEqual(3 * 60_000);
-    expect(script.durationMs).toBeLessThanOrEqual(9 * 60_000);
+    expect(withoutSetPiecePreparation(script)).toBeLessThanOrEqual(9 * 60_000);
     expect(script.actions[0]?.kind).toBe("kickoff");
     expect(script.actions.at(-1)?.kind).toBe("full_time");
     let end = 0;
@@ -75,7 +77,7 @@ describe("buildScript", () => {
       expect(action.t).toBeCloseTo(end);
       end = action.t + action.duration;
       if (!action.ball) continue;
-      if (action.kind !== "kickoff" && action.kind !== "free_kick" && action.kind !== "corner") {
+      if (action.kind !== "kickoff" && !action.setPiecePositions) {
         expect(action.ball.from).toEqual(ball);
       }
       ball = action.ball.to;
@@ -125,8 +127,23 @@ describe("buildScript", () => {
         if (kind === "long_ball" || kind === "corner") expect(ball!.height).toBeGreaterThan(0);
       }
     }
-    const corner = actions.findIndex((action) => action.kind === "corner");
+    const corner = actions.findIndex((action) => action.kind === "corner" && action.minute === 69);
+    expect(actions[corner]?.commentary).toBe("Korner");
     expect(actions[corner + 1]).toMatchObject({ kind: "header", actor: actions[corner]?.target });
+  });
+
+  it("tek başına gelen kornerleri ve golle eşleşen korneri birer kez oynatır", () => {
+    const events = [
+      { type: "corner", minute: 10, teamId: "yildiz", zone: { band: 5, lane: 0 } },
+      { type: "corner", minute: 11, teamId: "karakartal", zone: { band: 5, lane: 0 } },
+      { type: "goal", minute: 11, teamId: "karakartal", setPiece: "corner", playerId: "away-10" },
+      { type: "chance", minute: 12, teamId: "yildiz", setPiece: "corner", zone: { band: 5, lane: 4 } },
+    ] as const;
+    const { actions } = buildScript({
+      ...result, homeGoals: 0, awayGoals: 1, events: [...events],
+    }, DEMO_SCRIPT, DEMO_SCRIPT.players, 158);
+    expect(actions.filter(({ kind }) => kind === "corner").slice(0, 3).map(({ minute, ball }) => [minute, ball?.from]))
+      .toEqual([[10, { x: 104.65, y: 0.35 }], [11, { x: 105 - 104.65, y: 67.65 }], [12, { x: 104.65, y: 67.65 }]]);
   });
 
   it("önemli anda saniyeleri gerçek hızda gösterir, saat geri gitmez", () => {

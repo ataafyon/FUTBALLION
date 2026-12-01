@@ -88,7 +88,8 @@ export function measureVisualQuality(script: MatchScript) {
     }
     previous = ball;
     const action = actionAt(script, ms);
-    if (!action || action.restart || STOPPAGES.has(action.kind) || (flight && ms > flight.start && ms < flight.end)) continue;
+    const preparingRestart = action?.setPiecePositions && ms < action.t + (action.windupMs ?? 0);
+    if (!action || action.restart || preparingRestart || STOPPAGES.has(action.kind) || (flight && ms > flight.start && ms < flight.end)) continue;
     openPlay++;
     if ([...active].every((id) => metresBetween(players[id]!, ball) > 1.5)) orphan++;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authErrorMessage } from "./errors";
+import { authErrorMessage, signInErrorMessage } from "./errors";
 
 describe("authErrorMessage", () => {
   it.each([
@@ -13,5 +13,18 @@ describe("authErrorMessage", () => {
     [undefined, "İşlem tamamlanamadı. Lütfen tekrar dene."],
   ])("%s kodu için Türkçe mesaj döner", (code, message) => {
     expect(authErrorMessage(code)).toBe(message);
+  });
+});
+
+describe("signInErrorMessage", () => {
+  it.each([
+    [{ code: "invalid_credentials", status: 400 }, "Kullanıcı adı veya şifre hatalı."],
+    [{ code: "over_request_rate_limit", status: 429 }, "Çok fazla deneme yaptın. Biraz bekleyip tekrar dene."],
+    [{ status: 429 }, "Çok fazla deneme yaptın. Biraz bekleyip tekrar dene."],
+    [{ status: 0 }, "İşlem tamamlanamadı. Lütfen tekrar dene."],
+    [{ code: "unexpected_failure", status: 500 }, "İşlem tamamlanamadı. Lütfen tekrar dene."],
+    [{}, "İşlem tamamlanamadı. Lütfen tekrar dene."],
+  ])("%o → %s", (error, message) => {
+    expect(signInErrorMessage(error)).toBe(message);
   });
 });
