@@ -96,10 +96,10 @@ export function roofSurfaces(charcoal: string, silver: string, lime: string, sca
       panels.quad(point(start, 8, roofHeight - 0.36), point(start + width, 8, roofHeight - 0.36),
         point((i + 1) / bays, 22 * scale, roofHeight + 2.82), point((i + 1) / bays - width, 22 * scale, roofHeight + 2.82), beam);
       for (let lamp = 0; lamp < 10; lamp++) {
-        const a = mid + (lamp % 5 - 2.5) * 0.47 / length;
-        const y = roofHeight - 0.64 - Math.floor(lamp / 5) * 0.28;
-        lights.quad(point(a, 8, y), point(a + 0.36 / length, 8, y),
-          point(a + 0.36 / length, 8.22, y + 0.23), point(a, 8.22, y + 0.23), white);
+        const a = mid + (lamp % 5 - 2.5) * 0.70 / length;
+        const y = roofHeight - 0.72 - Math.floor(lamp / 5) * 0.40;
+        lights.quad(point(a, 8, y), point(a + 0.54 / length, 8, y),
+          point(a + 0.54 / length, 8.22, y + 0.32), point(a, 8.22, y + 0.32), white);
       }
       lights.quad(point(start, 14, roofHeight + 0.95), point(start + width * 2, 14, roofHeight + 0.95),
         point(start + width * 2, 16, roofHeight + 1.38), point(start, 16, roofHeight + 1.38), accent);

@@ -6,9 +6,9 @@ import type { MowingPattern } from "./pitch/grass";
 import type { CrowdDensity } from "./stands/layout";
 
 export const stadiumVariants = {
-  league: { label: "Standart Lig", rows: 18, roofScale: 1, lights: 1, density: "high", pattern: "vertical", lighting: "night", brand: "FUTBALLION" },
-  premium: { label: "Premium Arena", rows: 23, roofScale: 1.2, lights: 1.22, density: "full", pattern: "checker", lighting: "night", brand: "FUTBALLION" },
-  training: { label: "Antrenman Sahası", rows: 4, roofScale: 0, lights: 0.9, density: "sparse", pattern: "vertical", lighting: "day", brand: "FUTBALLION" },
+  league: { label: "Standart Lig", rows: 18, roofScale: 1, lights: 1, density: "high", pattern: "checker", lighting: "night", brand: "FUTBALLION" },
+  premium: { label: "Premium Arena", rows: 23, roofScale: 1.2, lights: 1.22, density: "full", pattern: "horizontal", lighting: "night", brand: "FUTBALLION" },
+  training: { label: "Antrenman Sahası", rows: 4, roofScale: 0, lights: 0.9, density: "sparse", pattern: "horizontal", lighting: "day", brand: "FUTBALLION" },
   final: { label: "Kupa Finali", rows: 18, roofScale: 1, lights: 1.32, density: "full", pattern: "center-ring", lighting: "night", brand: "FUTBALLION KUPASI" },
 } as const;
 
@@ -25,7 +25,7 @@ export interface StadiumConfig {
   crowdDensity: CrowdDensity;
   structure: { rows: number; roofScale: number; lights: number };
   scoreboardBrand: string;
-  cornerFlag: { background: string; foreground: string; crest: string };
+  cornerFlag: { crest: string; background?: string; foreground?: string };
   quality: RenderQuality;
 }
 
@@ -39,17 +39,17 @@ export function stadiumConfigFor(
     name: `${name} Stadyumu`,
     crest: { shortName, primaryColor, secondaryColor },
     seatColors: [primaryColor, secondaryColor],
-    grassColor: "#52792a",
+    grassColor: "#689534",
     pattern: variant.pattern,
     ads: [
-      { text: variant.brand, accent: primaryColor, scroll: true },
+      { text: variant.brand, scroll: true },
       { text: name.toLocaleUpperCase("tr-TR"), accent: secondaryColor, scroll: true },
     ],
     lighting: match.kickoffAt === undefined ? variant.lighting : lightingFor(match.kickoffAt),
     crowdDensity: variant.density,
     structure: { rows: variant.rows, roofScale: variant.roofScale, lights: variant.lights },
     scoreboardBrand: variant.brand,
-    cornerFlag: { background: primaryColor, foreground: secondaryColor, crest: shortName },
+    cornerFlag: { crest: shortName },
     quality: "high",
   };
 }

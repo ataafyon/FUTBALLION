@@ -3,7 +3,7 @@ import { BoxGeometry, CanvasTexture, Color, DoubleSide, Object3D, RepeatWrapping
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneColors } from "../../scene/Field";
 import { useStadiumSettings } from "../StadiumSettings";
-import { rowCount, standSeats, tierBreak } from "./layout";
+import { rowCount, type standSeats, tierBreak } from "./layout";
 import { standSurfaces } from "./surfaces";
 
 function tierBanner(colors: SceneColors, brand: string) {
@@ -41,23 +41,23 @@ export type SeatingProps = {
   teamColors?: readonly [string, string];
 };
 
-export function StadiumStand({ colors, seats: baseSeats, teamColors }: SeatingProps) {
+export function StadiumStand({ colors, seats, teamColors, lowQuality }: SeatingProps & { lowQuality: boolean }) {
   const config = useStadiumSettings();
   const rows = config?.structure.rows ?? rowCount;
-  const seats = useMemo(() => rows === rowCount ? baseSeats : standSeats(false, rows), [baseSeats, rows]);
   const brand = config?.scoreboardBrand ?? "FUTBALLION";
   const { charcoal, silver, lime } = colors;
   const surfaces = useMemo(() => standSurfaces(charcoal, silver, lime, rows), [charcoal, silver, lime, rows]);
   const banner = useMemo(() => rows > tierBreak ? tierBanner(colors, brand) : null, [colors, brand, rows]);
   const chairs = useRef<InstancedMesh>(null);
   const geometry = useMemo(() => {
+    if (lowQuality) return new BoxGeometry(0.47, 0.32, 0.22).translate(0, 0.31, -0.09);
     const back = new BoxGeometry(0.47, 0.38, 0.085).rotateX(-0.13).translate(0, 0.4, -0.16);
     const base = new BoxGeometry(0.47, 0.1, 0.38).translate(0, 0.23, 0);
     const result = mergeGeometries([back, base])!;
     back.dispose();
     base.dispose();
     return result;
-  }, []);
+  }, [lowQuality]);
   useEffect(() => () => {
     surfaces.concrete.dispose();
     surfaces.banner.dispose();

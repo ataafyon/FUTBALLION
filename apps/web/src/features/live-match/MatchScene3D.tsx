@@ -5,7 +5,7 @@ import { kitColors } from "@futballion/kits";
 import { positionsAt } from "@futballion/match-motion";
 import { actionAt, type MatchScript } from "@futballion/match-script";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Mesh } from "three";
+import { Mesh, OrthographicCamera } from "three";
 import { advanceCameraFrame, type CameraContext, type CameraFrame } from "../match-3d/camera/camera-path";
 import { createMatchCameraSystem } from "../match-3d/camera/MatchCameraSystem";
 import { cameraCues, cinematicReplayAt } from "../match-3d/camera/replay-timeline";
@@ -16,9 +16,10 @@ import { neutralAnimation } from "../match-3d/character/animation-controller";
 import { DEFAULT_KIT } from "../match-3d/character/config";
 import { stadiumQuality, type RenderQuality, type QualityPreference } from "../match-3d/quality/quality";
 import { stadiumConfigFor, type StadiumConfig } from "../match-3d/stadium/config";
-import { StadiumSettings } from "../match-3d/stadium/StadiumSettings";
+import { StadiumSettings, useStadiumSettings } from "../match-3d/stadium/StadiumSettings";
 import { CENTER, MIDFIELD, PITCH_WIDTH } from "../match-3d/scene/geometry";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
+import { frameStadium } from "../match-3d/scene/stadium-framing";
 import { PitchScene } from "../match-3d/scene/PitchScene";
 import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
@@ -95,14 +96,15 @@ function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats
       const size = Math.min(profile.textureSize, gl.capabilities.maxTextureSize);
       const grassMiB = (2 * size ** 2 * 4 * (4 / 3) / 1024 ** 2).toFixed(1);
       const fps = measurement.fps.toFixed(1);
-      const calls = gl.info.render.calls;
+      const { calls, triangles } = gl.info.render;
       const { dataset } = gl.domElement;
       dataset.stadiumQuality = quality;
       dataset.stadiumFps = fps;
       dataset.stadiumCalls = String(calls);
+      dataset.stadiumTriangles = String(triangles);
       dataset.stadiumTextureMib = grassMiB;
       if (fpsOutput.current) fpsOutput.current.textContent = showRenderStats
-        ? `${fps} FPS · ${calls} çizim çağrısı · ${grassMiB} MiB çim dokusu (tahmini) · ${gl.info.memory.textures} doku`
+        ? `${fps} FPS · ${calls} çizim çağrısı · ${triangles} üçgen · ${grassMiB} MiB çim dokusu (tahmini) · ${gl.info.memory.textures} doku`
         : `${fps} FPS`;
     }
 
@@ -133,6 +135,7 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   const { mode, behindPlayer, autoGoal, goalEnd } = cameraPreference;
   const get = useThree((state) => state.get);
   const set = useThree((state) => state.set);
+  const stadiumRows = useStadiumSettings()?.structure.rows;
   const cameraSystem = useMemo(() => createMatchCameraSystem(), []);
   useLayoutEffect(() => {
     const original = get().camera;
@@ -268,7 +271,15 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       current.camera.cut = pausedSeek ? "seek" : "preference";
     }
     const portrait = window.matchMedia("(orientation: portrait) and (max-width: 767px)").matches;
-    const nextCamera = cameraSystem.update(scene, current.camera, aspect, portrait, [ball.x - MIDFIELD, ball.z + BALL_RADIUS, ball.y - CENTER]);
+    const framing = frameStadium(current.camera, aspect, portrait, stadiumRows);
+    const nextCamera = cameraSystem.update(scene, framing.frame, aspect, portrait, [ball.x - MIDFIELD, ball.z + BALL_RADIUS, ball.y - CENTER]);
+    if (nextCamera instanceof OrthographicCamera && framing.bounds) {
+      Object.assign(nextCamera, framing.bounds);
+      nextCamera.up.set(0, 0, 1);
+      nextCamera.lookAt(...framing.frame.pose.target);
+      nextCamera.updateProjectionMatrix();
+      nextCamera.updateMatrixWorld();
+    }
     if (camera !== nextCamera) set({ camera: nextCamera });
     gl.domElement.dataset.cameraCut = current.camera.cut ?? "";
     gl.domElement.dataset.stadiumDrawCalls = String(gl.info.render.calls);
@@ -311,7 +322,7 @@ export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, sc
   return (
     <div className="relative h-full w-full">
       <StadiumSettings.Provider value={settings}>
-        <PitchScene lowQuality={quality === "low"} perimeter={perimeter} teamColors={config.seatColors} pattern={config.pattern}
+        <PitchScene openRoof={props.cameraPreference.mode === "overhead"} lowQuality={quality === "low"} perimeter={perimeter} teamColors={config.seatColors} pattern={config.pattern}
           lighting={config.lighting} rainEnabled={stadiumQuality[quality].particles} matchId={matchId} scoreboard={{ score, time, clubs: perimeter.clubs }}
           crowdDensity={stadium ? config.crowdDensity : density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined} className="h-full w-full">
           {(colors) => (
