@@ -53,7 +53,7 @@ it("başlama saatinde canlı maçı seçer ve sorguyu menajerin kulübüyle sın
   await expect(LiveMatchPage()).rejects.toThrow("/mac/mac-1/canli");
   expect(from.mock.calls).toEqual([["clubs"], ["member_fixtures"]]);
   expect(clubQuery.eq).toHaveBeenCalledWith("manager_id", "menajer");
-  expect(fixtureQuery.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2]]);
+  expect(fixtureQuery.eq.mock.calls).toEqual([["season", 2]]);
   expect(fixtureQuery.or).toHaveBeenCalledWith("home_club_id.eq.mavi,away_club_id.eq.mavi");
   expect(fixtureQuery.is).toHaveBeenCalledWith("result", null);
   expect(fixtureQuery.order.mock.calls).toEqual([["kickoff_at"], ["id"]]);

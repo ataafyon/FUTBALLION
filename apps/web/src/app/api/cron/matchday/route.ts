@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { isAuthorizedCronRequest } from "@/features/server-matchday/lib/cron-auth";
 import { runMatchday } from "@/features/server-matchday/lib/run";
 import { createMatchdayStore } from "@/features/server-matchday/lib/supabase-store";
+import { runTransferCron } from "@/features/server-matchday/lib/transfer-cron";
 import { runDueYouthTrainings } from "@/features/server-youth/lib/run";
 
 export async function GET(request: Request) {
@@ -24,8 +25,12 @@ export async function GET(request: Request) {
       console.error("Akademi yetiştirmeleri tamamlanamadı.", error);
       return 0;
     });
-    const played = await runMatchday(createMatchdayStore(client), new Date());
-    return Response.json(youth ? { played, youth } : { played });
+    try {
+      const played = await runMatchday(createMatchdayStore(client), new Date());
+      return Response.json(youth ? { played, youth } : { played });
+    } finally {
+      await runTransferCron(client);
+    }
   } catch {
     return Response.json({ error: "Maç günü işlemi tamamlanamadı." }, { status: 500 });
   }

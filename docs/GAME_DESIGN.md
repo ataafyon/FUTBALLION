@@ -178,6 +178,14 @@ Geliştirme kuralları (öneri, dengelenecek):
 - Bot kulüplerin oyuncuları da zaman zaman açık artırmaya düşer.
 - Kadro limiti: kuruluşta tam 25 oyuncu. Sezon içinde öneri: **en az 18, en fazla 30**.
 
+## 11b. Dostluk maçı — Kesin
+- Aynı dünyadaki iki gerçek menajer arasında yapılır. Teklif eden rakibi, gün ve saati (15 dakikalık adımlarla) ve ev sahibini seçer.
+- Teklif alıcının bildirim panelinde görünür; alıcı kabul eder veya reddeder. Teklif eden, cevaptan önce geri çekebilir. Maç saatine 5 dakika kalınca cevaplanmamış teklif düşer.
+- İki kulüpten birinin seçilen saatin 90 dakika öncesi ve sonrası içinde maçı (lig veya dostluk) varsa teklif yapılamaz; bilgi teklif ekranında görünür. Kabul anında aynı kontrol tekrar yapılır.
+- Maç saati en erken 30 dakika, en geç 14 gün sonrası olabilir. Bir kulüp bir günde en çok 1 dostluk maçı oynar ve en çok 3 bekleyen teklif gönderebilir. Ortak cihaz veya ağı olan kulüpler arasında dostluk maçı yapılamaz.
+- Maç lig maçıyla aynı şekilde oynanır ve izlenir (devre arası değişiklikleri dahil). Kondisyon düşer, sakatlık olabilir. Puan durumu, istatistik ve kart cezaları etkilenmez; mevcut ceza ve sakatlık bu maçla azalmaz.
+- Gelir yalnızca bilettir: ev sahibinin stadyum kapasitesi × ev sahibinin lig doluluk oranı × 12 AS. Ev sahibi ve deplasman takımı yarı yarıya paylaşır. TV payı, mağaza, maaş ve bakım dostluk maçında işlenmez.
+
 ## 12. Finans — Öneri - ekip onayı bekliyor
 
 Para birimi **Aslan (AS)**. Her kulüp **500.000 AS** ile başlar. Değerleme tablosundaki 50 puanlı oyuncunun 100.000 AS temel değeri bu bütçenin beşte biridir.

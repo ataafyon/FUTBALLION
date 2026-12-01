@@ -112,15 +112,15 @@ function shotPath(
   const distanceToLine = Math.abs(line.x - from.x);
   const impactProgress = outcome === "goal" ? 0.9 : 1;
   // Aut sonrası kale vuruşu için top kale alanına yerleştirilir.
-  const to = outcome === "miss" ? pitch(side, 101, 34) : pitch(side, 107, y);
-  const netImpact = outcome === "goal" ? { ...to, z: z * 0.85, progress: impactProgress } : undefined;
-  // Ortak konum doğrulayıcısı çizginin en çok 2 m dışına izin verir.
+  // File dibinde duran topun merkezi, ağın ilk temas noktasından öndedir.
+  const to = outcome === "miss" ? pitch(side, 101, 34) : pitch(side, 106.428, y);
+  const netImpact = outcome === "goal" ? { ...pitch(side, 107, y), z: z * 0.85, progress: impactProgress } : undefined;
   const slope = (y - pitch(side, from.x, from.y).y) / distanceToLine;
   const room = Math.sqrt(Math.max(0, 8 ** 2 - depth ** 2));
   const lateralTravel = Math.max(-room, Math.min(room, depth * (grazedPost ? Math.sign(y - 34) * 0.65 : slope)));
   const stop = outcome === "miss" ? pitch(side, 105 + depth, y + lateralTravel) : undefined;
   const firstLength = metresBetween(from, line);
-  const crossing = { ...line, z, progress: impactProgress * firstLength / (firstLength + metresBetween(line, stop ?? to)) };
+  const crossing = { ...line, z, progress: impactProgress * firstLength / (firstLength + metresBetween(line, stop ?? netImpact ?? to)) };
   const peakAt = arc === 0 ? 0 : Math.max(0, Math.min(1, (z - startZ + 4 * arc) / (8 * arc)));
   const height = Math.max(startZ, z, startZ + (z - startZ) * peakAt + 4 * arc * peakAt * (1 - peakAt));
   return { from, to, height, shot: { startZ, arc, crossing,
@@ -183,6 +183,8 @@ export function buildScript(
   const rng = createRng(seed);
   const shotRng = createRng(seed ^ 0x272);
   const saveRng = createRng(seed ^ 0x273);
+  const throwRng = createRng(seed ^ 0x276);
+  let quietUntilThrow = 1 + Math.floor(throwRng() * 8);
   const events = [...result.events].sort((a, b) => a.minute - b.minute);
   const incomingIds = new Set(events.flatMap(({ type, replacementId }) =>
     type === "substitution" && replacementId ? [replacementId] : []));
@@ -253,7 +255,8 @@ export function buildScript(
       ? Math.max(approachMs(metresBetween(at(target), to) + 1),
         1000 * (metresBetween(at(target), to) / 4 + 0.8)) - travel : 0;
     const keeperDelivery = actor?.role === "GK" && !shot && path?.shot;
-    const minimumWindup = keeperDelivery ? 120 : kind === "long_ball" ? 850 : 650;
+    const touchlineRestart = setup && kind === "pass" && (position.y === 0 || position.y === 68);
+    const minimumWindup = touchlineRestart ? 1200 : keeperDelivery ? 120 : kind === "long_ball" ? 850 : 650;
     const receiverWindup = shot && target ? 0 : receiverRun - travel + (keeperDelivery ? 0 : 300);
     const setupRun = setup ? Math.max(0, ...[...active.home, ...active.away]
       .map((player) => approachMs(metresBetween(at(player), setup[player.id]!) + 4) * 1.18)) : 0;
@@ -317,9 +320,8 @@ export function buildScript(
     pass(side, receiver, aim, "corner", taker, setup, undefined, previous);
   }
 
-  function restartAfterMiss(side: Side) {
-    const previous = position;
-    position = pitch(side, 4, 34);
+  function restartAfterMiss(side: Side, stop: PitchPoint) {
+    position = pitch(side, 5.5, 34);
     const kicker = active[side].find((player) => player.role === "GK") ?? nearest(side, position);
     const aim = pitch(side, 35, 34);
     const receiver = nearest(side, aim, kicker);
@@ -327,7 +329,7 @@ export function buildScript(
     const ready = receiver ? at(receiver) : outlet;
     const lead = { x: (outlet.x + ready.x) / 2, y: (outlet.y + ready.y) / 2 };
     const setup = setPieceFormation([...active.home, ...active.away], "goal_kick", side, position, kicker, receiver, lead);
-    pass(side, receiver, lead, "free_kick", kicker, setup, "Kale vuruşu.");
+    pass(side, receiver, lead, "free_kick", kicker, setup, "Kale vuruşu.", stop);
   }
 
   function kickoff(side: Side) {
@@ -371,7 +373,7 @@ export function buildScript(
     const catching = saveRng() < 0.78 - power * 0.48;
     const corner = !catching && saveRng() < 0.15;
     const end = catching ? position : corner
-      ? { x: side === "home" ? 0 : 105, y: position.y < 34 ? 0.3 : 67.7 }
+      ? { x: side === "home" ? -0.3 : 105.3, y: position.y < 34 ? 0.3 : 67.7 }
       : pitch(side, 6 + saveRng() * 5, position.y + (saveRng() - 0.5) * 8);
     const home = !catching ? nearest("home", end, undefined, true) : undefined;
     const away = !catching ? nearest("away", end, undefined, true) : undefined;
@@ -464,26 +466,48 @@ export function buildScript(
       0.5, finisher, saved ? keeper : undefined, path.to, path.height, true, path, saved ? 25 + power * 6 : 28, setup, previous);
     holder = undefined;
     if (goal) {
-      emit("goal", side, "Gol! Top ağlarda.", 1.2, scorer);
+      emit("goal", side, "Gol! Top ağlarda.", 0.7, scorer);
       restartSide = opponent(side);
-      emit("celebration", side, "Gol sevinci başladı.", 2, scorer, undefined, CENTER);
+      // Gol anonsunun ardından top toplayıcı orta noktaya yeni top gönderir.
+      emit("dribble", restartSide, "", 2.3, undefined, undefined, CENTER, 2.2, false);
+      drafts.at(-1)!.restart = "goal";
+      emit("celebration", side, "Gol sevinci başladı.", 2, scorer);
       kickoff(opponent(side));
     } else if (saved) {
       keeperSave(keeper, power);
     } else {
       emit(event.type === "penalty_missed" ? "penalty_missed" : "miss", side,
-        event.type === "penalty_missed" ? "Penaltı gol olmadı." : "Top auta çıktı.", 1.2, scorer, keeper);
-      restartAfterMiss(opponent(side));
+        event.type === "penalty_missed" ? "Penaltı gol olmadı." : "Top auta çıktı.", 0.15, scorer, keeper);
+      restartAfterMiss(opponent(side), path.shot?.stop ?? position);
     }
   }
 
-  function quietPlay() {
+  function quietPlay(minute: number) {
     const side = holder?.side ?? (rng() < 0.5 ? "home" : "away");
     holder ??= nearest(side, position);
     if (holder?.role === "GK") {
       const outlet = pitch(side, 20, 34);
       const receiver = nearest(side, outlet, holder, true);
       emit("pass", side, "", 2, holder, receiver, receiver ? at(receiver) : outlet, 0, false);
+      holder = receiver;
+      return;
+    }
+    if (minute > 45 && quietUntilThrow > 0 && active[opponent(side)].some(({ role }) => role !== "GK")
+      && --quietUntilThrow === 0) {
+      const touchline = throwRng() < 0.5 ? 0 : 68;
+      const inward = touchline === 0 ? 1 : -1;
+      const spot = { x: Math.max(4, Math.min(101, position.x)), y: touchline };
+      const out = { ...spot, y: touchline - inward * 0.3 };
+      const throwingSide = opponent(side);
+      const taker = nearest(throwingSide, spot, undefined, true);
+      const aim = { x: spot.x + (spot.x < CENTER.x ? 5 : -5), y: touchline + inward * 8 };
+      const receiver = nearest(throwingSide, aim, taker, true);
+      emit("long_ball", side, "Top taç çizgisini geçti.", 2, holder, undefined, out, 1);
+      holder = undefined;
+      position = spot;
+      const setup = setPieceFormation([...active.home, ...active.away], "free_kick", throwingSide, spot, taker, receiver, aim);
+      emit("pass", throwingSide, "Taç atışı kullanıldı.", 2, taker, receiver, aim, 1.6, true,
+        undefined, undefined, setup, out);
       holder = receiver;
       return;
     }
@@ -626,7 +650,7 @@ export function buildScript(
       const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration, 0);
       emit("full_time", null, "Maç sona erdi.", Math.max(4, (redExitDeadline - finalWhistle) / 1000));
     }
-    if (!drafts.length) quietPlay();
+    if (!drafts.length) quietPlay(minute);
 
     for (const draft of drafts) {
       const t = elapsed / speed;
