@@ -1,3 +1,5 @@
+import { isAdminDemoPath } from "./admin-demo-paths";
+
 export interface MenuItem {
   href: string;
   label: string;
@@ -25,7 +27,7 @@ const ICON = {
   world: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
 };
 
-export const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
+const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
   {
     label: "Ana",
     items: [
@@ -66,6 +68,16 @@ export const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
     ],
   },
 ];
+
+export function getGameMenu(isAdmin: boolean): readonly [MenuGroup, ...MenuGroup[]] {
+  if (isAdmin) return menuGroups;
+  const hideDemoLinks = (group: MenuGroup): MenuGroup => ({
+    ...group,
+    items: group.items.filter(({ href }) => !isAdminDemoPath(href)),
+  });
+  const [main, ...rest] = menuGroups;
+  return [hideDemoLinks(main), ...rest.map(hideDemoLinks)];
+}
 
 const mobileShortcutCount = 4;
 

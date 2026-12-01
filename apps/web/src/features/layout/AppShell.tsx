@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { FullscreenButton } from "@/features/fullscreen/FullscreenButton";
 import { getAdminClient } from "@/features/auth/lib/membership";
 import { GameNav } from "./GameNav";
+import { getGameMenu } from "./lib/game-menu";
 import "./stadium-theme.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -36,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
       <div className="flex flex-1">
         <Suspense>
-          <GameNav />
+          <GameNavigation />
         </Suspense>
         <main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-8">
           {children}
@@ -44,6 +45,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     </div>
   );
+}
+
+async function GameNavigation() {
+  return <GameNav groups={getGameMenu(Boolean(await getAdminClient()))} />;
 }
 
 async function MembershipBadge() {

@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { getMobileMenu, menuGroups, type MenuGroup, type MenuItem } from "./lib/game-menu";
-
-const { shortcuts, moreGroups } = getMobileMenu(menuGroups);
+import { getGameMenu, getMobileMenu, type MenuGroup, type MenuItem } from "./lib/game-menu";
 
 function MenuIcon({ path }: { path: string }) {
   return (
@@ -70,7 +68,8 @@ function GroupedMenu({
   ));
 }
 
-function MobileMenu({ pathname }: { pathname: string }) {
+function MobileMenu({ pathname, groups }: { pathname: string; groups: ReturnType<typeof getGameMenu> }) {
+  const { shortcuts, moreGroups } = getMobileMenu(groups);
   const dialog = useRef<HTMLDialogElement>(null);
   const active = moreGroups.some(({ items }) => items.some(({ href }) => href === pathname));
 
@@ -119,17 +118,17 @@ function MobileMenu({ pathname }: { pathname: string }) {
   );
 }
 
-export function GameNav() {
+export function GameNav({ groups }: { groups: ReturnType<typeof getGameMenu> }) {
   const pathname = usePathname();
 
   return (
     <>
-      <MobileMenu key={pathname} pathname={pathname} />
+      <MobileMenu key={pathname} pathname={pathname} groups={groups} />
       <nav
         aria-label="Oyun menüsü"
         className="hidden w-60 shrink-0 border-r border-brand-green/60 bg-black/60 p-4 backdrop-blur-md md:block"
       >
-        <GroupedMenu groups={menuGroups} pathname={pathname} />
+        <GroupedMenu groups={groups} pathname={pathname} />
       </nav>
     </>
   );
