@@ -25,11 +25,11 @@ export function colorsFor(config: CharacterConfiguration, theme: { charcoal: str
   const referee = role === "referee" || role === "assistantReferee";
   return {
     body: body.bodyColor,
-    shirt: referee || role === "coach" ? theme.charcoal : role === "substitute" ? kit.secondary : kit.primary,
+    shirt: referee ? "#d7ff16" : role === "coach" ? theme.charcoal : role === "substitute" ? kit.secondary : kit.primary,
     shorts: referee || role === "coach" ? theme.charcoal : kit.secondary,
-    socks: referee || role === "coach" ? theme.charcoal : kit.primary,
-    boots: theme.charcoal,
-    hands: role === "goalkeeper" ? theme.silver : undefined,
+    socks: role === "coach" ? theme.charcoal : referee ? theme.charcoal : role === "goalkeeper" ? kit.primary : kit.secondary,
+    boots: referee ? theme.charcoal : "#f4f4ef",
+    hands: role === "goalkeeper" ? "#f8b361" : undefined,
   };
 }
 

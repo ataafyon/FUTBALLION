@@ -7,6 +7,8 @@ import { BROADCAST_FOV, BROADCAST_POSITION, MOBILE_BROADCAST_FOV, mobileBroadcas
 import { pitchPixelRatio } from "../quality/render-quality";
 import type { MowingPattern } from "../stadium/pitch/grass";
 import type { PerimeterConfig } from "../stadium/perimeter/Perimeter";
+import type { CrowdDensity } from "../stadium/stands/layout";
+import type { CrowdFrame } from "../stadium/stands/StadiumCrowd";
 import { Field, type SceneColors } from "./Field";
 import { FollowShadow } from "./FollowShadow";
 import { pitchOrigin } from "./geometry";
@@ -53,13 +55,16 @@ function CameraLens({ portrait }: { portrait: boolean }) {
 
 const FLOODLIGHTS = [[-64, 18, -45], [64, 18, 45], [-64, 18, 45], [64, 18, -45]] as const;
 
-export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, perimeter, animate = children != null, className = "aspect-[16/10] w-full" }: {
+export function PitchScene({ children, lowQuality, ultra = false, pattern, teamColors, perimeter,
+  crowdDensity, readCrowdFrame, animate = children != null, className = "aspect-[16/10] w-full" }: {
   children?: ReactNode | ((colors: SceneColors, mobile: boolean) => ReactNode);
   lowQuality?: boolean;
   ultra?: boolean;
   pattern?: MowingPattern;
   teamColors?: readonly [string, string];
   perimeter?: PerimeterConfig;
+  crowdDensity?: CrowdDensity;
+  readCrowdFrame?: () => CrowdFrame;
   animate?: boolean;
   className?: string;
 }) {
@@ -109,7 +114,8 @@ export function PitchScene({ children, lowQuality, ultra = false, pattern, teamC
               intensity={simplified ? 1.2 : 0.55} />
           ))}
           <group position={pitchOrigin}>
-            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} perimeter={perimeter} />
+            <Stadium colors={colors} lowQuality={simplified} teamColors={teamColors} perimeter={perimeter}
+              crowdDensity={crowdDensity} readCrowdFrame={readCrowdFrame} />
             <Field colors={colors} lowQuality={simplified} ultra={ultra} pattern={pattern} />
             <PlayerMeshes lowQuality={simplified} shadowColor={colors.charcoal}>
               {typeof children === "function" ? children(colors, mobile) : children}
