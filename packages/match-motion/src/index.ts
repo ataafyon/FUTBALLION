@@ -207,8 +207,13 @@ function clearPath(start: PitchPoint, end: PitchPoint, before: PitchPoint[], aft
     const b = after[other] ?? a;
     const x = start.x - a.x;
     const y = start.y - a.y;
-    const dx = end.x - b.x - x;
-    const dy = end.y - b.y - y;
+    const endX = end.x - b.x;
+    const endY = end.y - b.y;
+    // Bir eksende tüm adım boyunca yeterince uzak kalan oyuncuya yaklaşamayız.
+    if ((x >= CLEARANCE && endX >= CLEARANCE) || (x <= -CLEARANCE && endX <= -CLEARANCE)
+      || (y >= CLEARANCE && endY >= CLEARANCE) || (y <= -CLEARANCE && endY <= -CLEARANCE)) continue;
+    const dx = endX - x;
+    const dy = endY - y;
     const length = dx * dx + dy * dy;
     const t = length > 0 ? clamp(-(x * dx + y * dy) / length, 0, 1) : 0;
     if ((x + t * dx) ** 2 + (y + t * dy) ** 2 < CLEARANCE ** 2 - 1e-9) return false;
