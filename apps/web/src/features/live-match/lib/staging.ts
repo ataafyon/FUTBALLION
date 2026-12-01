@@ -2,7 +2,7 @@ import { isHeldSave, isStrike, positionsAt, type PlayerPosition } from "@futball
 import { actionAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { actionLayer, characterAnimation, strikeTime } from "../../match-3d/character/animation-controller";
 import { animationContact } from "../../match-3d/character/animation-contact";
-import { impactAt, smoothWeight } from "../../match-3d/character/animation-keyframes";
+import { headerLift, impactAt, smoothWeight } from "../../match-3d/character/animation-keyframes";
 import { bodyFor } from "../../match-3d/character/config";
 import { goalClips, goalVisualAt } from "../../match-3d/stadium/goal/goal-playback";
 
@@ -33,6 +33,12 @@ export function playerAnimationFrame(action: ScriptAction | undefined, ms: numbe
   return characterAnimation(motion, ms, actorAction, override, previous);
 }
 
+export function playerLift(action: ScriptAction | undefined, ms: number, playerId: string) {
+  if (action?.kind !== "header" || !playerAnimation(action, ms, playerId)) return 0;
+  const impact = strikeTime(action);
+  return impact === undefined ? 0 : headerLift(ms - impact);
+}
+
 export function playerFacing(player: PlayerPosition, _action?: ScriptAction) {
   void _action;
   return player.facing;
@@ -52,7 +58,8 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withRoot
   const ms = strikeTime(action);
   if (ms === undefined) return;
   const player = positionsAt(script, ms).players[action.actor];
-  if (!player || (action.windupMs !== undefined && Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
+  if (!player || (action.kind !== "header" && action.windupMs !== undefined &&
+    Math.hypot(player.x - action.ball.from.x, player.y - action.ball.from.y) > 1.2)) return;
   if (action.kind === "pass" && action.ball.shot && player.goalkeeper) {
     return { ms, contact: { ...action.ball.from, z: action.ball.shot.startZ } };
   }
@@ -61,10 +68,11 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withRoot
   // Temas, sahada çizilen oyuncunun aynı gövde ölçüleri ve iskeletiyle hesaplanır.
   const { point, forward: normal } = animationContact(part, bodyFor(action.actor), animation);
   const facing = player.facing;
-  // Topun merkezi, temas yüzeyinin önünde bir top yarıçapı kadar.
-  const forward = point.z + normal.z * BALL_RADIUS;
-  const lateral = point.x + normal.x * BALL_RADIUS;
-  const height = point.y + normal.y * BALL_RADIUS;
+  // Kafa temasında topun merkezi, stilize başın ön yüzüne yakın kalır.
+  const offset = part === "head" && withRootMotion ? 0.03 : BALL_RADIUS;
+  const forward = point.z + normal.z * offset;
+  const lateral = point.x + normal.x * offset;
+  const height = point.y + normal.y * offset + (withRootMotion ? playerLift(action, ms, action.actor) : 0);
   return {
     ms,
     contact: {
@@ -76,6 +84,39 @@ export function ballRelease(script: MatchScript, action?: ScriptAction, withRoot
   };
 }
 
+const aerialDeliveries = new Set(["long_ball", "corner", "pass"]);
+
+function headerDelivery(script: MatchScript, delivery: ScriptAction | undefined, header: ScriptAction) {
+  if (!delivery?.ball || !aerialDeliveries.has(delivery.kind) || !header.ball) return;
+  if (Math.hypot(delivery.ball.to.x - header.ball.from.x, delivery.ball.to.y - header.ball.from.y) > 0.01) return;
+  const strike = ballRelease(script, header, true);
+  const launch = strikeTime(delivery);
+  if (!strike || launch === undefined || strike.ms <= launch) return;
+  const from = ballRelease(script, delivery, true)?.contact ?? { ...delivery.ball.from, z: delivery.ball.shot?.startZ ?? 0 };
+  return { launch, from, strike, arc: Math.max(delivery.ball.shot?.arc ?? delivery.ball.height, 1.5) };
+}
+
+const headerDeliveries = new WeakMap<MatchScript, Map<ScriptAction, NonNullable<ReturnType<typeof headerDelivery>>>>();
+
+function incomingHeader(script: MatchScript, action?: ScriptAction) {
+  if (!action || (action.kind !== "header" && !aerialDeliveries.has(action.kind))) return;
+  let deliveries = headerDeliveries.get(script);
+  if (!deliveries) {
+    deliveries = new Map();
+    for (const [index, header] of script.actions.entries()) {
+      if (header.kind !== "header") continue;
+      const delivery = script.actions[index - 1];
+      const incoming = headerDelivery(script, delivery, header);
+      if (delivery && incoming) {
+        deliveries.set(delivery, incoming);
+        deliveries.set(header, incoming);
+      }
+    }
+    headerDeliveries.set(script, deliveries);
+  }
+  return deliveries.get(action);
+}
+
 export function stagedBallAt(
   script: MatchScript,
   action: ScriptAction | undefined,
@@ -83,6 +124,17 @@ export function stagedBallAt(
   original: ReturnType<typeof positionsAt>["ball"],
   release: ReturnType<typeof ballRelease>,
 ) {
+  const incoming = incomingHeader(script, action);
+  // Orta, hazırlık boyunca havada kalır ve inişini kafa temasında tamamlar.
+  if (incoming && ms >= incoming.launch && ms < incoming.strike.ms) {
+    const { from, strike, arc } = incoming;
+    const p = (ms - incoming.launch) / (strike.ms - incoming.launch);
+    return {
+      x: from.x + (strike.contact.x - from.x) * p,
+      y: from.y + (strike.contact.y - from.y) * p,
+      z: from.z + (strike.contact.z - from.z) * p + 4 * arc * p * (1 - p),
+    };
+  }
   if (action && (action.kind === "miss" || action.kind === "penalty_missed")) {
     const stop = actionAt(script, action.t - 0.000001)?.ball?.shot?.stop;
     if (stop) return { ...stop, z: 0 };
