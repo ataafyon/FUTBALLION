@@ -15,6 +15,7 @@ export interface MatchClub {
   isBot: boolean;
   players: Player[];
   tactic?: Tactic;
+  soldPlayerIds?: ReadonlySet<string>;
   /** Maç sonrası oyuncu durumunu etkileyen tesis seviyeleri; yoksa 1. seviye sayılır. */
   facilityLevels?: FacilityLevels;
 }
@@ -58,7 +59,8 @@ export interface MatchdayStore {
 
 export function prepareSide(club: MatchClub, trainingAbsences: ReadonlySet<string> = new Set()) {
   const squad = club.players.filter((player) => player.clubId === club.id);
-  const tactic = club.isBot ? undefined : resolveMatchTactic(club.id, squad, club.tactic, trainingAbsences);
+  const tactic = club.isBot ? undefined
+    : resolveMatchTactic(club.id, squad, club.tactic, trainingAbsences, club.soldPlayerIds);
   const available = squad.filter((player) => !trainingAbsences.has(player.id));
   const byId = new Map(squad.map((player) => [player.id, player]));
   const { formation, slots } = tactic

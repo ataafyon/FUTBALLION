@@ -1,16 +1,26 @@
 import { bestSlotPlayer, isAvailable } from "@futballion/bot-manager";
 import { FORMATION_SLOTS, type Player, type Tactic } from "@futballion/shared";
-import { validateTactic } from "../../tactics/lib/lineup";
+import { reconcileSubstitutionPlan, validateTactic } from "../../tactics/lib/lineup";
 
 export function resolveMatchTactic(
   clubId: string,
   players: readonly Player[],
   tactic: Tactic | undefined,
   trainingAbsences: ReadonlySet<string> = new Set(),
+  soldPlayerIds: ReadonlySet<string> = new Set(),
 ) {
   const squad = players.filter((player) => player.clubId === clubId);
-  if (!validateTactic(tactic, clubId, squad) ||
-    tactic.startingEleven.length !== 11 || tactic.startingEleven.includes("")) return;
+  if (!tactic || !Array.isArray(tactic.startingEleven) ||
+    !Array.isArray(tactic.substitutes) || tactic.startingEleven.includes("")) return;
+  const hasSoldStarter = tactic.startingEleven.some((id) => soldPlayerIds.has(id));
+  if (soldPlayerIds.size) {
+    tactic = reconcileSubstitutionPlan({
+      ...tactic,
+      startingEleven: tactic.startingEleven.map((id) => soldPlayerIds.has(id) ? "" : id),
+      substitutes: tactic.substitutes.filter((id) => !soldPlayerIds.has(id)),
+    });
+  }
+  if (!validateTactic(tactic, clubId, squad)) return;
 
   const available = new Map(squad.filter((player) => isAvailable(player) && !trainingAbsences.has(player.id))
     .map((player) => [player.id, player]));
@@ -25,7 +35,7 @@ export function resolveMatchTactic(
     if (replacement) reserves = reserves.filter((player) => player.id !== replacement.id);
     return replacement?.id;
   });
-  if (startingEleven.includes(undefined) &&
+  if (startingEleven.includes(undefined) && !hasSoldStarter &&
     ![...tactic.startingEleven, ...tactic.substitutes].some((id) => trainingAbsences.has(id))) return;
 
   const substitutes = reserves.map(({ id }) => id);

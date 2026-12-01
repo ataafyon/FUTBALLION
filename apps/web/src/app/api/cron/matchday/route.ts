@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { isAuthorizedCronRequest } from "@/features/server-matchday/lib/cron-auth";
 import { runMatchday } from "@/features/server-matchday/lib/run";
 import { createMatchdayStore } from "@/features/server-matchday/lib/supabase-store";
+import { runTransferCron } from "@/features/server-matchday/lib/transfer-cron";
 
 export async function GET(request: Request) {
   if (!isAuthorizedCronRequest(request.headers.get("authorization"), process.env.CRON_SECRET)) {
@@ -18,8 +19,12 @@ export async function GET(request: Request) {
     const client = createClient(url, secretKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    const played = await runMatchday(createMatchdayStore(client), new Date());
-    return Response.json({ played });
+    try {
+      const played = await runMatchday(createMatchdayStore(client), new Date());
+      return Response.json({ played });
+    } finally {
+      await runTransferCron(client);
+    }
   } catch {
     return Response.json({ error: "Maç günü işlemi tamamlanamadı." }, { status: 500 });
   }
