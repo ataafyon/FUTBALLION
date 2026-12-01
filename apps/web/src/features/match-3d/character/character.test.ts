@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Vector3, type BufferGeometry, type MeshStandardMaterial } from "three";
 import { buildBaseGeometry, triangleCount, type Lod } from "./base-mesh";
 import { BODY_RANGE, bodyFor, characterConfigFor, clampBody, NEUTRAL_BODY } from "./config";
-import { BIND, BONE_NAMES, H, RATIO, REGION, type Region } from "./dims";
+import { BIND, BONE_NAMES, DIM, H, RATIO, REGION, SHORT_HEM_Y, SOCK_TOP_Y, type Region } from "./dims";
 import { characterGeometry, colorsFor, createCharacter } from "./factory";
 import { regionPalette, ROUGHNESS } from "./materials";
 import { animationContact } from "./animation-contact";
@@ -47,9 +47,12 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%5)", () => {
   });
 
   it("kafa yüksekliği ve genişliği", () => {
-    const head = regionPoints(g, "head", (p) => p.y >= H * (1 - RATIO.headHeight) - 1e-5);
+    const head = regionPoints(g, "head");
     within(extent(head, "y"), RATIO.headHeight);
     within(extent(head, "x"), RATIO.headWidth);
+    within(extent(head, "z"), RATIO.headHeight);
+    within(DIM.neckY - DIM.hipY, 0.36);
+    within(DIM.hipY, 0.36);
   });
 
   it("omuz genişliği", () => {
@@ -63,10 +66,10 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%5)", () => {
     const axis = wrist.clone().sub(shoulder).normalize();
     const arm = regionPoints(g, "arm", (p) => {
       const along = p.clone().sub(shoulder).dot(axis);
-      return p.x > 0 && along > 0.25 && along < 0.39;
+      return p.x > 0 && along > 0.15 && along < 0.25;
     });
     within(2 * maxDistanceToAxis(arm, shoulder, wrist), RATIO.armDiameter);
-    const leg = regionPoints(g, "leg", (p) => p.x > 0);
+    const leg = regionPoints(g, "leg", (p) => p.x > 0 && p.y < SHORT_HEM_Y - 0.01);
     within(2 * maxDistanceToAxis(leg, bind("thigh_l"), bind("foot_l")), RATIO.legDiameter);
   });
 
@@ -75,6 +78,14 @@ describe("BaseCharacterMesh — ölçüler (LOD 0, H'ye göre ±%5)", () => {
     const boot = regionPoints(g, "boot", (p) => p.x > 0);
     within(extent(boot, "z"), RATIO.footLength);
     within(extent(boot, "x"), RATIO.footWidth);
+    expect(extent(boot, "x")).toBeGreaterThan(extent(regionPoints(g, "sock", (p) => p.x > 0), "x"));
+  });
+
+  it("Diz bölgesi şort paçası ile çorap arasında kalır", () => {
+    const leg = regionPoints(g, "leg");
+    expect(Math.max(...leg.map((p) => p.y))).toBeCloseTo(SHORT_HEM_Y, 5);
+    expect(Math.min(...leg.map((p) => p.y))).toBeCloseTo(SOCK_TOP_Y, 5);
+    expect(Math.max(...regionPoints(g, "sock").map((p) => p.y))).toBeCloseTo(SOCK_TOP_Y, 5);
   });
 
   it("her köşenin bölge etiketi var ve bütün bölgeler kullanılıyor", () => {

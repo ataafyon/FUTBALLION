@@ -62,7 +62,7 @@ function distanceToSegment(p: Vector3, [a, b]: [Vector3, Vector3]): number {
 /** Bölgeye göre köşeyi etkileyebilecek kemikler (yan, köşenin X işaretinden). */
 function candidates(region: number, side: "l" | "r"): BoneName[] {
   switch (region) {
-    case REGION.head: return ["head", "neck"];
+    case REGION.head: return ["head"];
     case REGION.torso: return ["pelvis", "spine", "chest", "neck", `clavicle_${side}`, `upperarm_${side}`];
     case REGION.sleeve: case REGION.arm: case REGION.hand:
       return [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
@@ -85,7 +85,7 @@ export function computeSkinWeights(geometry: BufferGeometry): void {
   const p = new Vector3();
   for (let i = 0; i < pos.count; i++) {
     p.fromBufferAttribute(pos, i);
-    const names = region.getX(i) === REGION.head && p.y >= BIND.head[1] - 0.02 ? ["head" as const] : candidates(region.getX(i), p.x >= 0 ? "l" : "r");
+    const names = candidates(region.getX(i), p.x >= 0 ? "l" : "r");
     const scored = names
       .map((name) => ({ index: BONE_NAMES.indexOf(name), w: 1 / (distanceToSegment(p, SEGMENTS[name]) ** FALLOFF + 1e-7) }))
       .sort((a, b) => b.w - a.w)

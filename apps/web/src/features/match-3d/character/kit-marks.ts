@@ -1,5 +1,5 @@
 import { CanvasTexture, LinearFilter } from "three";
-import { REGION } from "./dims";
+import { A_POSE_ANGLE, BIND, CUFF_DISTANCE, REGION, SHORT_HEM_Y, SOCK_TOP_Y } from "./dims";
 import type { CharacterConfiguration } from "./config";
 
 const TILE = 128;
@@ -70,7 +70,7 @@ export const kitFragment = `
     vec3 shorts = texelFetch(characterAtlas, ivec2(${REGION.shorts}, paletteCell.y), 0).rgb;
     vec3 shirt = texelFetch(characterAtlas, ivec2(${REGION.torso}, paletteCell.y), 0).rgb;
     vec3 trim = flags.r > 0.5 ? min(shirt * 1.5, vec3(1.0)) : mix(shirt, vec3(0.9), 0.35);
-    float greenBand = 1.0 - smoothstep(0.003, 0.009, abs(p.y - 0.248));
+    float greenBand = smoothstep(0.0, 0.004, p.y - (${SOCK_TOP_Y} - 0.033));
     if (region == 1) {
       if (flags.r > 0.5) {
         float stripe = abs(fract(p.x / 0.18 + 0.5) - 0.5);
@@ -94,20 +94,22 @@ export const kitFragment = `
       return seam ? vec3(0.62) : shorts;
     }
     if (region == ${REGION.sleeve}) {
-      if (flags.g > 0.5 && p.x > 0.0 && p.y > 1.015 && p.y < 1.075) return vec3(0.95, 0.73, 0.025);
-      return mix(color, trim, 1.0 - smoothstep(1.015, 1.045, p.y));
+      if (flags.g > 0.5 && p.x > 0.0 && p.y > 1.055 && p.y < 1.115) return vec3(0.95, 0.73, 0.025);
+      float along = (abs(p.x) - ${BIND.upperarm_l[0]}) * ${Math.sin(A_POSE_ANGLE)}
+        + (${BIND.upperarm_l[1]} - p.y) * ${Math.cos(A_POSE_ANGLE)};
+      return mix(color, trim, smoothstep(${CUFF_DISTANCE} - 0.032, ${CUFF_DISTANCE} - 0.026, along));
     }
     if ((region == 5 || region == 6) && flags.b > 0.5) return shorts;
-    if (region == 6 || region == 5) color = mix(color, trim, greenBand);
-    if (region == 9 && p.x > 0.0 && p.z > 0.045) {
-      float number = ink(vec2(p.x, -p.y), vec2(0.18, -0.42),
+    if (region == ${REGION.sock}) color = mix(color, trim, greenBand);
+    if (region == ${REGION.shortLeg} && p.x < 0.0 && p.z > 0.045) {
+      float number = ink(vec2(p.x, -p.y), vec2(-0.177, -(${SHORT_HEM_Y} + 0.055)),
         vec2(0.12, 0.095), vec2(0.02), vec2(0.96, 0.58));
       return mix(color, vec3(0.93), number);
     }
     if (region == 7) {
       float slash = p.z - p.y * 0.6;
-      if (p.y < 0.026) return color * 0.18;
-      if (abs(p.x) > 0.227 && (abs(slash - 0.021) < 0.008 || abs(slash - 0.051) < 0.008)) return vec3(0.18, 0.52, 0.045);
+      if (p.y < 0.018) return color * 0.18;
+      if (abs(p.x) > 0.222 && (abs(slash - 0.021) < 0.008 || abs(slash - 0.051) < 0.008)) return vec3(0.18, 0.52, 0.045);
     }
     return color;
   }

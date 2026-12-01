@@ -2,20 +2,20 @@
 // Bütün geometri kodla üretilir. Parçalar bağlama pozunda (A-poz) dünya koordinatında kurulur,
 // birleştirilir ve normaller pürüzsüzleştirilir. Her köşe bir bölge etiketi taşır (K-2 forma boyaması için).
 import {
-  BufferAttribute, BufferGeometry, CapsuleGeometry, CylinderGeometry, LatheGeometry, Quaternion,
+  BufferAttribute, BufferGeometry, LatheGeometry, Quaternion,
   SphereGeometry, Vector2, Vector3,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { BIND, BOOT_CENTER_Y, BOOT_CENTER_Z, DIM, HAND_CENTER_OFFSET, REGION, type BoneName, type Region } from "./dims";
+import { BIND, BOOT_CENTER_Y, BOOT_CENTER_Z, BOOT_TIP_Y, CUFF_DISTANCE, DIM, HAND_CENTER_OFFSET, REGION, SHORT_HEM_Y, SOCK_TOP_Y, type BoneName, type Region } from "./dims";
 
 export type Lod = 0 | 1 | 2;
 
 /** Bölüm sayıları: LOD 0 / 1 / 2 aynı üreteçle, farklı sıklıkla (üçgen bütçesi docs/KARAKTER.md §9). */
-const DETAIL: Record<Lod, { radial: number; rings: number; cap: number; length: number }> = {
+const DETAIL: Record<Lod, { radial: number; rings: number }> = {
   // Çift bölüm sayısı: sol ve sağ birebir simetrik kalır.
-  0: { radial: 12, rings: 6, cap: 3, length: 4 },
-  1: { radial: 10, rings: 8, cap: 2, length: 4 },
-  2: { radial: 6, rings: 4, cap: 1, length: 4 },
+  0: { radial: 12, rings: 6 },
+  1: { radial: 10, rings: 8 },
+  2: { radial: 6, rings: 4 },
 };
 
 const v = (name: BoneName) => new Vector3(...BIND[name]);
@@ -57,84 +57,97 @@ function tag(geometry: BufferGeometry, region: Region | Split | ((value: number)
   return g;
 }
 
-/** Uçtaki hafif genişleme yuvarlak elin kol ağına kesintisiz bağlanmasını sağlar. */
-function capsule(a: Vector3, b: Vector3, r: number, lod: Lod, mitten = false): BufferGeometry {
-  const { radial, cap, length: segments } = DETAIL[lod];
-  const dir = b.clone().sub(a);
-  const length = dir.length();
-  // Boyuna ara halkalar: forma/kol, şort/bacak ve çorap sınırları bir halka çizgisine denk gelsin.
-  const g = new CapsuleGeometry(r, length, cap, radial, segments);
-  if (mitten) {
-    const pos = g.getAttribute("position");
-    const uv = g.getAttribute("uv");
-    for (let i = 0; i < pos.count; i++) {
-      const t = Math.min(1, Math.max(0, (uv.getY(i) - 0.79) / 0.14));
-      const width = 1 + (DIM.handRadius / r - 1) * t * t * (3 - 2 * t);
-      pos.setX(i, pos.getX(i) * width);
-      pos.setZ(i, pos.getZ(i) * width);
-    }
-  }
-  g.applyQuaternion(new Quaternion().setFromUnitVectors(UP, dir.normalize()));
-  g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-  return g;
+type Profile = [radius: number, height: number][];
+
+function surface(profile: Profile, lod: Lod, radial = DETAIL[lod].radial): LatheGeometry {
+  return new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), radial);
 }
 
-function ellipsoid(center: Vector3, rx: number, ry: number, rz: number, lod: Lod, head = false): BufferGeometry {
-  const { radial, rings } = head && lod === 0 ? { radial: 52, rings: 32 } : DETAIL[lod];
-  const g = new SphereGeometry(1, radial, rings);
-  g.scale(rx, ry, rz);
-  g.translate(center.x, center.y, center.z);
-  return g;
+// LatheGeometry UV: v koordinatı halka sırasını izler.
+function ring(profile: Profile, height: number): number {
+  return profile.findIndex(([, y]) => y === height) / (profile.length - 1);
 }
 
 function torso(lod: Lod): BufferGeometry {
-  const { radial } = DETAIL[lod];
-  const bottom = DIM.hipY - 0.06;
-  const top = DIM.neckY + 0.024;
-  // Konik gövde: kalçada geniş, belde hafif dar, göğüste dolgun, omuzda yuvarlak kapanış.
-  const profile: [number, number][] = [
-    [0.0, bottom - 0.02], [0.19, bottom], [0.25, bottom + 0.11], [0.238, bottom + 0.2], [0.25, bottom + 0.38],
-    [0.27, bottom + 0.52], [0.268, top - 0.075], [0.195, top - 0.038], [0.09, top - 0.005], [0.0, top],
+  const top = DIM.neckY;
+  const hip = DIM.hipY;
+  const profile: Profile = [
+    [0, hip - 0.052], [0.19, hip - 0.04], [0.238, hip + 0.015],
+    [0.263, hip + 0.10], [0.266, hip + 0.132], [0.244, hip + 0.225],
+    [0.269, hip + 0.40], [0.305, top - 0.135], [0.30, top - 0.082],
+    [0.273, top - 0.038], [0.202, top - 0.004], [0.096, top + 0.026], [0, top + 0.027],
   ];
-  const steps = lod === 2 ? profile.filter((_, i) => i % 2 === 0 || i === profile.length - 1) : profile;
-  const g = new LatheGeometry(steps.map(([r, y]) => new Vector2(r, y)), radial);
-  g.scale(1, 1, 0.69); // önden arkaya basık
-  return g;
+  const steps = lod === 2 ? profile.filter((_, i) => [0, 2, 4, 7, 10, 12].includes(i)) : profile;
+  return surface(steps, lod, lod === 0 ? 16 : undefined).scale(1, 1, 0.74);
+}
+
+function arm(shoulder: Vector3, wrist: Vector3, lod: Lod): BufferGeometry {
+  const axis = wrist.clone().sub(shoulder);
+  const palm = axis.length() + HAND_CENTER_OFFSET * 0.65;
+  const handStart = palm - 0.058;
+  const r = DIM.armRadius;
+  const profile: Profile = [
+    [0, -palm - 0.071], [r * 0.48, -palm - 0.063], [r * 0.79, -palm - 0.047],
+    [r * 0.99, -palm - 0.027], [DIM.handRadius, -palm],
+    [r * 0.89, -handStart], [r * 0.96, -0.203], [r, -CUFF_DISTANCE],
+    [r * 1.04, -CUFF_DISTANCE + 0.024], [r * 1.045, -0.048],
+    [r, 0.008], [r * 0.69, 0.052], [0, 0.069],
+  ];
+  const steps = lod === 2 ? profile.filter((_, i) => [0, 4, 5, 7, 10, 12].includes(i)) : profile;
+  const geometry = surface(steps, lod);
+  geometry.applyQuaternion(new Quaternion().setFromUnitVectors(UP, axis.normalize().negate()));
+  geometry.translate(shoulder.x, shoulder.y, shoulder.z);
+  const cuff = ring(steps, -CUFF_DISTANCE);
+  const hand = ring(steps, -handStart);
+  return tag(geometry, (t) => t > cuff ? "sleeve" : t > hand ? "arm" : "hand");
+}
+
+function leg(x: number, lod: Lod): BufferGeometry {
+  const r = DIM.legRadius;
+  const profile: Profile = [
+    [0, 0.043], [r * 0.79, 0.066], [r * 0.88, 0.126], [r * 0.93, 0.245],
+    [r * 0.96, SOCK_TOP_Y], [r, SHORT_HEM_Y - 0.024],
+    [r * 1.10, SHORT_HEM_Y], [r * 1.13, SHORT_HEM_Y + 0.043],
+    [r * 1.12, DIM.hipY + 0.035], [0, DIM.hipY + 0.09],
+  ];
+  const steps = lod === 2 ? profile.filter((_, i) => [0, 2, 4, 6, 8, 9].includes(i)) : profile;
+  const hem = ring(steps, SHORT_HEM_Y);
+  const sock = ring(steps, SOCK_TOP_Y);
+  return tag(surface(steps, lod).translate(x, 0, 0), (t) => t > hem ? "shortLeg" : t > sock ? "leg" : "sock");
+}
+
+function boot(x: number, lod: Lod): BufferGeometry {
+  const profile: Profile = [
+    [0, 0], [0.74, 0], [0.94, 0.015], [1, BOOT_TIP_Y],
+    [0.91, BOOT_CENTER_Y], [0.72, 0.111], [0.42, 0.143], [0, 0.149],
+  ];
+  const steps = lod === 2 ? profile.filter((_, i) => [0, 3, 7].includes(i)) : profile;
+  const geometry = surface(steps, lod);
+  const positions = geometry.getAttribute("position");
+  const normals = geometry.getAttribute("normal");
+  const normal = new Vector3();
+  for (let i = 0; i < positions.count; i++) {
+    const aboveSole = Math.max(0, positions.getY(i) - BOOT_TIP_Y);
+    positions.setZ(i, positions.getZ(i) - 38 * aboveSole ** 2);
+    normal.fromBufferAttribute(normals, i);
+    normal.y += 76 * aboveSole * normal.z;
+    normal.normalize();
+    normals.setXYZ(i, normal.x, normal.y, normal.z);
+  }
+  return tag(geometry.scale(DIM.footWidth / 2, 1, DIM.footLength / 2).translate(x, 0, BOOT_CENTER_Z), "boot");
 }
 
 function parts(lod: Lod): BufferGeometry[] {
-  const list: BufferGeometry[] = [];
-
-  // Kafa: büyük, pürüzsüz, hafif küresel; yüzde detay yok.
-  list.push(tag(ellipsoid(new Vector3(0, DIM.headCenterY, 0), DIM.headWidth / 2, DIM.headHeight / 2, DIM.headWidth * 0.46, lod, true), "head"));
-  // Kısa boyun (LOD 2'de uzaktan görünmez, bütçe için atlanır)
-  if (lod < 2) {
-    const neck = new CylinderGeometry(0.068, 0.078, 0.14, DETAIL[lod].radial, 1, true);
-    neck.translate(0, DIM.neckY, 0);
-    list.push(tag(neck, "head"));
-  }
-
-  // Gövde: alt kısmı şort.
-  const byY = (p: Vector3) => p.y;
-  list.push(tag(torso(lod), { metric: byY, split: DIM.hipY + 0.06, below: "shorts", above: "torso" }));
-
+  const headR = DIM.headHeight / 2;
+  const { radial, rings } = lod === 0 ? { radial: 52, rings: 32 } : DETAIL[lod];
+  const head = new SphereGeometry(headR, radial, rings).translate(0, DIM.headCenterY, 0);
+  const list = [
+    tag(head, "head"),
+    tag(torso(lod), { metric: (p) => p.y, split: DIM.hipY + 0.065, below: "shorts", above: "torso" }),
+  ];
   for (const side of ["l", "r"] as const) {
-    const shoulder = v(`upperarm_${side}`);
-    const wrist = v(`hand_${side}`);
-    const armAxis = wrist.clone().sub(shoulder).normalize();
-    const palm = wrist.addScaledVector(armAxis, HAND_CENTER_OFFSET);
-    list.push(tag(capsule(shoulder, palm, DIM.armRadius, lod, true),
-      (t) => t < 0.44 ? "sleeve" : t < 0.83 ? "arm" : "hand"));
-
-    const hip = v(`thigh_${side}`);
-    const top = hip.clone().setY(DIM.hipY - 0.065);
-    const bottom = hip.clone().setY(DIM.legRadius + 0.009);
-    list.push(tag(capsule(bottom, top, DIM.legRadius, lod),
-      (t) => t > 0.5 ? "shortLeg" : t > 0.39 ? "leg" : "sock"));
-    // Sade krampon: tabanı zeminde.
-    const boot = ellipsoid(new Vector3(hip.x, BOOT_CENTER_Y, BOOT_CENTER_Z),
-      DIM.footWidth / 2, BOOT_CENTER_Y, DIM.footLength / 2, lod);
-    list.push(tag(boot, "boot"));
+    const x = BIND[`thigh_${side}`][0];
+    list.push(arm(v(`upperarm_${side}`), v(`hand_${side}`), lod), leg(x, lod), boot(x, lod));
   }
   return list;
 }
