@@ -159,7 +159,7 @@ it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer"
           expect(Math.hypot(x - from.x, y - from.y)).toBeGreaterThanOrEqual(9.15);
         }
       }
-      if (action.kind === "free_kick" && !action.ball.shot && script.actions[i - 1]?.side === defending) {
+      if (action.kind === "free_kick" && script.actions[i - 1]?.kind === "miss") {
         restarts.goalKicks++;
         expect(action.side === "home" ? from.x : 105 - from.x).toBeLessThanOrEqual(5.5);
         expect(Math.abs(from.y - 34)).toBeLessThanOrEqual(9.16);
