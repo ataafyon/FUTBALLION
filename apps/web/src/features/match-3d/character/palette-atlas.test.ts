@@ -9,8 +9,11 @@ describe("Ortak karakter paleti", () => {
     const colors = { body: "#ffffff", shirt: "#ff0000", shorts: "#000000", socks: "#000000", boots: "#000000" };
     const { atlas, material } = createPaletteAtlas([colors, { ...colors, shirt: "#00ff00" }]);
     const { data } = atlas.image;
+    // Satır genişliği: bölge renkleri + K-2 baskı bayrakları sütunu.
+    const width = REGION_COUNT + 1;
+    expect(atlas.image.width).toBe(width);
     const first = REGION.torso * 4;
-    const second = (REGION_COUNT + REGION.torso) * 4;
+    const second = (width + REGION.torso) * 4;
     expect(Array.from(data.slice(first, first + 3))).toEqual([1, 0, 0]);
     expect(Array.from(data.slice(second, second + 3))).toEqual([0, 1, 0]);
     expect(data[second + 3]).toBeCloseTo(ROUGHNESS.cloth);
