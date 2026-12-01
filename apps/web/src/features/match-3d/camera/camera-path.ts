@@ -78,14 +78,16 @@ function sidePose(x: number, z: number, distance: number): CameraPose {
   return { position: [x, distance * rise, z + distance * setback], target: [x, 0, z] };
 }
 
-function broadcastSubjects(ball: CameraBall, actor: PitchPoint, action?: ScriptAction): CameraVector[] {
+function broadcastSubjects(ball: CameraBall, actor: PitchPoint, action?: ScriptAction, timeMs?: number): CameraVector[] {
   const important = action?.highlight === true;
   const goalX = action?.side === "home" ? PITCH_LENGTH : 0;
   const shot = action?.kind === "shot" || action?.kind === "header" || action?.kind === "goal"
     || action?.kind === "penalty" || action?.kind === "penalty_missed";
   const inBox = Math.abs(actor.x - goalX) <= 16.5 && Math.abs(actor.y - CENTER) <= 20.16;
   const subjects = [groundPoint(ball, (ball.z ?? 0) + 0.28), groundPoint(actor, 0.9)];
-  if (important && action.ball) subjects.push(groundPoint(action.ball.to, 0.9));
+  const preparingRestart = action?.setPiecePositions && timeMs !== undefined
+    && timeMs < action.t + (action.windupMs ?? 0) - 300;
+  if (important && action.ball && !preparingRestart) subjects.push(groundPoint(action.ball.to, 0.9));
   if (shot && action.side && inBox) {
     subjects.push(
       [goalX - MIDFIELD, GOAL_HEIGHT, -GOAL_WIDTH / 2],
@@ -214,7 +216,7 @@ export function getCameraPose(
   if (mode === "cinematic") {
     return { position: [x + 5, 4.5, z + 14], target: groundPoint(ball, (ball.z ?? 0) + 0.3) };
   }
-  return broadcastPose(ball, focus, broadcastSubjects(ball, actor, action), action?.highlight === true);
+  return broadcastPose(ball, focus, broadcastSubjects(ball, actor, action, context.timeMs), action?.highlight === true);
 }
 
 export function smoothCameraPose(previous: CameraPose, next: CameraPose, deltaSeconds: number, mode?: CameraMode): CameraPose {
@@ -259,7 +261,7 @@ export function advanceCameraFrame(
   context: CameraContext = {},
 ): CameraFrame {
   const subjects = mode === "broadcast"
-    ? broadcastSubjects(ball, context.actorPosition ?? action?.ball?.from ?? ball, action)
+    ? broadcastSubjects(ball, context.actorPosition ?? action?.ball?.from ?? ball, action, timeMs)
     : undefined;
   const target = subjects
     ? broadcastPose(ball, predictBall(ball, action, timeMs), subjects, action?.highlight === true)
