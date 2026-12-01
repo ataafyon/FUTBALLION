@@ -11,8 +11,10 @@ import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useQualityPreference } from "./useQualityPreference";
 import { matchFrame, matchTimeLabel } from "./lib/clock";
 import { goalBannerAt, minuteLabel, scoreAt, timelineAt } from "./lib/scoreboard";
+import { ARROW_STEP_MS, keyCommand, nextMomentTarget, rewindTarget } from "./lib/timeline";
 import { MatchLineups } from "./MatchLineups";
 import { EventTimeline, GoalBand, Scorebug } from "./Scorebug";
+import { Timeline } from "./Timeline";
 import { MatchPitch } from "./MatchPitch";
 import { useMatchClock } from "./useMatchClock";
 
@@ -20,8 +22,10 @@ const Scene3D = dynamic(() => import("./MatchScene3D"), {
   ssr: false,
   loading: () => <p>3D saha yükleniyor…</p>,
 });
-const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
+// Dokunma alanı en az 44×44 px (GÖR-29).
+const button = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
+const FULLSCREEN_BUTTON = 'button[aria-label="Tam ekran"], button[aria-label="Tam ekrandan çık"]';
 
 export function LiveMatch({ script: source, startAt, serverNow, reportHref, liveIsGrowing = false }: {
   script: ZonedScript;
@@ -47,12 +51,48 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
   const [showFps, setShowFps] = useState(false);
   const fpsOutput = useRef<HTMLOutputElement>(null);
   const scrubber = useRef<HTMLInputElement>(null);
+  const player = useRef<HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const canSeek = !liveIsGrowing;
+  const nextTarget = nextMomentTarget(script, clock.position, clock.limit);
   useEffect(() => {
     if (scrubber.current) scrubber.current.valueAsNumber = clock.position;
   }, [clock.position, clock.limit]);
 
+  // Klavye: Boşluk oynat/durdur, ←/→ 5 sn, N sonraki önemli an, F tam ekran (giriş alanında çalışmaz).
+  const keys = useRef({ clock, canSeek, nextTarget });
+  useEffect(() => {
+    keys.current = { clock, canSeek, nextTarget };
+  });
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const command = keyCommand({
+        key: event.key, target: event.target instanceof HTMLElement ? event.target : null,
+        ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, repeat: event.repeat,
+      });
+      if (!command) return;
+      const { clock: current, canSeek: seekable, nextTarget: next } = keys.current;
+      if (command === "fullscreen") {
+        player.current?.querySelector<HTMLButtonElement>(FULLSCREEN_BUTTON)?.click();
+      } else if (!seekable) {
+        return;
+      } else if (command === "toggle") {
+        current.togglePlaying();
+      } else if (command === "back") {
+        current.seek(current.position - ARROW_STEP_MS);
+      } else if (command === "forward") {
+        current.seek(current.position + ARROW_STEP_MS);
+      } else if (next !== null) {
+        current.seek(next);
+      }
+      event.preventDefault();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
-    <section aria-label="Canlı maç oynatıcısı" data-camera-mode={mode} className="relative isolate mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-brand-green bg-brand-charcoal p-3 text-brand-silver [@media(orientation:landscape)_and_(max-height:540px)]:fixed [@media(orientation:landscape)_and_(max-height:540px)]:inset-0 [@media(orientation:landscape)_and_(max-height:540px)]:z-50 [@media(orientation:landscape)_and_(max-height:540px)]:max-w-none [@media(orientation:landscape)_and_(max-height:540px)]:rounded-none">
+    <section ref={player} aria-label="Canlı maç oynatıcısı" aria-keyshortcuts="Space ArrowLeft ArrowRight N F" data-camera-mode={mode} className="relative isolate mx-auto flex max-w-5xl flex-col gap-2 rounded-2xl border border-brand-green bg-brand-charcoal p-3 text-brand-silver [@media(orientation:landscape)_and_(max-height:540px)]:fixed [@media(orientation:landscape)_and_(max-height:540px)]:inset-0 [@media(orientation:landscape)_and_(max-height:540px)]:z-50 [@media(orientation:landscape)_and_(max-height:540px)]:max-w-none [@media(orientation:landscape)_and_(max-height:540px)]:rounded-none">
       <header className="shrink-0 space-y-1">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center font-display font-extrabold">
           <h2 className="min-w-0 break-words">{script.home.name}</h2>
@@ -93,50 +133,54 @@ export function LiveMatch({ script: source, startAt, serverNow, reportHref, live
         ))}
       </ol>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5" aria-label="Oynatma kontrolleri" role="group">
+      <div className="relative flex shrink-0 flex-wrap items-center gap-1.5" aria-label="Oynatma kontrolleri" role="group">
         <button type="button" className={button} disabled={liveIsGrowing} onClick={clock.togglePlaying}>
           {clock.playing ? "Durdur" : !liveIsGrowing && clock.position >= script.durationMs ? "Tekrarı izle" : "Oynat"}
         </button>
         {([1, 2, 4] as const).map((rate) => (
           <button type="button" key={rate} className={`${button} ${clock.rate === rate ? selected : ""}`} aria-pressed={clock.rate === rate} disabled={liveIsGrowing} onClick={() => clock.setRate(rate)}>{rate}×</button>
         ))}
-        <input
-          type="range"
-          aria-label="Oynatma konumu"
-          aria-valuetext={`${frame.minute}. dakika, ${frame.second}. saniye`}
-          className="min-w-20 flex-1 accent-brand-lime"
-          min={0}
-          max={clock.limit}
-          ref={scrubber}
-          defaultValue={0}
-          disabled={liveIsGrowing || clock.limit === 0}
-          onChange={(event) => clock.seek(event.currentTarget.valueAsNumber)}
-        />
-        {startAt !== undefined && (
-          <button type="button" className={`${button} ${clock.followingLive ? selected : ""}`} onClick={clock.goLive} disabled={clock.followingLive}>{clock.followingLive ? "Canlı" : "Canlıya dön"}</button>
-        )}
-        <button type="button" className={button} onClick={() => quality.setPreference(using3D ? "2d" : "auto")}>
-          {using3D ? "2D’ye geç" : "3D’ye geç"}
-        </button>
-        {reportHref && clock.limit >= script.durationMs && (
-          <Link href={reportHref} prefetch={false} className={button}>Maç raporu</Link>
-        )}
-        <details className="relative z-40">
-          <summary className={button + " cursor-pointer"}>Yayın ayarları</summary>
-          <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
-            <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
-            {using3D && <CameraModeSelector mode={mode} onChange={setMode} />}
-            {using3D && (
-              <label className="flex items-center gap-2 font-display text-brand-silver">
-                <input type="checkbox" className="accent-brand-lime" checked={showFps} onChange={(event) => setShowFps(event.currentTarget.checked)} />
-                FPS göster
-              </label>
-            )}
-            <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing} />
-          </div>
-        </details>
-        <FullscreenButton className="relative z-40" />
+        <Timeline script={script} limit={clock.limit} disabled={!canSeek} scrubber={scrubber} onSeek={clock.seek}
+          valueText={`${frame.minute}. dakika, ${frame.second}. saniye`} />
+        {/* Telefonda tek satır: oynat, hız, çubuk; diğerleri "⋯" menüsünde. */}
+        <button type="button" className={`${button} md:hidden`} aria-expanded={menuOpen} aria-controls="mac-diger-kontroller"
+          aria-label="Diğer kontroller" onClick={() => setMenuOpen(!menuOpen)}>⋯</button>
+        <div id="mac-diger-kontroller"
+          className={`${menuOpen ? "flex" : "hidden"} absolute bottom-full right-0 z-40 mb-2 w-max max-w-[calc(100vw-2rem)] flex-wrap justify-end gap-1.5 rounded-lg border border-brand-green bg-brand-charcoal p-2 md:static md:z-auto md:mb-0 md:flex md:w-auto md:max-w-none md:border-0 md:bg-transparent md:p-0`}>
+          <button type="button" className={button} disabled={!canSeek || clock.position <= 0} onClick={() => clock.seek(rewindTarget(clock.position))}>
+            <span aria-hidden="true">⟲</span>&nbsp;10 sn
+          </button>
+          <button type="button" className={button} disabled={!canSeek || nextTarget === null}
+            onClick={() => nextTarget !== null && clock.seek(nextTarget)} aria-keyshortcuts="N">
+            Sonraki önemli an&nbsp;<span aria-hidden="true">⏭</span>
+          </button>
+          {startAt !== undefined && (
+            <button type="button" className={`${button} ${clock.followingLive ? selected : ""}`} onClick={clock.goLive} disabled={clock.followingLive}>{clock.followingLive ? "Canlı" : "Canlıya dön"}</button>
+          )}
+          <button type="button" className={button} onClick={() => quality.setPreference(using3D ? "2d" : "auto")}>
+            {using3D ? "2D’ye geç" : "3D’ye geç"}
+          </button>
+          {reportHref && clock.limit >= script.durationMs && (
+            <Link href={reportHref} prefetch={false} className={button}>Maç raporu</Link>
+          )}
+          <details className="relative z-40">
+            <summary className={button + " cursor-pointer"}>Yayın ayarları</summary>
+            <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
+              <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
+              {using3D && <CameraModeSelector mode={mode} onChange={setMode} />}
+              {using3D && (
+                <label className="flex items-center gap-2 font-display text-brand-silver">
+                  <input type="checkbox" className="accent-brand-lime" checked={showFps} onChange={(event) => setShowFps(event.currentTarget.checked)} />
+                  FPS göster
+                </label>
+              )}
+              <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing} />
+            </div>
+          </details>
+          <FullscreenButton className="relative z-40 inline-flex min-h-11 min-w-11 items-center justify-center" />
+        </div>
       </div>
+      <p className="sr-only">Kısayollar: Boşluk oynat veya durdur, sol ve sağ ok 5 saniye, N sonraki önemli an, F tam ekran.</p>
       <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
     </section>
   );
