@@ -62,13 +62,13 @@ function distanceToSegment(p: Vector3, [a, b]: [Vector3, Vector3]): number {
 /** Bölgeye göre köşeyi etkileyebilecek kemikler (yan, köşenin X işaretinden). */
 function candidates(region: number, side: "l" | "r"): BoneName[] {
   switch (region) {
-    case REGION.head: return ["head", "neck"];
+    case REGION.head: return ["head"];
     case REGION.torso: return ["pelvis", "spine", "chest", "neck", `clavicle_${side}`, `upperarm_${side}`];
-    case REGION.arm: return [`upperarm_${side}`, `forearm_${side}`];
-    case REGION.hand: return [`hand_${side}`, `forearm_${side}`];
+    case REGION.sleeve: case REGION.arm: case REGION.hand:
+      return [`upperarm_${side}`, `forearm_${side}`, `hand_${side}`];
     case REGION.shorts: return ["pelvis", "spine", "thigh_l", "thigh_r"];
-    case REGION.leg: return [`thigh_${side}`, `calf_${side}`];
-    case REGION.sock: return [`calf_${side}`, `foot_${side}`];
+    case REGION.shortLeg: case REGION.leg: case REGION.sock:
+      return [`thigh_${side}`, `calf_${side}`, `foot_${side}`];
     case REGION.boot: return [`foot_${side}`, `toe_${side}`];
     default: return ["pelvis"];
   }

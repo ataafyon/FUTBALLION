@@ -40,7 +40,13 @@ describe("placeBid", () => {
 
   it("rejects bids below the listing price", () => {
     expect(placeBid(auction, bid("a", 99), ctx)).toEqual({
-      ok: false, reason: "En düşük teklif tutarı 100.",
+      ok: false, reason: "En düşük teklif tutarı 100 AS.",
+    });
+  });
+
+  it("writes large minimums with a thousands separator and the game currency", () => {
+    expect(placeBid({ ...auction, startPrice: 36_750 }, bid("a", 36_000), ctx)).toEqual({
+      ok: false, reason: "En düşük teklif tutarı 36.750 AS.",
     });
   });
 
@@ -49,7 +55,7 @@ describe("placeBid", () => {
     const listed = { ...auction, bids: [leading] };
     for (const amount of [100, 104]) {
       expect(placeBid(listed, bid("b", amount), ctx)).toEqual({
-        ok: false, reason: "En düşük teklif tutarı 105.",
+        ok: false, reason: "En düşük teklif tutarı 105 AS.",
       });
     }
     const offer = bid("b", 105);

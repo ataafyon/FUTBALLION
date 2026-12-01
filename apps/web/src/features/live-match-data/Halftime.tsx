@@ -93,8 +93,9 @@ function InterventionForm({ id, manager, locked }: { id: string; manager: Manage
   );
 }
 
-export function Halftime({ id, homeId, events, remainingMs, manager }: {
-  id: string; homeId: string; events: MatchEvent[]; remainingMs: number; manager: ManagerPanel | null;
+export function Halftime({ id, homeId, homeName, awayName, events, remainingMs, manager }: {
+  id: string; homeId: string; homeName: string; awayName: string;
+  events: MatchEvent[]; remainingMs: number; manager: ManagerPanel | null;
 }) {
   const { home, away } = halftimeStats(events, homeId);
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -102,7 +103,13 @@ export function Halftime({ id, homeId, events, remainingMs, manager }: {
   return (
     <section className="space-y-3 rounded-2xl border border-brand-green bg-brand-deep p-5 text-brand-silver">
       <h1 className="font-display text-2xl font-bold">Devre arası</h1>
-      <p className="font-display text-3xl font-bold" aria-label="İlk yarı skoru">{home.goals} – {away.goals}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center">
+        <p className="break-words font-semibold">{homeName}</p>
+        <p className="font-display text-3xl font-bold tabular-nums"
+          aria-label={`İlk yarı skoru: ${homeName} ${home.goals}, ${awayName} ${away.goals}`}>{home.goals} – {away.goals}</p>
+        <p className="break-words font-semibold">{awayName}</p>
+      </div>
+      <p className="text-sm">Sayılarda soldaki {homeName}, sağdaki {awayName}.</p>
       <dl className="grid grid-cols-3 gap-2">
         <div><dt>Şut</dt><dd>{home.shots} – {away.shots}</dd></div>
         <div><dt>Korner</dt><dd>{home.corners} – {away.corners}</dd></div>

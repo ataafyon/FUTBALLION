@@ -1,6 +1,6 @@
 import { AnimationClip, Euler, Quaternion, QuaternionKeyframeTrack, VectorKeyframeTrack } from "three";
 import { clips, kick, neutral, poseFor, type Pose } from "./animation-keyframes";
-import type { BoneName } from "./dims";
+import { IDLE_ELBOW, type BoneName } from "./dims";
 
 type Position = readonly [number, number, number];
 type Frame = readonly [number, Partial<Pose>, Position?, number?, number?];
@@ -65,7 +65,9 @@ const headFrames: Frame[] = clips.header.frames.map(([phase, pose]) =>
 
 export const characterClips = {
   ...authored,
-  idle: makeClip("idle", 1.6, [[0, {}], [0.5, { torsoLean: 0.025 }], [1, {}]]),
+  idle: makeClip("idle", 1.6, [[0, { elbowL: IDLE_ELBOW, elbowR: IDLE_ELBOW }],
+    [0.5, { torsoLean: 0.025, elbowL: IDLE_ELBOW, elbowR: IDLE_ELBOW }],
+    [1, { elbowL: IDLE_ELBOW, elbowR: IDLE_ELBOW }]]),
   walk: gait("walk", 1.05, 0.35, 0.04, 0.28),
   jog: gait("jog", 0.78, 0.52, 0.12, 0.54),
   run: gait("run", 0.62, 0.65, 0.21, 0.75),

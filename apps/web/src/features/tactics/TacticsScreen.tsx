@@ -6,6 +6,7 @@ import { canPlaySlot, isAvailable, naturalRole } from "@futballion/bot-manager";
 import { FORMATIONS, ROLE_LABELS, type Player, type SubstitutionRule, type Tactic } from "@futballion/shared";
 import { useToast } from "../notifications/ToastProvider";
 import { loadClub, type SavedClub } from "../team-builder/lib/storage";
+import { EnergyValue } from "../squad/EnergyValue";
 import { fullName } from "../squad/lib/squad";
 import { saveRemoteTactic } from "./lib/actions";
 import { INSTRUCTIONS, instructionKeys, isInstructionValue } from "./lib/instructions";
@@ -37,6 +38,7 @@ function Pitch({ tactic, players, selected, onSelect }: {
             title={ROLE_LABELS[role]} style={{ left: `${x}%`, top: `${y}%` }}>
             <span className="block truncate">{ROLE_LABELS[role]}</span>
             <span className="block truncate">{player ? player.lastName : "Boş"}</span>
+            {player && <EnergyValue condition={player.condition} />}
           </button>
         );
       })}
@@ -105,7 +107,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
             <select className={`${control} w-full`} value={tactic.startingEleven[selected]}
               onChange={(event) => update(assignStarter(tactic, selected, event.target.value, players))}>
               <option value="">Boş bırak</option>
-              {players.filter((p) => p.id === starter?.id || (isAvailable(p) && canPlaySlot(p, slot.role))).map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]}</option>)}
+              {players.filter((p) => p.id === starter?.id || (isAvailable(p) && canPlaySlot(p, slot.role))).map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]} · Enerji %{Math.round(p.condition)}</option>)}
             </select>
           </label>
           {starter && (
@@ -121,6 +123,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
                 return player && (
                   <li key={id} className="flex items-center justify-between gap-2">
                     <span>#{player.shirtNumber} {fullName(player)}</span>
+                    <EnergyValue condition={player.condition} />
                     <button type="button" className={control} aria-label={`${fullName(player)} yedeklerden çıkar`}
                       onClick={() => update(toggleSubstitute(tactic, id))}>Çıkar</button>
                   </li>
@@ -132,7 +135,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
               <select className={`${control} w-full disabled:opacity-60`} value="" disabled={tactic.substitutes.length >= MAX_SUBSTITUTES || !benchOptions.length}
                 onChange={(event) => update(toggleSubstitute(tactic, event.target.value))}>
                 <option value="">Oyuncu seç</option>
-                {benchOptions.map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]}</option>)}
+                {benchOptions.map((p) => <option key={p.id} value={p.id}>#{p.shirtNumber} {fullName(p)} · {ROLE_LABELS[naturalRole(p)]} · Enerji %{Math.round(p.condition)}</option>)}
               </select>
             </label>
           </section>
@@ -190,7 +193,7 @@ function SubstitutionPlan({ tactic, players, onChange }: {
           <li key={index} className="flex items-center justify-between gap-2 text-sm">
             <span>{rule.minute}′ · {name(rule.outgoingId)} → {name(rule.incomingId)}
               {rule.condition === "leading" && " · Öndeysek"}
-              {rule.condition === "fitness" && ` · Kondisyon %${rule.threshold} altındaysa`}
+              {rule.condition === "fitness" && ` · Enerji %${rule.threshold} altındaysa`}
             </span>
             <button type="button" className={control} onClick={() =>
               onChange({ ...tactic, substitutionPlan: plan.filter((_, i) => i !== index) })}>Sil</button>
@@ -221,14 +224,14 @@ function SubstitutionPlan({ tactic, players, onChange }: {
           }}>
             <option value="minute">Belirli dakikada</option>
             <option value="leading">Öndeysek</option>
-            <option value="fitness">Kondisyon eşik altındaysa</option>
+            <option value="fitness">Enerji eşik altındaysa</option>
           </select>
         </label>
         <label className="grid gap-1">{condition === "minute" ? "Dakika" : "Bu dakikadan itibaren"}
           <input className={control} type="number" min={1} max={90} value={minute || ""}
             onChange={(event) => setMinute(Number(event.target.value))} />
         </label>
-        {condition === "fitness" && <label className="grid gap-1">Kondisyon eşiği (%)
+        {condition === "fitness" && <label className="grid gap-1">Enerji eşiği (%)
           <input className={control} type="number" min={1} max={100} value={threshold || ""}
             onChange={(event) => setThreshold(Number(event.target.value))} />
         </label>}

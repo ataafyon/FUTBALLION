@@ -144,3 +144,35 @@ Varyasyonlar aynı modüllerle, yalnızca yapılandırma değiştirilerek elde e
 - **S-5:** ışık ve skor tabelası.
 - **S-6:** kamera sistemi.
 - **S-7:** yapılandırma, varyasyonlar, kalite seviyeleri ve performans raporu.
+
+## Uygulama durumu — S-7 (#368)
+
+- Lig yayını ev sahibinin adı, arma kısaltması ve iki rengiyle Standart Lig ayarlarını üretir. Aynı tribün, çatı, saha ve çevre modülleri Premium Arena, Antrenman Sahası ve Kupa Finali ayarlarını da kullanır.
+- `/mac/3d-demo` sayfası mevcut örnek maçı 22 oyuncu, 3 hakem ve kenar karakterleriyle oynatır. Varyasyon, ışık, doluluk, biçme deseni ve kalite seçilebilir. Beş maç kamerası ve 2D görünüm hazırdır.
+- Değişen yerler `match-3d/stadium/` (ayar, tribün, çatı, çim, ışık, LED, tabela ve bayrak), `match-3d/quality/` (profiller ve menü), `live-match/MatchScene3D.tsx` (bağlantı ve ölçüm), `mac/3d-demo/` (önizleme ve görüntü yakalama betiği) ve ilgili birim testleridir.
+
+| Kalite | Piksel oranı üst sınırı | Kenar yumuşatma | Gölge | Çim dokuları | Seyirci | LED hareketi | Yağmur |
+|---|---:|---|---|---|---|---|---|
+| Düşük | 1 | WebGL açık | Kapalı | 2K | %45, yalnız billboard | Kapalı | Kapalı |
+| Orta | 1,25 | WebGL açık | Kapalı | 2K | %70, 24 m içinde 3D | Kapalı | Kapalı |
+| Yüksek | 1,5 | WebGL açık | Açık | 2K | %100, 44 m içinde 3D | Açık | Yağışlı maçta |
+| Ultra | 2 | WebGL açık | Açık | 4K | %100, 60 m içinde 3D | Açık | Yağışlı maçta |
+
+Yüzdeler seçilen seyirci yoğunluğuna uygulanır. Orta, Yüksek ve Ultra'da eşik dışında billboard kullanılır. LOD uzaklıkları seyirci grupları içindir. Oyuncu LOD'u mevcut karakter bütçesini kullanır. Otomatik ayar Yüksek'ten başlar ve yavaş karelerde gölgeyi, ardından çözünürlüğü azaltır. 2D seçeneği WebGL sahnesini kapatır. Çizgiler mevcut saha shader'ında kalır. Kenar yumuşatma mevcut `scene/PitchScene.tsx` tuvalinde sabittir.
+
+### Ölçüm ve görsel doğrulama
+
+Önizlemedeki son ölçüm, R3F kare sürelerinden FPS'i ve `renderer.info.render.calls` değerini gösterir. Çim doku belleği iki RGBA8 haritanın mipmap zinciriyle hesaplanır. Tarayıcı ayrıca yüklü doku adedini verir. Toplam GPU doku belleği ve önceki sürümün çizim çağrısı kaydı elde edilmedi.
+
+Ölçümler `/mac/canli` örnek maçında 22 oyuncu ve 3 hakemle alındı. Windows üzerinde Chrome headless ve SwiftShader kullanıldı. Masaüstü görünümü 1280 × 900, DPR 1. Telefon görünümü 390 × 844, cihaz DPR 3. Tabloda dört kısa örneğin ortalaması var. Sonuçlar yazılım çizicisine aittir.
+
+| Kalite | Masaüstü FPS | Masaüstü çizim çağrısı | Telefon görünümü FPS | Telefon görünümü çizim çağrısı | Çim dokusu (MiB) |
+|---|---:|---:|---:|---:|---:|
+| Düşük | 1,8 | 34,3 | 4,0 | 24,0 | 42,7 |
+| Orta | 1,1 | 34,5 | 3,9 | 25,3 | 42,7 |
+| Yüksek | 1,4 | 44,0 | 2,5 | 25,0 | 42,7 |
+| Ultra | 0,3 | 47,0 | 3,1 | 27,8 | 170,7 |
+
+Ultra'da çim ve normal haritasının hesaplanan doku maliyeti 2K'nın dört katı. Başlangıçta bu haritaların prosedürel üretimi CPU yükünü artırır. Dolu tribünlerin geometri maliyeti ve gölge geçişi gerçek cihazda ayrıca profillenmelidir.
+
+Ekran görüntüsü betiği `mac/3d-demo/capture-stadium.mjs` onaylı oturumla dört varyasyonu ve dört kaliteyi çeker. Gerçek telefon ölçümü ve referansla birebir karşılaştırma açık. Bu çalıştırmada dört kalite görüntüsü örnek canlı maçtan `apps/web/test-results/stadium-368/` altına kaydedildi. Önizleme onaylı oturum istediği için dört varyasyonun ekran görüntüsü alınamadı. Kulüp arması prosedürel kalkan ve kulüp kısaltmasıyla temsil edilir. Mevcut görsel E2E paketinde yayın ve 2D senaryoları geçti. Onaylı oturum isteyen figür senaryosu atlandı.
