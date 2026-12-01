@@ -12,7 +12,7 @@ import { audioActionAt } from "../../match-3d/audio/timing";
 import { HOME_TEAM, AWAY_TEAM } from "../../demo-match/sample-teams";
 import { prepareMatchScript } from "../../live-match-data/script";
 import { matchFrame } from "./clock";
-import { BALL_RADIUS, ballRelease, playerAnimation, playerAnimationFrame, playerLift, stagedBallAt } from "./staging";
+import { BALL_RADIUS, ballRelease, ballShadowAt, playerAnimation, playerAnimationFrame, playerLift, stagedBallAt, stagedBallSpin } from "./staging";
 
 it("sekiz maçta kaleci temasını, topun devamını ve ceza sahası sınırını korur", () => {
   const rows = [HOME_TEAM, AWAY_TEAM].flatMap((team) => team.lineup.map((player, i) => ({
@@ -100,7 +100,7 @@ describe("canlı 3D maç", () => {
     }
   });
 
-  it("kafa vuruşuyla devam etmeyen uzun topu temas pozuna kadar tutar ve hedefe gönderir", () => {
+  it("kafa vuruşuyla devam etmeyen uzun topu temas pozuna kadar tutar ve alıcıya gönderir", () => {
     const index = DEMO_SCRIPT.actions.findIndex((item) => item.kind === "long_ball");
     const action = DEMO_SCRIPT.actions[index]!;
     const script = { ...DEMO_SCRIPT, actions: DEMO_SCRIPT.actions.slice(0, index + 1), durationMs: action.t + action.duration };
@@ -113,7 +113,13 @@ describe("canlı 3D maç", () => {
     expect(ballAt(release.ms - 1)).toEqual(release.contact);
     expect(ballAt(release.ms)).toEqual(release.contact);
     expect(ballAt(release.ms + 1)).not.toEqual(release.contact);
-    expect(ballAt(action.t + action.duration)).toEqual({ ...action.ball!.to, z: 0 });
+    const end = action.t + action.duration;
+    const receiver = positionsAt(script, end).players[action.target!]!;
+    expect(ballAt(end)).toEqual({
+      x: receiver.x + 0.5 * Math.cos(receiver.facing),
+      y: receiver.y + 0.5 * Math.sin(receiver.facing),
+      z: 0,
+    });
   });
 
   it("eylem bitince aktörün eylem animasyonunu sonlandırır", () => {
@@ -133,6 +139,59 @@ const team = (side: "home" | "away") => ({
   id: side, name: side,
   lineup: DEMO_SCRIPT.players.filter((player) => player.side === side)
     .map(({ id, name, role }) => ({ id, name, position: role, rating: 50 })),
+});
+
+describe("topun inişi ve kontrolü", () => {
+  it.each([1, 2, 3, 42, 158, 5, 7, 19])("motor senaryosunda sekmeyi ve pas frenini ölçer (%i)", (seed) => {
+    const result = simulateMatch(team("home"), team("away"), seed);
+    const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+    const aerial = script.actions.find((action, index) =>
+      (action.kind === "long_ball" || action.kind === "corner") && action.ball &&
+      (action.ball.shot?.arc ?? action.ball.height) > 0.8 &&
+      script.actions[index + 1]?.kind !== "header" && ballRelease(script, action, true));
+    const ground = script.actions.find((action) =>
+      (action.kind === "pass" || action.kind === "kickoff") && action.target &&
+      action.ball?.height === 0 && !action.ball.shot && ballRelease(script, action, true));
+    expect(aerial).toBeDefined();
+    expect(ground).toBeDefined();
+    const sample = (action: NonNullable<typeof aerial>) => {
+      const release = ballRelease(script, action, true)!;
+      const end = action.t + action.duration;
+      const at = (ms: number) => stagedBallAt(script, action, ms, positionsAt(script, ms).ball, release);
+      return { at, release, end, duration: end - release.ms };
+    };
+    const flight = sample(aerial!);
+    const heights = Array.from({ length: 101 }, (_, i) => flight.at(flight.release.ms + flight.duration * i / 100).z);
+    const peak = heights.indexOf(Math.max(...heights));
+    const landing = heights.findIndex((height, i) => i > peak && height < 0.1);
+    expect(landing).toBeGreaterThan(peak);
+    expect(Math.max(...heights.slice(landing + 1, -1))).toBeGreaterThan(0.2);
+    expect(flight.at(flight.end).z).toBe(0);
+    const landingMs = flight.release.ms + (flight.duration - Math.min(200, flight.duration * 0.3)) / 1.5;
+    const incoming = metresBetween(flight.at(landingMs - 1), flight.at(landingMs));
+    const outgoing = metresBetween(flight.at(landingMs), flight.at(landingMs + 1));
+    expect(outgoing / incoming).toBeCloseTo(0.7);
+
+    const pass = sample(ground!);
+    const start = pass.at(pass.release.ms);
+    const end = pass.at(pass.end);
+    const firstDistance = metresBetween(start, pass.at(pass.release.ms + pass.duration * 0.1));
+    const lastDistance = metresBetween(pass.at(pass.end - pass.duration * 0.1), end);
+    expect(firstDistance).toBeGreaterThan(lastDistance * 3);
+    const receiver = positionsAt(script, pass.end).players[ground!.target!]!;
+    expect(end.x).toBeCloseTo(receiver.x + 0.5 * Math.cos(receiver.facing));
+    expect(end.y).toBeCloseTo(receiver.y + 0.5 * Math.sin(receiver.facing));
+    const spin = stagedBallSpin(ground!, pass.end, pass.release, script);
+    expect(spin.x).toBeCloseTo((end.y - start.y) / BALL_RADIUS);
+    expect(spin.z).toBeCloseTo(-(end.x - start.x) / BALL_RADIUS);
+  }, 20_000);
+
+  it("gölge lekesini yükseklik arttıkça küçültür ve soldurur", () => {
+    expect(ballShadowAt(0)).toEqual({ scale: 1, opacity: 1 });
+    expect(ballShadowAt(5).opacity).toBeLessThanOrEqual(0.4);
+    expect(ballShadowAt(5).scale).toBeLessThan(ballShadowAt(0).scale);
+    expect(ballShadowAt(10).opacity).toBeLessThan(ballShadowAt(5).opacity);
+  });
 });
 
 it("sekiz motor maçında orta inişini zıplayan oyuncunun başıyla buluşturur", () => {
