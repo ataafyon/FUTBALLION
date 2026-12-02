@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServerClient } from "../../../lib/supabase/server";
 import { toMarket, type AuctionRow, type PlayerRow } from "./market";
 
-const playerColumns = "id, first_name, last_name, position, age, shirt_number, attributes";
+const playerColumns = "id, first_name, last_name, position, role, age, shirt_number, attributes";
 const auctionColumns = `id, player_id, player:players(${playerColumns}), seller_club_id, start_price, ends_at, status, leading:bids(club_id, amount)`;
 const pageSize = 100;
 
