@@ -1,6 +1,6 @@
 import type { Crest, MatchEventType, Player } from "@futballion/shared";
 import { ClubCrest } from "../../crest/components/ClubCrest";
-import { matchStatistics } from "../lib/statistics";
+import { matchStatistics, statisticRows } from "../lib/statistics";
 import type { TrainingMatchResult } from "../lib/training-absences";
 
 type ReportClub = {
@@ -39,11 +39,7 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
   for (const club of [homeClub, awayClub]) {
     for (const player of club.players ?? []) names.set(player.id, `${player.firstName} ${player.lastName}`);
   }
-  const stats = [
-    { label: "Atak", home: home.attacks, away: away.attacks },
-    { label: "Gol fırsatı", home: home.chances, away: away.chances },
-    { label: "İsabet", home: `%${home.accuracy}`, away: `%${away.accuracy}` },
-  ];
+  const stats = statisticRows(home, away);
 
   return (
     <div className="space-y-4">
