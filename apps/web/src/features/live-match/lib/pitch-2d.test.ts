@@ -79,18 +79,16 @@ describe("2D saha (GÖR-25)", () => {
     expect(contrastRatio("#ffffff", "#000000")).toBeCloseTo(21, 5);
   });
 
-  it("top konumu 3D sahneyle aynı fonksiyonlardan gelir (gol sahnesi ?? stagedBallAt)", () => {
-    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const script = scriptFor(seed);
-      const track = createBallTracker(script);
-      const goals = prepareGoalStaging(script);
-      for (let position = 0; position < script.durationMs; position += script.durationMs / 40) {
-        const action = actionAt(script, position);
-        const motion = positionsAt(script, position);
-        const expected = stagedGoalAt(goals, position)?.ball
-          ?? stagedBallAt(script, action, position, motion.ball, ballRelease(script, action, true));
-        expect(track(position).ball).toEqual(expected);
-      }
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])("top konumu 3D sahneyle eşleşir (tohum %i)", (seed) => {
+    const script = scriptFor(seed);
+    const track = createBallTracker(script);
+    const goals = prepareGoalStaging(script);
+    for (let position = 0; position < script.durationMs; position += script.durationMs / 40) {
+      const action = actionAt(script, position);
+      const motion = positionsAt(script, position);
+      const expected = stagedGoalAt(goals, position)?.ball
+        ?? stagedBallAt(script, action, position, motion.ball, ballRelease(script, action, true));
+      expect(track(position).ball).toEqual(expected);
     }
   });
 
