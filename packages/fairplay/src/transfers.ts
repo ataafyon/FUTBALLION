@@ -82,7 +82,8 @@ export function suspiciousTransfers(
       && Date.parse(later.at) <= deadline);
     if (!back) continue;
     const moved = Math.abs(back.price - sale.price);
-    const value = valuations.get(sale.playerId) ?? Math.max(sale.price, back.price, 1);
+    // Değeri 0 ya da bilinmeyen oyuncuda fiyatlardan yedek değer: 0'a bölme puanı NaN yapmasın.
+    const value = valuations.get(sale.playerId) || Math.max(sale.price, back.price, 1);
     flags.push({
       kind: "quick-buyback",
       score: score(50 + moved / value * 25),
