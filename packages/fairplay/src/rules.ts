@@ -54,6 +54,7 @@ export interface Transfer {
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function score(value: number): number {
+  if (Number.isNaN(value)) return 1;
   return Math.min(100, Math.max(1, Math.round(value)));
 }
 
