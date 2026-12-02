@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { getGameMenu, getMobileMenu } from "./game-menu";
+import { GAME_HOME_HREF, getGameMenu, getMobileMenu } from "./game-menu";
 
 const menuGroups = getGameMenu(true);
 
 describe("Oyun menüsü", () => {
+  it("logo oyunun ana ekranına, menünün ilk bağlantısına gider", () => {
+    expect(GAME_HOME_HREF).toBe("/kulup");
+    expect(menuGroups[0]?.items[0]?.href).toBe(GAME_HOME_HREF);
+  });
+
   it("yöneticiye demo bağlantılarını masaüstü gruplarında gösterir", () => {
     expect(menuGroups.map(({ label, items }) => [label, items.map(({ href }) => href)])).toEqual([
       ["Ana", ["/kulup", "/kadro", "/taktik", "/mac/canli", "/fikstur", "/puan-durumu"]],

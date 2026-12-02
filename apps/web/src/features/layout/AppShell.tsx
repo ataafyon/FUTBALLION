@@ -6,14 +6,14 @@ import { getAdminClient } from "@/features/auth/lib/membership";
 import { NotificationPanel } from "@/features/friendlies/NotificationPanel";
 import { loadNotifications } from "@/features/friendlies/lib/load-notifications";
 import { GameNav } from "./GameNav";
-import { getGameMenu } from "./lib/game-menu";
+import { GAME_HOME_HREF, getGameMenu } from "./lib/game-menu";
 import "./stadium-theme.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="oyun-sahne flex flex-1 flex-col text-brand-silver">
       <header className="relative flex items-center justify-between bg-gradient-to-b from-black/80 to-black/40 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-6">
-        <Link href="/" className="flex items-center gap-3" aria-label="FUTBALLION ana sayfa">
+        <Link href={GAME_HOME_HREF} className="flex items-center gap-3" aria-label="FUTBALLION kulüp ekranı">
           <Image src="/brand/arma.webp" alt="" width={268} height={283} priority className="h-11 w-auto drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)]" />
           <span aria-hidden className="h-8 w-px bg-brand-green" />
           <span className="font-display text-2xl font-extrabold italic tracking-tight text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.7)]">
