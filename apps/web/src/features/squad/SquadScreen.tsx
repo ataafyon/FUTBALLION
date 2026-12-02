@@ -20,7 +20,7 @@ import { DEFAULT_EXTRAS, loadAvatarStore, resolveExtras, type AvatarExtras } fro
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { loadClub, loadDraft, type SavedClub } from "@/features/team-builder/lib/storage";
 import type { SquadClub } from "./lib/load-remote-squad";
-import { averageAge, countByRole, filterByRole, fullName, getPlayerRole, groupAverages, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
+import { averageAge, countByRole, filterByRole, fullName, getPlayerRole, groupAverages, playerPageHref, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
 
 const POSITION_BADGE: Record<Position, string> = {
   GK: "bg-brand-charcoal text-brand-silver border-brand-green/60",
@@ -132,6 +132,12 @@ function PlayerRow({
           </div>
           <div className="min-w-0 flex-1 [&>div]:border-t-0">
             <PlayerDetail player={player} />
+            <Link
+              href={playerPageHref(player.id)}
+              className="m-3 inline-block rounded-lg border border-brand-green px-3 py-2 text-sm hover:border-brand-lime hover:text-brand-lime"
+            >
+              Oyuncu sayfası<span aria-hidden="true"> →</span>
+            </Link>
           </div>
         </div>
       )}
