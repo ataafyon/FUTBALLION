@@ -26,6 +26,7 @@ export type ActionKind =
   | "miss" // top dışarı / direk
   | "goal" // gol (actor = golü atan)
   | "celebration" // gol sevinci
+  | "goal_return" // gol sonrası topu santraya gönderme
   | "foul" // faul (actor yapan, target yapılan)
   | "yellow_card" // sarı kart (actor = kartı gören)
   | "red_card"
@@ -85,6 +86,8 @@ export interface ScriptAction {
   duration: number;
   /** Vuruş hazırlığı, milisaniye. Top bu süreden sonra yola çıkar. */
   windupMs?: number;
+  /** Top hedefe eylem tamamlanmadan ulaşırsa uçuş süresi. */
+  flightMs?: number;
   /** Santra veya devre arası hazırlığının aşaması. */
   restart?: "goal" | "half_time" | "half_time_exit";
   /** Santrada aktif oyuncuların yerleri. */

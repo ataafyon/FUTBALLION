@@ -198,7 +198,8 @@ it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer"
       for (const squad of [activeHome, activeAway]) {
         const side = squad[0]?.side;
         const keeper = squad.find(({ role }) => role === "GK");
-        if (keeper) keeperDepths.push(side === "home" ? players[keeper.id].x : 105 - players[keeper.id].x);
+        // Devre arası ve maç sonundaki tünel yürüyüşü açık oyun sayılmaz.
+        if (keeper && live && !action.restart) keeperDepths.push(side === "home" ? players[keeper.id].x : 105 - players[keeper.id].x);
         if (!live) continue;
         const outfield = squad.filter(({ role }) => role !== "GK").map(({ id }) => players[id]).filter(({ y }) => y >= 0 && y <= 68);
         const xs = outfield.map(({ x }) => x);
@@ -219,7 +220,7 @@ it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer"
   expect(percentile(lengths, 0.95)).toBeLessThanOrEqual(55);
   expect(percentile(widths, 0.5)).toBeLessThanOrEqual(45);
   expect(percentile(keeperDepths, 0.5)).toBeLessThanOrEqual(6);
-  expect(keeperDepths.at(-1)).toBeLessThanOrEqual(16.5);
+  expect(keeperDepths.reduce((deepest, depth) => Math.max(deepest, depth), 0)).toBeLessThanOrEqual(16.5);
   expect(closePairs).toBe(0);
   for (const count of Object.values(restarts)) expect(count).toBeGreaterThan(0);
 }, 30_000);

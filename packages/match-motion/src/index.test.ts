@@ -1,4 +1,5 @@
-import { DEMO_SCRIPT, type MatchScript, type PitchPoint } from "@futballion/match-script";
+import { simulateMatch } from "@futballion/engine";
+import { buildScript, DEMO_SCRIPT, type MatchScript, type PitchPoint } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
 import { positionsAt, prepareMotion } from "./index";
 
@@ -85,7 +86,7 @@ describe("positionsAt", () => {
     expect(minimumSpacing).toBeGreaterThanOrEqual(0.85 - 1e-8);
   });
 
-  it("moves teammates toward the scorer and gathers teams near the touchlines at half-time", () => {
+  it("moves teammates toward the scorer and moves both teams toward the tunnel at half-time", () => {
     const celebrate = DEMO_SCRIPT.actions.find((action) => action.kind === "celebration")!;
     const start = positionsAt(DEMO_SCRIPT, celebrate.t).players;
     const end = positionsAt(DEMO_SCRIPT, celebrate.t + 2000).players;
@@ -95,7 +96,7 @@ describe("positionsAt", () => {
     const before = positionsAt(DEMO_SCRIPT, half.t).players;
     const after = positionsAt(DEMO_SCRIPT, half.t + 1000).players;
     expect(after["home-3"]!.y).toBeLessThan(before["home-3"]!.y);
-    expect(after["away-3"]!.y).toBeGreaterThan(before["away-3"]!.y);
+    expect(after["away-3"]!.y).toBeLessThan(before["away-3"]!.y);
   });
 
   it("holds the fouled and booked players in place through their incidents", () => {
@@ -211,5 +212,74 @@ describe("positionsAt", () => {
     const start = performance.now();
     for (let i = 0; i < count; i++) positionsAt(DEMO_SCRIPT, i * 43 % DEMO_SCRIPT.durationMs);
     expect((performance.now() - start) / count).toBeLessThan(1);
+  });
+});
+
+
+const seededTeam = (side: "home" | "away") => ({
+  id: side, name: DEMO_SCRIPT[side].name,
+  lineup: DEMO_SCRIPT.players.filter((player) => player.side === side)
+    .map(({ id, name, role }) => ({ id, name, position: role, rating: 50 })),
+});
+
+describe("gol sevinci ve tünel", () => {
+  it.each([1, 2, 3, 4, 5, 6, 42, 158])("motorun ürettiği maçı ölçer (tohum %i)", (seed) => {
+    const result = simulateMatch(seededTeam("home"), seededTeam("away"), seed);
+    const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+    const tunnel = { x: 52.5, y: 0 };
+    const half = script.actions.find((action) => action.kind === "half_time")!;
+    const halfStart = positionsAt(script, half.t);
+    const halfEnd = positionsAt(script, half.t + half.duration - 100);
+    for (const keeper of script.players.filter((player) => player.role === "GK")) {
+      const start = halfStart.players[keeper.id]!;
+      expect(start.targetFacing).toBeCloseTo(Math.atan2(tunnel.y - start.y, tunnel.x - start.x));
+      expect(distance(halfEnd.players[keeper.id]!, tunnel)).toBeLessThan(distance(start, tunnel));
+    }
+    const final = script.actions.at(-1)!;
+    expect(Object.values(positionsAt(script, final.t + 1000).players)
+      .some((player) => player.reaction === "handshake")).toBe(true);
+    const finalFrame = positionsAt(script, script.durationMs);
+    for (const keeper of script.players.filter((player) => player.role === "GK")) {
+      expect(distance(finalFrame.players[keeper.id]!, tunnel)).toBeLessThan(12);
+    }
+    expect(script.actions.filter((action) => action.kind === "goal").map(({ minute, actor }) => [minute, actor]))
+      .toEqual(result.events.filter((event) => event.type === "goal").map(({ minute, playerId }) => [minute, playerId]));
+    expect(final.score).toEqual({ home: result.homeGoals, away: result.awayGoals });
+    const scenes = script.actions.filter((action) => action.kind === "celebration");
+    expect(scenes).toHaveLength(result.homeGoals + result.awayGoals);
+    for (const scene of scenes) {
+      const label = `${seed}/${scene.minute}/${scene.actor}`;
+      expect(scene.duration).toBe(6000);
+      const returning = script.actions[script.actions.indexOf(scene) - 1]!;
+      expect(returning.kind).toBe("goal_return");
+      expect(returning.ball?.to).toEqual({ x: 52.5, y: 34 });
+      const arrival = returning.t + returning.windupMs! + returning.flightMs!;
+      expect(arrival).toBeLessThan(scene.t);
+      expect(positionsAt(script, arrival + 1).ball).toEqual({ x: 52.5, y: 34, z: 0 });
+      if (returning.actor) {
+        const pickup = positionsAt(script, returning.t + returning.windupMs!);
+        expect(distance(pickup.players[returning.actor]!, pickup.ball), label).toBeLessThan(0.6);
+      }
+      const kickoff = script.actions[script.actions.indexOf(scene) + 2]!;
+      const ready = positionsAt(script, kickoff.t - 100).players;
+      for (const id of Object.keys(kickoff.kickoffPositions!)) {
+        expect(ready[id]!.speed, `${label}/${id}`).toBeLessThanOrEqual(2);
+      }
+      for (let offset = 0; offset < scene.duration; offset += 100) {
+        const frame = positionsAt(script, scene.t + offset);
+        const scorer = frame.players[scene.actor!]!;
+        expect(["knee_slide", "arms_raised"], label).toContain(scorer.reaction);
+        const teammates = Object.values(frame.players).filter((player) => player.reaction === "team_celebration");
+        expect(teammates.length, label).toBeGreaterThanOrEqual(3);
+        expect(teammates.length, label).toBeLessThanOrEqual(5);
+        if (offset >= 3000) {
+          expect(teammates.filter((player) => distance(player, scorer) < 3).length, label).toBeGreaterThanOrEqual(3);
+        }
+        for (const opponent of script.players.filter((player) => player.side !== scene.side)) {
+          const player = frame.players[opponent.id]!;
+          if (player.reaction === "disappointed") expect(player.speed, label).toBeLessThanOrEqual(3);
+        }
+      }
+    }
   });
 });

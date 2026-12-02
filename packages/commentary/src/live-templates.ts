@@ -34,6 +34,10 @@ export const LIVE_TEMPLATES = {
   goal: [
     "GOOOL!", "Gol!", "$ ağları sarstı!", "$ golü attı!", "Top ağlarda!", "Ağlar havalandı!",
   ],
+  goal_return: [
+    "Top santraya dönüyor.", "Top orta noktaya gidiyor.", "$ topu ortaya gönderiyor.", "$ topu ağlardan alıyor.",
+    "Top orta noktada.", "Santra için top hazır.",
+  ],
   celebration: [
     "Sevinç!", "Kutlama!", "$ golü kutluyor!", "$ sevincini yaşıyor!", "Gol sevinci başladı!", "Tribünler sevinci paylaşıyor!",
   ],
