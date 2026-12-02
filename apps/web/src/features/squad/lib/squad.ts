@@ -77,6 +77,13 @@ export function groupAverages(attributes: PlayerAttributes): Record<AttributeGro
   return result;
 }
 
+const decimalFormat = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Ortalama yaşı Türkçe ondalık biçimde yazar: 24,5. */
+export function formatAverageAge(value: number): string {
+  return decimalFormat.format(value);
+}
+
 export function averageAge(players: readonly Player[]): number {
   if (players.length === 0) return 0;
   return Math.round((players.reduce((s, p) => s + p.age, 0) / players.length) * 10) / 10;

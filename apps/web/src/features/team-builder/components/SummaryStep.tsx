@@ -1,5 +1,5 @@
 import { ROLE_LABELS, ROLES, STARTING_ATTRIBUTE } from "@futballion/shared";
-import { countByRole } from "../../squad/lib/squad";
+import { countByRole, formatAverageAge } from "../../squad/lib/squad";
 import type { ClubDraft } from "../lib/types";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 
@@ -23,7 +23,7 @@ export function SummaryStep({ draft }: { draft: ClubDraft }) {
         ))}
         <div className="rounded-lg border border-brand-green/50 bg-brand-deep/40 p-3">
           <dt className="text-xs text-brand-silver">Ortalama yaş</dt>
-          <dd className="font-display text-2xl font-bold italic text-brand-silver">{avgAge.toFixed(1)}</dd>
+          <dd className="font-display text-2xl font-bold italic text-brand-silver">{formatAverageAge(avgAge)}</dd>
         </div>
         <div className="rounded-lg border border-brand-gold/50 bg-brand-deep/40 p-3">
           <dt className="text-xs text-brand-silver">Tüm özellikler</dt>
