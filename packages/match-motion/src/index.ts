@@ -15,6 +15,7 @@ export interface PlayerPosition extends PitchPoint {
   /** Hareket hedefinin yönü, radyan. Hedefe ulaşıldığında null. */
   targetFacing: number | null;
   diveSide: number;
+  reaction?: "knee_slide" | "arms_raised" | "team_celebration" | "disappointed" | "handshake";
 }
 
 export interface MatchPositions {
@@ -36,6 +37,7 @@ interface Frame {
   stopTimes: number[];
   referee: PitchPoint;
   off: readonly boolean[];
+  reactions?: ReadonlyMap<number, PlayerPosition["reaction"]>;
 }
 
 interface Possession {
@@ -50,6 +52,8 @@ const STEERING_RATE = 1.5 * Math.PI;
 const RETREAT_ANGLE = 100 * Math.PI / 180;
 const angleBetween = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const CLEARANCE = 0.91;
+const TUNNEL = { x: CENTER.x, y: 0 };
+const isGoalReturn = (action?: ScriptAction) => action?.restart === "goal" && !!action.ball;
 const KEEPER_INSET = 0.05;
 const STEERING_ANGLES = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
 const receivingKinds = new Set(["kickoff", "pass", "long_ball", "corner", "free_kick"]);
@@ -127,7 +131,7 @@ function nextSpeed(speed: number, length: number, dt: number, limit: number, acc
 }
 
 function travelProgress(action: ScriptAction, time: number) {
-  return action.kind === "dribble" ? clamp((time - action.t) / action.duration, 0, 1) : ballProgress(action, time);
+  return action.kind === "dribble" && !isGoalReturn(action) ? clamp((time - action.t) / action.duration, 0, 1) : ballProgress(action, time);
 }
 
 function ballAlongAction(action: ScriptAction, previous: PitchPoint, time: number, speed: number, progress = travelProgress(action, time)) {
@@ -189,23 +193,9 @@ function parking(player: ScriptPlayer, index: number): PitchPoint {
 }
 
 function destination(
-  player: ScriptPlayer, home: PitchPoint, point: PitchPoint, actor: PitchPoint | undefined,
-  action: ScriptAction | undefined, ball: PitchPoint, time: number, index: number, support: PitchPoint,
+  player: ScriptPlayer, home: PitchPoint, point: PitchPoint,
+  action: ScriptAction | undefined, ball: PitchPoint, time: number, support: PitchPoint,
 ): PitchPoint {
-  if (player.role === "GK" && (action?.kind === "half_time" || action?.kind === "full_time" || action?.kind === "celebration"))
-    return support;
-
-  if (action?.kind === "half_time" || action?.kind === "full_time")
-    return { x: CENTER.x + (home.x - CENTER.x) * 0.45, y: player.side === "home" ? 2 : 66 };
-
-  if (action?.kind === "celebration" && player.side === action.side && actor) {
-    const corner = { x: player.side === "home" ? 102 : 3, y: actor.y < CENTER.y ? 3 : 65 };
-    if (player.id === action.actor) return corner;
-    const rally = between(actor, corner, 0.2);
-    const angle = index * 2.4;
-    return { x: rally.x + 2.5 * Math.cos(angle), y: rally.y + 2.5 * Math.sin(angle) };
-  }
-
   if (action?.kind === "substitution" && player.id === action.target)
     return { x: CENTER.x, y: player.side === "home" ? 1 : 67 };
 
@@ -263,7 +253,7 @@ function walk(start: PitchPoint, goal: PitchPoint, distance: number, before: Pit
   const step = Math.min(distance, length);
   for (const turn of STEERING_ANGLES) {
     const candidate = {
-      x: clamp(start.x + step * Math.cos(facing + turn), 0, 105),
+      x: clamp(start.x + step * Math.cos(facing + turn), Math.min(0, start.x, goal.x), Math.max(105, start.x, goal.x)),
       y: clamp(start.y + step * Math.sin(facing + turn), Math.min(0, start.y, goal.y), Math.max(68, start.y, goal.y)),
     };
     const next = keeperSide ? inPenaltyArea(candidate, keeperSide, keeperInset) : candidate;
@@ -324,6 +314,50 @@ function compile(script: MatchScript) {
   let time = 0;
   const exits: (PitchPoint | undefined)[] = [];
 
+  let celebration: ReturnType<typeof planCelebration> | undefined;
+
+  function planCelebration(action: ScriptAction, scorer: number, ball: PitchPoint) {
+    const origin = before[scorer]!;
+    const corner = { x: origin.x < CENTER.x ? 2 : 103, y: origin.y < CENTER.y ? 2 : 66 };
+    const stand = { x: clamp(origin.x, 4, 101), y: corner.y };
+    const rally = metresBetween(origin, corner) <= 27 ? corner : stand;
+    const teammates = players.flatMap((player, i) =>
+      i !== scorer && !off[i] && player.side === action.side && player.role !== "GK" ? [i] : []);
+    teammates.sort((a, b) => metresBetween(before[a]!, rally) - metresBetween(before[b]!, rally));
+    // Şutun tohumlu bitiş noktası sevinç seçimini de belirler.
+    const rng = createRng(Math.round((ball.x + 137 * ball.y) * 1e6) >>> 0);
+    const spots = new Map([[scorer, rally]]);
+    const reactions = new Map<number, PlayerPosition["reaction"]>([[scorer, rng() < 0.5 ? "knee_slide" : "arms_raised"]]);
+    const group = teammates.slice(0, 3 + Math.floor(rng() * 3));
+    const inward = Math.atan2(CENTER.y - rally.y, CENTER.x - rally.x);
+    const ring = group.map((_, i) => {
+      const angle = inward + (i - (group.length - 1) / 2) * 0.62;
+      return { x: rally.x + 2.25 * Math.cos(angle), y: rally.y + 2.25 * Math.sin(angle) };
+    });
+    for (const i of group) {
+      ring.sort((a, b) => metresBetween(before[i]!, a) - metresBetween(before[i]!, b));
+      spots.set(i, ring.shift()!);
+      reactions.set(i, "team_celebration");
+    }
+    return { spots, reactions };
+  }
+
+  function handshakeSpots() {
+    const away = players.flatMap((player, i) => !off[i] && player.side === "away" ? [i] : []);
+    const spots = new Map<number, PitchPoint>();
+    players.forEach((player, i) => {
+      if (off[i] || player.side !== "home" || !away.length) return;
+      const start = before[i]!;
+      away.sort((a, b) => metresBetween(start, before[a]!) - metresBetween(start, before[b]!));
+      const partner = away.shift()!;
+      const end = before[partner]!;
+      const gap = Math.min(0.5, 0.55 / Math.max(metresBetween(start, end), 0.01));
+      spots.set(i, between(start, end, 0.5 - gap));
+      spots.set(partner, between(start, end, 0.5 + gap));
+    });
+    return spots;
+  }
+
   function advance(
     until: number, possession: Possession, action?: ScriptAction, upcoming?: ScriptAction,
     goalKickoff?: ScriptAction,
@@ -337,9 +371,7 @@ function compile(script: MatchScript) {
       ? action?.side ?? ownerSide : ownerSide;
     if (time < until && sideChanges.at(-1)!.side !== possessionSide) sideChanges.push({ time, side: possessionSide });
     const restart = action?.restart;
-    const kickoff = restart === "half_time_exit"
-      ? actions.find((item) => item.t > action!.t && item.kind === "kickoff")
-      : restart === "goal" || restart === "half_time" ? upcoming
+    const kickoff = (restart === "goal" && !action?.ball) || restart === "half_time" ? upcoming
       : action?.kind === "kickoff" ? action : undefined;
     const formation = kickoff?.kickoffPositions;
     const setup = action?.setPiecePositions;
@@ -359,14 +391,38 @@ function compile(script: MatchScript) {
     const retreat = approach && loser
       ? Math.atan2(possession.point.y - approach.y, possession.point.x - approach.x) : 0;
     const strikeTime = setup ? action!.t + (action!.windupMs ?? 0) : 0;
-    // Sekiz saniyelik arada tünel yönündeki ilk adımları göster, ardından santraya dön.
-    const tunnelWalkUntil = restart === "half_time_exit" ? time + 750 : time;
+    const returningBall = isGoalReturn(action);
+    const goalScene = action?.kind === "goal" || action?.kind === "celebration" || returningBall;
+    if (action?.kind === "goal" || (action?.kind === "celebration" && !celebration)) {
+      celebration = actorIndex !== undefined && !off[actorIndex]
+        ? planCelebration(action, actorIndex, possession.point) : undefined;
+    }
+    const fullTime = action?.kind === "full_time";
+    const handshakeUntil = fullTime ? action.t + Math.min(5000, action.duration / 2) : time;
+    const handshakes = fullTime ? handshakeSpots() : undefined;
+    const tunnelSpots = fullTime && players.flatMap((_, i) => off[i] ? [] : [i])
+      .sort((a, b) => metresBetween(before[a]!, TUNNEL) - metresBetween(before[b]!, TUNNEL))
+      .reduce((spots, i, order) => {
+        // Geçişi açık tutmak için önce gelenler tünelin daha derinine yürür.
+        spots.set(i, { x: TUNNEL.x + (order % 4 - 1.5) * 1.05, y: -7.5 + 1.1 * Math.floor(order / 4) });
+        return spots;
+      }, new Map<number, PitchPoint>());
+    const tunnelScene = action?.kind === "half_time" || fullTime || restart === "half_time_exit";
+    const reactions = action?.kind === "celebration" ? new Map<number, PlayerPosition["reaction"]>() : undefined;
+    const handshakeReactions = handshakes && new Map<number, PlayerPosition["reaction"]>(
+      [...handshakes.keys()].map((i) => [i, "handshake"]));
+    if (reactions) {
+      celebration?.reactions.forEach((reaction, i) => reactions.set(i, reaction));
+      players.forEach((player, i) => {
+        if (!off[i] && player.side !== action?.side) reactions.set(i, "disappointed");
+      });
+    }
     const inactive = [...off];
     if (time < until) frames.at(-1)!.off = inactive;
     while (time < until) {
       const liningUp = time < strikeTime;
       const nextTime = Math.min(until, time + STEP_MS, liningUp ? strikeTime : Infinity,
-        time < duelTime ? duelTime : Infinity);
+        time < duelTime ? duelTime : Infinity, time < handshakeUntil ? handshakeUntil : Infinity);
       const ball = action?.ball
         ? ballAlongAction(action, possession.point, time, script.speed ?? 1)
         : possession.point;
@@ -374,10 +430,12 @@ function compile(script: MatchScript) {
         && metresBetween(before[actorIndex]!, ball) <= DUEL_DISTANCE && sideChanges.at(-1)!.side !== duel?.side) {
         sideChanges.push({ time, side: duel?.side ?? undefined });
       }
-      const tunnelWalk = time < tunnelWalkUntil;
-      const limit = tunnelWalk ? 2 : formation ? 6 : MAX_SPEED;
+      const shakingHands = time < handshakeUntil;
+      const settling = formation && (action?.kind === "kickoff" || until - time <= 1200);
+      const limit = tunnelScene ? 2.8 : settling ? 1.8 : formation ? 6 : MAX_SPEED;
       const after: PitchPoint[] = [];
       const frame = frames.at(-1)!;
+      frame.reactions = shakingHands ? handshakeReactions : reactions;
       const dt = (nextTime - time) / 1000;
       const speeds: number[] = [];
       const facings: number[] = [];
@@ -408,8 +466,14 @@ function compile(script: MatchScript) {
             deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450);
         const holding = (i === ownerIndex || i === chaserIndex) && (!action?.ball || time < action.t + (action.windupMs ?? 0))
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
-        // Gol sevinci sürerken oyuncular santra dizilişine dönmeye başlar.
-        const returnSpot = goalKickoff?.kickoffPositions?.[player.id];
+        const scoringSide = returningBall ? player.side !== action!.side : player.side === action?.side;
+        const groupSpot = goalScene && scoringSide ? celebration?.spots.get(i) : undefined;
+        const collecting = returningBall && i === actorIndex && time < action!.t + (action!.windupMs ?? 0);
+        const tunnelSpot = tunnelSpots ? tunnelSpots.get(i) ?? TUNNEL : TUNNEL;
+        const sceneSpot = tunnelScene ? (shakingHands ? handshakes?.get(i) ?? start : tunnelSpot)
+          : collecting ? action!.ball!.from
+          : goalScene ? groupSpot ?? goalKickoff?.kickoffPositions?.[player.id] ?? homes[i]!
+          : undefined;
         const setPieceSpot = liningUp && !savingShot ? setup?.[player.id] : undefined;
         const exit = exits[i];
         const contact = player.id === offender ? foulContact : undefined;
@@ -418,13 +482,13 @@ function compile(script: MatchScript) {
         const recoil = losingBall ? (time < duelTime ? 0.55 : 1.7) : 0;
         const duelSpot = losingBall ? { x: ball.x + recoil * Math.cos(retreat), y: ball.y + recoil * Math.sin(retreat) }
           : duel && i === actorIndex ? ball : undefined;
-        const assignedGoal = exit ?? (off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } :
-          contact ?? setPieceSpot ?? formation?.[player.id] ?? returnSpot ?? duelSpot ??
+        const assignedGoal = exit ?? (off[i] ? parked[i]! :
+          sceneSpot ?? contact ?? setPieceSpot ?? formation?.[player.id] ?? duelSpot ??
           (holding && !occupied ? ball : preparation ? nextPoint :
-            destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, support)));
+            destination(player, homes[i]!, start, action, ball, time, support)));
         const previousGoal = previousGoals[i];
         const attackingBall = occupied || preparation || holding || duelSpot !== undefined || contact !== undefined || setPieceSpot !== undefined;
-        const freeMovement = !off[i] && !attackingBall && !formation && !returnSpot && !tunnelWalk && player.role !== "GK"
+        const freeMovement = !off[i] && !attackingBall && !formation && !sceneSpot && player.role !== "GK"
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
         const goal = freeMovement && previousGoal
           ? between(previousGoal, assignedGoal, 1 - Math.exp(-dt / 0.42)) : assignedGoal;
@@ -432,21 +496,22 @@ function compile(script: MatchScript) {
         // Topa temas için senaryonun kullandığı hız profilini koru.
         const paceFactor = attackingBall ? 1 : pace;
         const acceleration = ACCELERATION * paceFactor;
-        const keeperSide = !off[i] && !tunnelWalk && player.role === "GK" ? player.side : undefined;
+        const behindGoal = start.x < 0 || start.x > 105;
+        const keeperSide = !off[i] && !behindGoal && !tunnelScene && !collecting && player.role === "GK" ? player.side : undefined;
         const keeperInset = setPieceSpot && (setPieceSpot.x === 0 || setPieceSpot.x === 105) ? 0 : KEEPER_INSET;
         const bounded = keeperSide ? inPenaltyArea(goal, keeperSide, keeperInset)
-          : off[i] ? goal : { x: clamp(goal.x, 0, 105), y: clamp(goal.y, 0, 68) };
+          : off[i] || collecting || tunnelScene ? goal : { x: clamp(goal.x, 0, 105), y: clamp(goal.y, 0, 68) };
         const length = Math.hypot(bounded.x - start.x, bounded.y - start.y);
         const canStop = speed > 0 && length <= speed * dt / 2 &&
           length + 1e-9 >= speed ** 2 / (2 * acceleration);
         // Son 1,5 metrede yana adımdan uzanmaya geçer.
-        const keeperLimit = exit ? 3.4 : savingShot ? (length > 1.5 ? 4 : limit) : limit;
+        const keeperLimit = exit ? 3.4 : savingShot ? (length > 1.5 ? 4 : limit) : goalScene && !groupSpot ? 2.9 : limit;
         const next = canStop || (!speed && length < 1e-6) ? 0 : nextSpeed(speed, length, dt, keeperLimit * paceFactor, acceleration);
         const distance = canStop ? length : (speed + next) * dt / 2;
         const desiredFacing = length > 1e-6 ? Math.atan2(bounded.y - start.y, bounded.x - start.x) : undefined;
         // Hedef oyuncunun konumunu geçerken bile direksiyon bir karede tersine dönmesin.
         const previousFacing = steering[i];
-        const limitSteering = freeMovement || tunnelWalk || action?.kind === "half_time" || setPieceSpot !== undefined;
+        const limitSteering = freeMovement || setPieceSpot !== undefined;
         const targetFacing = desiredFacing === undefined || !limitSteering || previousFacing === undefined
           ? desiredFacing
           : previousFacing + clamp(angleBetween(desiredFacing, previousFacing), -STEERING_RATE * dt, STEERING_RATE * dt);
@@ -465,10 +530,10 @@ function compile(script: MatchScript) {
         const travelFacing = moving ? Math.atan2(point.y - start.y, point.x - start.x) : facing;
         const ballFacing = Math.atan2(ball.y - start.y, ball.x - start.x);
         const endPace = (speed + endSpeed) / 2;
-        const retreating = !off[i] && !path && moving && player.role === "DF" && endPace < 4.5
+        const retreating = !off[i] && !sceneSpot && !path && moving && player.role === "DF" && endPace < 4.5
           && Math.abs(angleBetween(travelFacing, ballFacing)) > RETREAT_ANGLE;
         frame.retreating.push(retreating);
-        const lookAtBall = !off[i] && (player.role === "GK" || endPace < 2 || retreating);
+        const lookAtBall = !off[i] && (!sceneSpot || !moving) && (player.role === "GK" || endPace < 2 || retreating);
         const heading = path ? Math.atan2(path.to.y - path.from.y, path.to.x - path.from.x)
           : lookAtBall ? ballFacing : travelFacing;
         const turn = angleBetween(heading, facing);
@@ -508,6 +573,7 @@ function compile(script: MatchScript) {
     const goalKickoff = restartIndex !== undefined && actions[restartIndex]?.restart === "goal"
       && actions[restartIndex + 1]?.kind === "kickoff" ? actions[restartIndex + 1] : undefined;
     advance(end, current, action, actions[i + 1], goalKickoff);
+    if (action.kind === "celebration") celebration = undefined;
     if (actor !== undefined && action.kind === "red_card") {
       const point = before[actor]!;
       exits[actor] = { x: point.x, y: point.y < CENTER.y ? -2 : 70 };
@@ -671,6 +737,7 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
       lateralSpeed: lateral * currentSpeed,
       backwardSpeed: backward * currentSpeed,
       targetFacing: from.targetFacings[i] ?? null,
+      ...(from.reactions?.get(i) && { reaction: from.reactions.get(i) }),
       diveSide: diveTarget ? Math.sign(-(diveTarget.x - diveStart.x) * sine + (diveTarget.y - diveStart.y) * cosine) : 0,
     };
   });

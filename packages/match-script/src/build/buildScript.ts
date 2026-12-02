@@ -203,7 +203,8 @@ export function buildScript(
   let redExitDeadline = 0;
   let restartSide: Side | undefined;
   let secondHalfPending = false;
-  let tunnelStepSeconds = 4;
+  const tunnelExitSeconds = 2;
+  let tunnelStepSeconds = tunnelExitSeconds;
 
   const expected = new Map(players.map((player) => [player.id, player.home]));
   const at = (player: ScriptPlayer) => expected.get(player.id) ?? player.home;
@@ -291,15 +292,10 @@ export function buildScript(
         end = kind === "dribble" ? to ?? position : position;
       else if (player === target && to && (kick || kind === "save")) end = to;
       else if (player === holder && kind !== "half_time" && kind !== "celebration") end = position;
-      else if ((kind === "half_time" || kind === "celebration") && player.side === restartSide)
-        end = shape(player, CENTER, null);
-      else if (kind === "half_time")
-        end = { x: CENTER.x + (player.home.x - CENTER.x) * 0.45, y: player.side === "home" ? 2 : 66 };
-      else if (kind === "celebration" && player.side === side && actor)
-        end = { x: side === "home" ? 102 : 3, y: at(actor).y < 34 ? 3 : 65 };
+      else if (kind === "half_time") end = { x: CENTER.x, y: 0 };
       if (kind === "foul" && (player === actor || player === target)) end = position;
       if ((kind === "yellow_card" || kind === "red_card") && (player === actor || player === target)) end = start;
-      if (player.role === "GK") end = inPenaltyArea(end, player.side, 0.05);
+      if (player.role === "GK" && kind !== "half_time") end = inPenaltyArea(end, player.side, 0.05);
       const estimate = setup ? travel : player === actor ? duration + lead : duration;
       const fraction = Math.min(1, estimate * 0.005 / Math.max(0.01, metresBetween(start, end)));
       expected.set(player.id, { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction });
@@ -348,7 +344,7 @@ export function buildScript(
     if (restart) {
       // Oyuncular gol anonsu sırasında santra dizilişine dönmeye başlar.
       drafts.push({ kind: "dribble", restart, side, commentary: "", highlight: false,
-        duration: restart === "goal" ? 11_100 : 4000, score });
+        duration: restart === "goal" ? 15_000 : (8 - tunnelExitSeconds) * 1000, score });
     }
     const formation = kickoffFormation([...active.home, ...active.away], side, actor, receiver, aim);
     if (actor) expected.set(actor.id, CENTER);
@@ -497,10 +493,11 @@ export function buildScript(
     if (goal) {
       emit("goal", side, "Gol! Top ağlarda.", 0.7, scorer);
       restartSide = opponent(side);
-      // Gol anonsunun ardından top toplayıcı orta noktaya yeni top gönderir.
-      emit("dribble", restartSide, "", 2.3, undefined, undefined, CENTER, 2.2, false);
-      drafts.at(-1)!.restart = "goal";
-      emit("celebration", side, "Gol sevinci başladı.", 2, scorer);
+      // Kaleci topu fileden alır ve aynı topu santraya gönderir.
+      const pickupSeconds = keeper ? 5.5 : 0;
+      emit("dribble", restartSide, "", pickupSeconds + 2.3, keeper, undefined, CENTER, 2.2, false);
+      Object.assign(drafts.at(-1)!, { restart: "goal", windupMs: pickupSeconds * 1000 } as const);
+      emit("celebration", side, "Gol sevinci başladı.", 6, scorer ?? finisher);
       kickoff(opponent(side));
     } else if (saved) {
       keeperSave(keeper, power);
@@ -671,13 +668,13 @@ export function buildScript(
       restartSide = "away";
       let next = eventIndex;
       while (events[next]?.minute === 46 && events[next]?.type === "substitution") next++;
-      tunnelStepSeconds = 4 / (next - eventIndex + 1);
+      tunnelStepSeconds = tunnelExitSeconds / (next - eventIndex + 1);
       emit("half_time", null, "İlk yarı sona erdi.", tunnelStepSeconds, undefined, undefined, CENTER);
       drafts.at(-1)!.restart = "half_time_exit";
     }
     if (minute === lastMinute) {
       const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration, 0);
-      emit("full_time", null, "Maç sona erdi.", Math.max(4, (redExitDeadline - finalWhistle) / 1000));
+      emit("full_time", null, "Maç sona erdi.", Math.max(36, (redExitDeadline - finalWhistle) / 1000));
     }
     if (!drafts.length) quietPlay(minute);
 

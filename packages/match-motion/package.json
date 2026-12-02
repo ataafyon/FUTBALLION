@@ -16,6 +16,7 @@
     "@futballion/match-script": "workspace:*"
   },
   "devDependencies": {
+    "@futballion/engine": "workspace:*",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   }
