@@ -22,7 +22,8 @@ const exo2 = Exo_2({
 });
 
 export const metadata: Metadata = {
-  title: "FUTBALLION",
+  // Sayfalar kısa başlık verir; sekmede "Kadro | FUTBALLION" görünür.
+  title: { default: "FUTBALLION", template: "%s | FUTBALLION" },
   description: "Eşit başla. Efsane bitir. Arkadaşlarınla online futbol menajerliği.",
   // iPhone'da "Ana Ekrana Ekle" ile açılınca adres çubuğu olmadan, uygulama gibi açılır.
   appleWebApp: { capable: true, title: "FUTBALLION", statusBarStyle: "black-translucent" },

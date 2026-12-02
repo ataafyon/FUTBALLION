@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { GuideScreen } from "@/features/guide/GuideScreen";
 
 export const metadata: Metadata = {
-  title: "Nasıl oynanır? | FUTBALLION",
+  title: "Nasıl oynanır?",
   description: "Kadro kurmayı, maçlara hazırlanmayı ve kulübünü geliştirmeyi öğren.",
 };
 

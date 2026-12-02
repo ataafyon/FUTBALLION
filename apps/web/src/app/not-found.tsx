@@ -3,7 +3,7 @@ import Link from "next/link";
 import "@/features/layout/stadium-theme.css";
 
 export const metadata = {
-  title: "Sayfa bulunamadı · FUTBALLION",
+  title: "Sayfa bulunamadı",
 };
 
 /** Topun taç çizgisini geçip auta çıktığı küçük çizim (sadece marka renkleri). */

@@ -8,6 +8,8 @@ import { LIVE_MATCH_OPENING_MESSAGE } from "@/features/live-match-data/timing";
 import { MatchReport } from "@/features/match-report/components/MatchReport";
 import { formatKickoffTr } from "@futballion/schedule";
 
+export const metadata = { title: "Canlı maç" };
+
 export default async function LiveMatchPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ rapor?: string | string[] }>;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { WorldForms } from "@/features/world/WorldForms";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Dünyalar | FUTBALLION" };
+export const metadata = { title: "Dünyalar" };
 
 export default async function WorldsPage() {
   const supabase = await getSupabaseServerClient();

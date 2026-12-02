@@ -7,6 +7,8 @@ import { LiveMatch } from "../../../../features/live-match/LiveMatch";
 import { sampleMatchScript } from "../sample-script";
 import { loadLiveFixtureTarget } from "./load-live-fixture-target";
 
+export const metadata = { title: "Canlı maç" };
+
 export default async function LiveMatchPage() {
   const target = await loadLiveFixtureTarget();
   if (target.kind === "visitor") return <LiveMatch script={sampleMatchScript()} />;
