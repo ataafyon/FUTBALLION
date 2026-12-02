@@ -31,7 +31,8 @@ export async function GET(request: Request) {
     } finally {
       await runTransferCron(client);
     }
-  } catch {
+  } catch (error) {
+    console.error("Maç günü işlemi tamamlanamadı.", error);
     return Response.json({ error: "Maç günü işlemi tamamlanamadı." }, { status: 500 });
   }
 }
