@@ -67,7 +67,7 @@ function findHatTrick(
   let best = "";
   let bestCount = 0;
   for (const [playerId, count] of counts) {
-    const name = playerNames[playerId];
+    const name = Object.hasOwn(playerNames, playerId) ? playerNames[playerId] : undefined;
     if (count >= HAT_TRICK_GOALS && count > bestCount && name) {
       best = name;
       bestCount = count;
