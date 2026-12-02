@@ -51,7 +51,7 @@ export function formatShortNumber(value: number, maximumFractionDigits = 2): str
   return `${sign}${formatNumber(rounded)}`;
 }
 
-/** "1.250.000 FC" veya kısa: "1,25 Mn FC". Para kuruşsuz gösterilir. */
+/** "1.250.000 AS" veya kısa: "1,25 Mn AS". Para kuruşsuz gösterilir. */
 export function formatMoney(amount: number, options: { short?: boolean } = {}): string {
   if (!Number.isFinite(amount)) return `– ${CURRENCY.code}`;
   const text = options.short ? formatShortNumber(amount) : formatNumber(Math.round(amount));

@@ -121,7 +121,7 @@ export function generateBotClub({
     injury: null,
     suspensionMatches: 0,
     yellowCards: 0,
-    // Finans kuralları tasarlanana kadar geçici değerler.
+    // 0 maaş: GAME_DESIGN §12 tablosundaki yaşa göre varsayılan maaş ödenir.
     salary: 0,
     contractYears: 3,
   }));
