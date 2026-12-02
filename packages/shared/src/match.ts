@@ -1,4 +1,5 @@
 import type { MatchPlayer } from "./player";
+import type { Role } from "./role";
 
 /** Maç motoruna verilen takım: o maçta sahaya çıkan 11 oyuncu. */
 export interface Team {
@@ -38,4 +39,26 @@ export interface MatchResult {
     formation: import("./tactic").Formation;
     playerIds: readonly (string | null)[];
   }>>;
+  /** Maç analizi (GEL-05). Motor sonucu değiştirmeden hesaplar; eski maçlarda yoktur. */
+  analysis?: MatchAnalysis;
+}
+
+export type AnalysisSide = "home" | "away";
+export type AttackCorridor = "left" | "center" | "right";
+
+/**
+ * GEL-05 "Neden kazandın / kaybettin": yalnızca sahaya yansıyan olgular.
+ * Rakibin taktik ayarları burada yoktur; öneri veya yorum üretilmez.
+ */
+export interface MatchAnalysis {
+  /**
+   * 30 bölge (indeks = band * 5 + lane), ev sahibinin bakışıyla: band 0 ev sahibinin kendi kalesi,
+   * band 5 rakip kale; lane 0 ev sahibinin solu. Değer: ev sahibinin o bölgedeki güç payı (0–1),
+   * maç boyunca dakika ortalaması. Deplasmanın payı 1 − değer.
+   */
+  zoneControl: number[];
+  /** Açık oyun atakları: takımın kendi bakışıyla sol (lane 0–1), merkez (2), sağ (3–4); kaçı şutla bitti. */
+  corridors: Record<AnalysisSide, Record<AttackCorridor, { attacks: number; shots: number }>>;
+  /** Oyuncu başına beklenen tehdit (xT) artışı: açık oyun ataklarında topu daha tehlikeli bölgeye taşıma payı. */
+  threat: Record<string, number>;
 }

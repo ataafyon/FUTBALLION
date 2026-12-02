@@ -24,7 +24,9 @@ export function slotPlayers(lineup: readonly SimulationPlayer[], formation: Form
 export function slotPlayer(player: SimulationPlayer, { role, zone }: { role: Role; zone: Zone }) {
   const natural = player.role ?? defaultRoleForPosition(player.position);
   if ((natural === "GK") !== (role === "GK")) return;
-  return { ...player, position: roleLine(role), slotRole: role, zone, fit: roleFit(natural, { role, zone }) };
+  return {
+    ...player, position: roleLine(role), slotRole: role, zone, fit: roleFit(natural, { role, zone }), naturalRole: natural,
+  };
 }
 
 type SlottedPlayer = ReturnType<typeof slotPlayers>[number];
@@ -154,6 +156,8 @@ export function playOpenAttack(
   const long = instructions.passing === "long";
   const press = early && instructions.pressing === "high" ? 1.12 : 1;
   let zone: Zone = { band: long ? 4 : 3, lane };
+  // Analiz (GEL-05): atak orta sahadan (band 2) başlar; topun en son ulaştığı bant.
+  let reached = 2;
   for (const band of long ? [4, 5] as const : [3, 4, 5] as const) {
     zone = { band, lane };
     const power = attack(zone).attack * (band >= 4 ? press : 1);
@@ -163,7 +167,8 @@ export function playOpenAttack(
     const progress = clamp((0.86 + edge * 0.0012 + advantage) *
       (isCriticalMoment(minute, derby) ? 1 + own.experience - rival.experience : 1), 0.15, 0.98);
     const passPenalty = long && band === 4 ? 0.20 : 0;
-    if (power === 0 || roll() >= progress - passPenalty) return { zone };
+    if (power === 0 || roll() >= progress - passPenalty) return { zone, lane, reached, shot: false };
+    reached = band;
   }
 
   const wide = lane === 0 || lane === 4;
@@ -175,12 +180,13 @@ export function playOpenAttack(
   const finishEdge = decisionPower(finishing, fullFinish) - decisionPower(defense(target), fullDefense);
   const quality = clamp(0.159 + finishEdge * 0.00165 +
     (50 - decisionPower(rival.reflexes, fresh?.rival.reflexes)) * 0.0015 + advantage, 0.005, 0.65) * (isCriticalMoment(minute, derby, "clear_chance") ? 1 + own.experience - rival.experience : 1);
-  if (finishing === 0 || goalRoll >= quality) return { zone: target };
+  const shot = finishing > 0;
+  if (finishing === 0 || goalRoll >= quality) return { zone: target, lane, reached, shot };
 
   const targetIndex = indexOf(target);
   const weightsAtGoal = own.players.map((player, index) =>
     player.isKeeper ? 0 : player.attacking[targetIndex]! * (wide ? player.aerial : player.finish) * own.scales[index]!);
   let scorerChoice = scorerRoll * weightsAtGoal.reduce((sum, weight) => sum + weight, 0);
   const scorer = own.players.find((_, index) => (scorerChoice -= weightsAtGoal[index]!) < 0);
-  return { zone: target, scorerId: scorer?.id };
+  return { zone: target, lane, reached, shot, scorerId: scorer?.id };
 }

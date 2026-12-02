@@ -1,5 +1,9 @@
 import { clampEnergy, energyPerformance, matchEnergyCost, type MatchPlayer, type Team, type TeamInstructions } from "@futballion/shared";
 import { isCriticalMoment } from "./critical-moment";
+import {
+  controlShares, copyAnalysisState, createAnalysisState, finishAnalysis, recordAttack, recordControl,
+  type AnalysisState,
+} from "./analysis";
 import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
 import { attackAccess, pitchStrength, playOpenAttack, preparePitchPlayer, slotPlayer, slotPlayers } from "./pitch";
 import { resumeRng } from "./rng";
@@ -66,6 +70,8 @@ export interface MatchState {
   homeState: SideState;
   awayState: SideState;
   random: { cursor: number }[];
+  /** GEL-05 analiz ara toplamları. Analizden önce başlamış maçların kaydında yoktur. */
+  analysis?: AnalysisState;
   derby?: boolean;
 }
 
@@ -84,9 +90,12 @@ export function createMatchState(home: MatchSide, away: MatchSide, seed: number,
       changes: 0, windows: [], booked: [], injuries: [], startingSize: lineup.length, goals: 0,
     };
   }
+  const homeState = start(home);
+  const awayState = start(away);
+  const analysis = createAnalysisState();
   // Her çekiliş akışı sonraki parçaya kendi konumundan devam eder.
   return {
-    minute: 0, home, away, derby, homeState: start(home), awayState: start(away),
+    minute: 0, home, away, derby, homeState, awayState, analysis,
     random: [seed, seed ^ 0x9e3779b9, seed ^ 0x85ebca6b, seed ^ 0xc2b2ae35]
       .map((value) => ({ cursor: value >>> 0 })),
   };
@@ -118,6 +127,8 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
   const awayTactics = resolveTactics(away);
   const tempo = homeTactics.tempo * awayTactics.tempo;
   const events: SimulationEvent[] = [];
+  // Analiz hiç rastgele sayı çekmez; olayları ve skoru değiştirmez.
+  const analysis = copyAnalysisState(state.analysis);
 
   function prepareAttack(
     { team }: MatchSide,
@@ -157,9 +168,11 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
 
   const homeAttack = prepareAttack(home, state.homeState, HOME_ADVANTAGE, homeTactics, awayTactics);
   const awayAttack = prepareAttack(away, state.awayState, 0, awayTactics, homeTactics);
+  let shares = controlShares(homeAttack.shape.zones, awayAttack.shape.zones);
   function refresh(side: typeof homeAttack) {
     side.lineupShare = side.startingSize === 0 ? 1 : side.lineup.length / side.startingSize;
     side.shape = pitchStrength(side.lineup.map(({ id }) => side.pitching.get(id)!));
+    shares = controlShares(homeAttack.shape.zones, awayAttack.shape.zones);
   }
 
   function currentEnergy(side: typeof homeAttack, player: SlottedPlayer, minute: number): number {
@@ -286,6 +299,7 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
       { own: side.shape, rival: opponent.shape });
     if (!result) return;
     const { zone, scorerId } = result;
+    recordAttack(analysis, side === homeAttack ? "home" : "away", result, ownPitch.players);
     if (scorerId !== undefined) {
       events.push({ minute, type: "goal", teamId: side.id, zone, playerId: scorerId });
       side.goals++;
@@ -315,6 +329,7 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
       playPlan(awayAttack, homeAttack, minute);
     }
     const early = minute <= TACTIC_EFFECTS.pressingSwitchMinute;
+    recordControl(analysis, shares);
     playAttack(homeAttack, awayAttack, minute, early);
     playAttack(awayAttack, homeAttack, minute, early);
   }
@@ -333,11 +348,16 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
 
   return {
     events,
-    nextState: { derby: state.derby, minute: end, home, away, random, homeState: snapshot(homeAttack), awayState: snapshot(awayAttack) },
+    nextState: {
+      derby: state.derby, minute: end, home, away, random,
+      homeState: snapshot(homeAttack), awayState: snapshot(awayAttack), analysis,
+    },
   };
 }
 
-export function finishMatch({ home, away, homeState, awayState }: MatchState, events: SimulationEvent[]): SimulationResult {
+export function finishMatch(
+  { home, away, homeState, awayState, analysis }: MatchState, events: SimulationEvent[],
+): SimulationResult {
   const bench = [...(home.team.substitutes ?? []), ...(away.team.substitutes ?? [])];
   const playerMinutes = { ...homeState.minutes, ...awayState.minutes };
   const playerEnergy = Object.fromEntries([...home.team.lineup, ...away.team.lineup, ...bench]
@@ -353,5 +373,6 @@ export function finishMatch({ home, away, homeState, awayState }: MatchState, ev
     homeGoals: homeState.goals,
     awayGoals: awayState.goals,
     events,
+    analysis: finishAnalysis(analysis),
   };
 }
