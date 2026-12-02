@@ -1,5 +1,5 @@
 import type { MatchEventType, MatchResult } from "@futballion/shared";
-import { createRng } from "./rng";
+import { createRng } from "@futballion/match-script";
 import { EVENT_TEMPLATES } from "./templates";
 
 export { commentaryFor, createCommentaryRng } from "./live";

@@ -1,6 +1,5 @@
-import type { ActionKind, MatchScript, ScriptAction } from "@futballion/match-script";
+import { createRng, type ActionKind, type MatchScript, type ScriptAction } from "@futballion/match-script";
 import { LIVE_TEMPLATES } from "./live-templates";
-import { createRng } from "./rng";
 
 /** Aynı türde, son kaç şablon tekrar seçilmez. */
 const RECENT_WINDOW = 3;
