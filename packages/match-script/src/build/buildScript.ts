@@ -184,6 +184,7 @@ export function buildScript(
   const shotRng = createRng(seed ^ 0x272);
   const saveRng = createRng(seed ^ 0x273);
   const throwRng = createRng(seed ^ 0x276);
+  const duelRng = createRng(seed ^ 0x278);
   let quietUntilThrow = 1 + Math.floor(throwRng() * 8);
   const events = [...result.events].sort((a, b) => a.minute - b.minute);
   const incomingIds = new Set(events.flatMap(({ type, replacementId }) =>
@@ -245,7 +246,9 @@ export function buildScript(
     const previous = lastDraft ?? actions.at(-1);
     const takeover = kind === "interception" || kind === "tackle";
     const lead = takeover && previous && previous.actor !== actor?.id && previous.target !== actor?.id
-      && previous.kind !== "dribble" ? Math.min(2200, previous.duration * (lastDraft ? 1 : speed)) : 0;
+      && previous.kind !== "dribble"
+      ? Math.min(kind === "interception" && previous.kind === "pass" && !previous.target ? Infinity : 2200,
+        previous.duration * (lastDraft ? 1 : speed)) : 0;
     const actorDistance = actor ? metresBetween(at(actor), position) : 0;
     const approachMargin = shot ? (actor === holder ? 1.75 : 3.5) : 1;
     const actorRun = actor && (actor !== holder || shot)
@@ -266,13 +269,16 @@ export function buildScript(
       actorRun, receiverWindup, saveRun, Math.max(setupRun, restartRun) + settle) : 350)
       : kind === "dribble" && highlight ? Math.ceil(approachMs(distance) - travel) : 0;
     // Koşu süresini vuruş hazırlığına ekle, topun hareket hızı aynı kalsın.
+    const contact = takeover
+      ? Math.ceil(Math.max(450, approachMs(actorDistance + 3) - lead) + (kind === "tackle" ? 900 : 450)) : 0;
     const duration = takeover
-      ? Math.max(seconds * 1000, Math.ceil(actorRun))
+      ? contact + seconds * 1000
       : highlight && distance > 0 && kind !== "celebration" && kind !== "half_time" ? windup + travel : seconds * 1000;
     drafts.push({
       kind, side, commentary, duration, score, highlight,
       ...(to && (kick || windup > 0) && { windupMs: distance > 0 ? windup : 0 }),
       ...(kind === "foul" && { windupMs: duration / 2 }),
+      ...(takeover && { windupMs: contact }),
       ...(actor && { actor: actor.id }),
       ...(target && { target: target.id }),
       ...(path ? { ball: path } : to && distance > 0 && { ball: { from: position, to, height } }),
@@ -356,8 +362,31 @@ export function buildScript(
 
   function gain(side: Side) {
     if (holder?.side === side) return;
-    const player = nearest(side, position);
-    emit("interception", side, "Araya girdi, topu aldı.", 0.65, player, holder);
+    const carrier = holder;
+    const player = nearest(side, position, undefined, true);
+    if (!player) return;
+    const receiver = carrier && nearest(carrier.side, position, carrier, true);
+    if (carrier && receiver && duelRng() < 0.3 && metresBetween(position, at(receiver)) >= 6) {
+      // Savunmacı, hedeflenen pasın üzerinde topla buluşur.
+      const destination = at(receiver);
+      const cut = withinPitch({
+        x: position.x + (destination.x - position.x) * 0.55,
+        y: position.y + (destination.y - position.y) * 0.55,
+      });
+      const defender = nearest(side, cut, undefined, true) ?? player;
+      const run = approachMs(metresBetween(at(defender), cut) + 3);
+      emit("pass", carrier.side, "Pasını verdi.", 2, carrier, undefined, cut);
+      const delivery = drafts.at(-1)!;
+      // Pas çıkmadan önce savunmacıya koşu süresi ver, uçuş hızını koru.
+      const preparation = Math.max(0, Math.ceil(run - delivery.duration));
+      delivery.windupMs = (delivery.windupMs ?? 0) + preparation;
+      delivery.duration += preparation;
+      emit("interception", side, "Pas arasına girdi.", 0.5, defender);
+    } else if (carrier) {
+      emit("tackle", side, "İkili mücadelede topu kaptı.", 0.65, player, carrier);
+    } else {
+      emit("interception", side, "Boştaki topu aldı.", 0.5, player);
+    }
     holder = player;
   }
 
