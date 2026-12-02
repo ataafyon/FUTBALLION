@@ -1,13 +1,17 @@
 import { approachMs, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, withinPitch } from "../formation";
 import { createRng } from "@futballion/engine";
-import { PITCH_BANDS, PITCH_LANES, type MatchEvent, type MatchResult, type Zone } from "@futballion/shared";
+import { PITCH_BANDS, PITCH_LANES, type MatchEvent, type MatchResult, type PassingStyle, type PlayStyle, type Zone } from "@futballion/shared";
 import type { ActionKind, BallPath, MatchScript, PitchPoint, ScriptAction, ScriptPlayer, Side, TeamInfo } from "../types";
 
 type Draft = Omit<ScriptAction, "id" | "t" | "minute">;
 type Teams = Record<Side, TeamInfo>;
-type BuildOptions = { speed?: number; matchId?: string };
+/** Takım eğilimi (GÖR-08): sakin oyunda pas boyu ve oyun yönü seçimini ağırlıklandırır. */
+export type QuietTendency = { passing?: PassingStyle; style?: PlayStyle };
+type BuildOptions = { speed?: number; matchId?: string; tendencies?: Partial<Record<Side, QuietTendency>> };
 
 const opponent = (side: Side): Side => side === "home" ? "away" : "home";
+/** Kanat koridorları: sahanın dış beşte biri. */
+const wingY = (y: number) => y < 68 / PITCH_LANES || y > 68 - 68 / PITCH_LANES;
 const pitch = (side: Side, x: number, y: number): PitchPoint =>
   side === "home" ? { x, y } : { x: 105 - x, y: 68 - y };
 const zoneOf = (event?: MatchEvent) => {
@@ -163,6 +167,13 @@ function kickoffFormation(
 }
 
 const shotKinds = new Set<ActionKind>(["shot", "header", "penalty"]);
+/** Sakin oyunun topu yönlendirdiği önemli anlar. */
+const steeringEvents = new Set<MatchEvent["type"]>(["goal", "chance", "penalty_missed", "corner", "free_kick", "penalty"]);
+const QUIET_MS = 2000;
+const QUIET_WINDUP_MS = 350;
+const QUIET_PASS = { min: 5, max: 38 };
+const QUIET_STEER_MINUTES = 2;
+const quietPassSpeed = (length: number) => Math.min(24, 12 + length * 0.3);
 const timedKicks = new Set<ActionKind>(["pass", "long_ball", "kickoff", "corner", "free_kick"]);
 
 /**
@@ -174,7 +185,7 @@ export function buildScript(
   teams: Teams,
   players: readonly ScriptPlayer[],
   seed: number,
-  { speed = 1, matchId = `${result.homeTeamId}:${result.awayTeamId}:${seed}` }: BuildOptions = {},
+  { speed = 1, matchId = `${result.homeTeamId}:${result.awayTeamId}:${seed}`, tendencies = {} }: BuildOptions = {},
 ): MatchScript {
   if (!Number.isFinite(speed) || speed <= 0 || !Number.isFinite(2000 / speed)) {
     throw new RangeError("Oynatma hızı pozitif ve sonlu olmalı.");
@@ -183,9 +194,13 @@ export function buildScript(
   const rng = createRng(seed);
   const shotRng = createRng(seed ^ 0x272);
   const saveRng = createRng(seed ^ 0x273);
+  // Sakin oyun ayrı bir sayı akışı kullanır; önemli anların görüntüsü bundan etkilenmez.
+  const quietRng = createRng(seed ^ 0x2b8);
   const throwRng = createRng(seed ^ 0x276);
   let quietUntilThrow = 1 + Math.floor(throwRng() * 8);
   const events = [...result.events].sort((a, b) => a.minute - b.minute);
+  const eventMinutes = new Set(events.map(({ minute }) => minute));
+  const lastMinute = Math.max(90, events.at(-1)?.minute ?? 90);
   const incomingIds = new Set(events.flatMap(({ type, replacementId }) =>
     type === "substitution" && replacementId ? [replacementId] : []));
   const roster = new Map(players.map((player) => [player.id, player]));
@@ -203,6 +218,7 @@ export function buildScript(
   let restartSide: Side | undefined;
   let secondHalfPending = false;
   let tunnelStepSeconds = 4;
+  let previousHolder: ScriptPlayer | undefined;
 
   const expected = new Map(players.map((player) => [player.id, player.home]));
   const at = (player: ScriptPlayer) => expected.get(player.id) ?? player.home;
@@ -482,17 +498,64 @@ export function buildScript(
     }
   }
 
-  function quietPlay(minute: number) {
-    const side = holder?.side ?? (rng() < 0.5 ? "home" : "away");
+  /** Sıradaki önemli an yakınsa, sakin oyunun topu götürmesi gereken yer ve kalan sakin dakika sayısı. */
+  function upcomingMoment(minute: number, from: number) {
+    const event = events.slice(from).find(({ type }) => steeringEvents.has(type));
+    if (!event || event.minute - minute > QUIET_STEER_MINUTES || (minute <= 45 && event.minute > 45)) return;
+    const side: Side = event.teamId === result.homeTeamId ? "home" : "away";
+    const zone = zoneOf(event);
+    const spot = zone ? zonePoint(side, zone) : undefined;
+    const local = spot ? pitch(side, spot.x, spot.y) : undefined;
+    let point: PitchPoint;
+    if (event.type === "corner") point = pitch(side, 86, (local?.y ?? 34) < 34 ? 9 : 59);
+    else if (event.type === "free_kick") point = spot ?? pitch(side, 78, 34);
+    else if (event.type === "penalty") point = pitch(side, 84, 34);
+    // Atak öncesi son pas buradan verilir: hedef bölgenin 14 m gerisi, aynı koridor.
+    else point = pitch(side, Math.max(30, (local?.x ?? 89) - 14), local?.y ?? 34);
+    let left = 0;
+    for (let m = minute; m < event.minute; m++) if (!eventMinutes.has(m) && m !== 45) left++;
+    // Atağı bitirecek oyuncu topu sakin pasla almaz; atak her zamanki gibi ona pasla başlar.
+    const finisher = event.type === "goal" || event.type === "chance" || event.type === "penalty_missed" ? event.playerId : undefined;
+    return { side, point, left: Math.max(1, left), finisher };
+  }
+
+  /** Topa en yakın oyuncunun takımı. */
+  function closerSide(): Side {
+    const home = nearest("home", position);
+    const away = nearest("away", position);
+    if (!home || !away) return home ? "home" : "away";
+    return metresBetween(at(home), position) <= metresBetween(at(away), position) ? "home" : "away";
+  }
+
+  /**
+   * Sakin dakika: takım topu kurar, kanada açar, ileri taşır, kaybeder; önemli an yakınsa topu oraya götürür.
+   * settle: devre arası düdüğünden önce top orta sahaya geri oynanır.
+   */
+  function quietPlay(minute: number, from: number, settle = false) {
+    const event = settle ? undefined : upcomingMoment(minute, from);
+    const side = holder?.side ?? event?.side ?? (settle ? closerSide() : quietRng() < 0.5 ? "home" : "away");
+    // Devre arası ve maç sonu düdüğünden hemen önce top el değiştirmez; devre öncesi top ortaya döner.
+    const closing = settle || (minute < 45 && 45 - minute <= 2) || lastMinute - minute <= 2;
+    const moment = event ?? (minute <= 45 && closing
+      ? { side, point: pitch(side, settle ? 42 : 45, 34), left: settle ? 1 : 45 - minute } : undefined);
+    const fresh = !holder;
     holder ??= nearest(side, position);
-    if (holder?.role === "GK") {
-      const outlet = pitch(side, 20, 34);
-      const receiver = nearest(side, outlet, holder, true);
-      emit("pass", side, "", 2, holder, receiver, receiver ? at(receiver) : outlet, 0, false);
-      holder = receiver;
+    const kicker = holder;
+    const local = (point: PitchPoint) => pitch(side, point.x, point.y);
+    const depth = local(position).x;
+    const tendency = tendencies[side] ?? {};
+    const steering = moment?.side === side ? moment : undefined;
+    // Önemli anı rakip oynayacaksa top kaybedilir; yoksa ileri bölgede daha sık kaybedilir.
+    const turnover = moment ? moment.side !== side && (moment.left <= 1 || quietRng() < 0.6)
+      : !closing && quietRng() < 0.1 + (depth > 70 ? 0.25 : depth > 52 ? 0.08 : 0);
+
+    // Topa uzak kalan oyuncu önce topa gelir.
+    if (!kicker || fresh || metresBetween(at(kicker), position) > 3) {
+      carry(side, position, false);
       return;
     }
-    if (minute > 45 && quietUntilThrow > 0 && active[opponent(side)].some(({ role }) => role !== "GK")
+    // Taç atışı önemli ana hazırlıkta ya da düdükten hemen önce araya girmez.
+    if (!moment && !closing && minute > 45 && quietUntilThrow > 0 && active[opponent(side)].some(({ role }) => role !== "GK")
       && --quietUntilThrow === 0) {
       const touchline = throwRng() < 0.5 ? 0 : 68;
       const inward = touchline === 0 ? 1 : -1;
@@ -511,13 +574,86 @@ export function buildScript(
       holder = receiver;
       return;
     }
-    const base = holder ? shape(holder, CENTER, side) : CENTER;
-    const anchor = { x: (CENTER.x + base.x) / 2, y: (CENTER.y + base.y) / 2 };
-    const angle = Math.atan2(anchor.y - position.y, anchor.x - position.x) + (rng() - 0.5) * 1.6;
-    carry(side, withinPitch({ x: position.x + 3 * Math.cos(angle), y: position.y + 3 * Math.sin(angle) }), false);
+
+    // Hedefe zaman varsa top önce hedefin tarafındaki kanattan ilerler, son pasta içeri girer.
+    const route = steering && steering.left >= 2 && !settle
+      ? { x: steering.point.x, y: steering.point.y < 34 ? 7 : 61 } : steering?.point;
+    const carryChance = kicker.role === "GK" || turnover || settle ? 0 : steering ? 0.15 : wingY(position.y) ? 0.55 : 0.2;
+    // Kanadın hemen içindeki oyuncu (iç koridor) topu çapraz, çizgiye doğru sürer.
+    const innerChannel = !wingY(position.y) && Math.abs(position.y - 34) > 10;
+    // Sakin top sürme: 2 sn'de en çok 4 m, oyuncu topun önünde kalır.
+    const quietCarry = (goal: PitchPoint) => {
+      const direction = Math.atan2(goal.y - position.y, goal.x - position.x) + (quietRng() - 0.5) * 0.5;
+      const step = Math.min(4, Math.max(1, metresBetween(position, goal)));
+      emit("dribble", side, "", QUIET_MS / 1000, kicker, undefined,
+        withinPitch({ x: position.x + step * Math.cos(direction), y: position.y + step * Math.sin(direction) }), 0, false);
+    };
+    if (quietRng() < (innerChannel && !steering ? Math.max(carryChance, 0.45) : carryChance)) {
+      quietCarry(route ?? pitch(side, Math.min(100, depth + 10),
+        wingY(position.y) ? local(position).y : innerChannel ? (local(position).y < 34 ? 4 : 64) : 34));
+      return;
+    }
+
+    const team = turnover ? opponent(side) : side;
+    const aim = route ?? (turnover && moment ? moment.point : undefined);
+    const focus = steering ? (steering.left <= 1 ? 5 : 8 + 6 * steering.left) : 5;
+    const candidates = active[team].flatMap((player) => {
+      if (player === kicker || (event && player.id === event.finisher)) return [];
+      if (player.role === "GK" && (turnover || depth > 40)) return [];
+      const spot = at(player);
+      // Alıcı en çok 1.2 m adım atar: pası kesen topa, diğerleri hücum yönüne ya da hedefe doğru;
+      // kanadın içindeki oyuncu çizgiye açılır.
+      const wide = Math.abs(spot.y - 34) > 10;
+      const toward = turnover ? position : aim ?? pitch(side, local(spot).x + (wide ? 1 : 50),
+        wide ? (local(spot).y < 34 ? 0 : 68) : local(spot).y);
+      const gap = metresBetween(spot, toward);
+      const step = gap > 0 ? Math.min(1.2, gap) / gap : 0;
+      const to = withinPitch({ x: spot.x + (toward.x - spot.x) * step, y: spot.y + (toward.y - spot.y) * step });
+      const length = metresBetween(position, to);
+      if (length < QUIET_PASS.min || length > QUIET_PASS.max) return [];
+      // Alıcı topa sakin dakikanın içinde yetişebilmeli.
+      if (approachMs(metresBetween(spot, to) + 1) + 300 > QUIET_MS) return [];
+      const forward = local(to).x - depth;
+      let weight = forward > 6 ? 1.2 : forward < -4 ? 0.55 : 0.9;
+      if (Math.abs(to.y - position.y) > 22) weight *= 1.4;
+      if (wingY(to.y)) weight *= 4;
+      // Gerçek maçta pasların çoğu 20 m altıdır; uzun top daha seyrek.
+      weight *= length < 15 ? 1.8 : length < 22 ? 1.3 : 0.6;
+      if (player === previousHolder) weight *= 0.3;
+      // Devre öncesi geri oynamada top santra yerine yakın oyuncuya gider; öndekiler geri koşabilir.
+      if (settle) weight *= Math.exp(-metresBetween(to, formationPosition(player, player.home, CENTER)) / 4);
+      if (tendency.passing === "short") weight *= length < 16 ? 1.6 : length > 26 ? 0.5 : 1;
+      if (tendency.passing === "long") weight *= length > 24 ? 2 : length < 12 ? 0.6 : 1;
+      if (tendency.style === "attacking" && forward > 6) weight *= 1.3;
+      if (tendency.style === "defensive") weight *= forward < -4 ? 1.3 : forward > 6 ? 0.85 : 1;
+      if (aim) {
+        // Hedefe yaklaştıran pas öne çıkar, uzaklaştıran seyrekleşir.
+        const gain = metresBetween(position, aim) - metresBetween(to, aim);
+        weight *= Math.exp(-metresBetween(to, aim) / focus) * (gain > 0 ? 1 + gain / 10 : 0.35);
+      }
+      return [{ player, to, length, weight }];
+    });
+    const total = candidates.reduce((sum, { weight }) => sum + weight, 0);
+    let pick = quietRng() * total;
+    const choice = candidates.find(({ weight }) => (pick -= weight) <= 0) ?? candidates.at(-1);
+    if (!choice || !(total > 0)) {
+      carry(side, kicker.role === "GK" ? position : withinPitch({ x: position.x + (side === "home" ? 2 : -2), y: position.y }), false);
+      return;
+    }
+
+    const { player: receiver, to, length } = choice;
+    // Süreler tam milisaniye: vuruş anı diğer eylemlerle aynı yuvarlamayı kullanır.
+    const travel = Math.floor(length / quietPassSpeed(length) * 1000);
+    // Kalan süre vuruş hazırlığına gider; sakin dakika 2 sn sürer.
+    const windup = Math.max(QUIET_WINDUP_MS, QUIET_MS - travel);
+    const long = length > 24;
+    emit(long ? "long_ball" : "pass", side, "", (windup + travel) / 1000, kicker, receiver, to,
+      long ? 2 + length * 0.05 : 0, false);
+    drafts.at(-1)!.windupMs = windup;
+    previousHolder = kicker;
+    holder = receiver;
   }
 
-  const lastMinute = Math.max(90, events.at(-1)?.minute ?? 90);
   let eventIndex = 0;
   let restart: MatchEvent | undefined;
   kickoff("home");
@@ -568,10 +704,16 @@ export function buildScript(
           const victim = nearest(victimSide, spot, undefined, true) ?? nearest(victimSide, spot);
           if (actor && victim) {
             gain(victimSide);
-            if (holder === victim) carry(victimSide, spot);
+            const gap = metresBetween(position, spot);
+            // Duran oyuncu topu uzun süremez, top ondan kaçar. Top 12 m'den uzaktaysa faul topun
+            // 12 m ilerisinde olur; faulü yapacak oyuncu oraya koşar.
+            // Kaleci kalesinden çıkmaz; kaleci faulünde top kalecinin yanına kadar sürülür.
+            if (holder === victim) carry(victimSide, gap > 12 && actor.role !== "GK" ? {
+              x: position.x + (spot.x - position.x) * 12 / gap, y: position.y + (spot.y - position.y) * 12 / gap,
+            } : spot);
             else pass(victimSide, victim, spot);
-            const approach = approachMs(metresBetween(at(actor), spot) + 8) / 1000;
-            emit("foul", side, "Hakem faulü verdi.", Math.max(4, 2 * approach), actor, victim);
+            const approach = approachMs(metresBetween(at(actor), position) + 8) / 1000;
+            emit("foul", side, "Hakem faulü verdi.", Math.max(4, Math.ceil(2000 * approach) / 1000), actor, victim);
           }
 
           // İkinci sarı ve kırmızı aynı faulün ardından gelir.
@@ -638,6 +780,13 @@ export function buildScript(
 
     if (secondHalfPending) kickoff("away");
     if (minute === 45) {
+      // Devre arası 8 sn sürer. İlk yarı rakip kale önünde bittiyse top önce orta sahaya geri oynanır,
+      // böylece oyuncular santra dizilişine yetişir (8 sn'de ~36 m yürünebilir).
+      const kickoffGap = () => Math.max(...[...active.home, ...active.away]
+        .map((player) => metresBetween(at(player), formationPosition(player, player.home, CENTER))));
+      for (let step = 0; step < 3 && (metresBetween(position, CENTER) > 25 || kickoffGap() > 36); step++) {
+        quietPlay(minute, eventIndex, true);
+      }
       secondHalfPending = true;
       restartSide = "away";
       let next = eventIndex;
@@ -650,7 +799,7 @@ export function buildScript(
       const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration, 0);
       emit("full_time", null, "Maç sona erdi.", Math.max(4, (redExitDeadline - finalWhistle) / 1000));
     }
-    if (!drafts.length) quietPlay(minute);
+    if (!drafts.length) quietPlay(minute, eventIndex);
 
     for (const draft of drafts) {
       const t = elapsed / speed;
