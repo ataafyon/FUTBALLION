@@ -42,7 +42,7 @@ describe("suspiciousTransfers", () => {
   it("çok pahalı satışı (para aktarma) işaretler", () => {
     const [flag] = suspiciousTransfers([transfer("t1", { price: 400_000 })], values);
     expect(flag).toMatchObject({ kind: "overpriced-sale", clubIds: ["A", "B"], transferIds: ["t1"] });
-    expect(flag!.message).toContain("4.0 katına");
+    expect(flag!.message).toContain("4,0 katına");
     expect(flag!.score).toBeGreaterThan(40);
   });
 
