@@ -55,6 +55,16 @@ describe("cardRows", () => {
       expect(a.redCards > b.redCards || (a.redCards === b.redCards && a.yellowCards >= b.yellowCards)).toBe(true);
     }
   });
+
+  it("kartları eşit olanlar aynı sırayı paylaşır", () => {
+    const rows = cardRows(played);
+    const same = (i: number) => rows[i]!.redCards === rows[i - 1]!.redCards && rows[i]!.yellowCards === rows[i - 1]!.yellowCards;
+    expect(rows.some((_, i) => i > 0 && same(i))).toBe(true);
+    expect(rows[0]?.rank).toBe(1);
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i]!.rank).toBe(same(i) ? rows[i - 1]!.rank : i + 1);
+    }
+  });
 });
 
 describe("teamRows", () => {
