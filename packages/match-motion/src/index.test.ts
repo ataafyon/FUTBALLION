@@ -28,6 +28,25 @@ describe("positionsAt", () => {
     expect(distance(receiver, gap.ball)).toBeLessThan(distance(positionsAt(DEMO_SCRIPT, first.t + first.duration).players[first.target!]!, gap.ball));
   });
 
+  it("uzaktaki pas alıcısına sahiplik vermeden en yakın oyuncuyu topa koşturur", () => {
+    const ball = { x: 65, y: 34 };
+    const players = DEMO_SCRIPT.players.slice(1, 4).map((player, i) => ({
+      ...player, home: { x: [62, 65, 90][i]!, y: [34, 38, 34][i]! },
+    }));
+    const action = {
+      ...DEMO_SCRIPT.actions[0]!, kind: "pass" as const, t: 0, duration: 150,
+      actor: players[0]!.id, target: players[2]!.id,
+      ball: { from: players[0]!.home, to: ball, height: 0 },
+    };
+    const script = { ...DEMO_SCRIPT, players, actions: [action], durationMs: 3000 };
+    const loose = positionsAt(script, 150);
+    const recovered = positionsAt(script, 2200);
+    expect(loose.possessionOwner).toBeUndefined();
+    expect(recovered.possessionOwner).toBe(players[0]!.id);
+    expect(recovered.ball).toEqual(loose.ball);
+    expect(loose.ball).toEqual({ ...ball, z: 0 });
+  });
+
   it("starts the actor and receiver at the action time without teleporting them", () => {
     const action = { ...DEMO_SCRIPT.actions[0]!, t: 600 };
     const script = { ...DEMO_SCRIPT, actions: [action], durationMs: 2200 };
