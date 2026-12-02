@@ -10,7 +10,15 @@ describe("Oyun menüsü", () => {
       ["Maç", ["/mac/izle", "/mac", "/dostluk", "/mac/3d-demo", "/mac/3d-demo/figur"]],
       ["Yönetim", ["/antrenman", "/tesisler", "/akademi", "/transfer"]],
       ["Lig", ["/haberler", "/istatistik", "/karsilastir", "/rozetler", "/sezon-sonu", "/dunya"]],
+      ["Yönetici", ["/yonetim/uyeler"]],
     ]);
+  });
+
+  it("üyelik başvuruları bağlantısını yalnızca yöneticiye gösterir", () => {
+    const links = (isAdmin: boolean) => getGameMenu(isAdmin).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(links(true)).toContain("/yonetim/uyeler");
+    expect(links(false)).not.toContain("/yonetim/uyeler");
+    expect(getMobileMenu(getGameMenu(true)).moreGroups.at(-1)?.label).toBe("Yönetici");
   });
 
   it.each([
@@ -28,7 +36,7 @@ describe("Oyun menüsü", () => {
     const { shortcuts, moreGroups } = getMobileMenu(menuGroups);
 
     expect(shortcuts.map(({ href }) => href)).toEqual(["/kulup", "/kadro", "/taktik", "/mac/canli"]);
-    expect(moreGroups.map(({ label }) => label)).toEqual(["Ana", "Maç", "Yönetim", "Lig"]);
+    expect(moreGroups.map(({ label }) => label)).toEqual(["Ana", "Maç", "Yönetim", "Lig", "Yönetici"]);
     expect(moreGroups[0]?.items.map(({ href }) => href)).toEqual(["/fikstur", "/puan-durumu"]);
   });
 
