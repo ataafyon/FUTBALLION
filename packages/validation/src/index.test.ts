@@ -63,6 +63,16 @@ describe("validateClubPayload", () => {
   });
 });
 
+describe("ayrık yazılmış (NFD) Türkçe harfler", () => {
+  it("kulüp ve oyuncu adlarında birleşik yazılmış gibi kabul edilir", () => {
+    expect("Gül".normalize("NFD")).not.toBe("Gül");
+    expect(validateClubPayload({ ...club, name: "Gülşen Spor".normalize("NFD") })).toEqual({ ok: true });
+    const players = squad();
+    players[0] = { ...players[0]!, firstName: "Gül".normalize("NFD"), lastName: "Öztürk".normalize("NFD") };
+    expect(validateSquadPayload(players)).toEqual({ ok: true });
+  });
+});
+
 describe("validateSquadPayload", () => {
   it("geçerli 25 kişilik kadroyu kabul eder", () => {
     expect(validateSquadPayload(squad())).toEqual({ ok: true });
