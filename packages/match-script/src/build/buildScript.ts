@@ -344,7 +344,7 @@ export function buildScript(
     if (restart) {
       // Oyuncular gol anonsu sırasında santra dizilişine dönmeye başlar.
       drafts.push({ kind: "dribble", restart, side, commentary: "", highlight: false,
-        duration: restart === "goal" ? 15_000 : (8 - tunnelExitSeconds) * 1000, score });
+        duration: restart === "goal" ? 9500 : (8 - tunnelExitSeconds) * 1000, score });
     }
     const formation = kickoffFormation([...active.home, ...active.away], side, actor, receiver, aim);
     if (actor) expected.set(actor.id, CENTER);
@@ -491,12 +491,13 @@ export function buildScript(
       0.5, finisher, saved ? keeper : undefined, path.to, path.height, true, path, saved ? 25 + power * 6 : 28, setup, previous);
     holder = undefined;
     if (goal) {
+      // Gol anonsu sürerken kaleci filedeki topa yürür.
       emit("goal", side, "Gol! Top ağlarda.", 0.7, scorer);
       restartSide = opponent(side);
       // Kaleci topu fileden alır ve aynı topu santraya gönderir.
-      const pickupSeconds = keeper ? 5.5 : 0;
-      emit("dribble", restartSide, "", pickupSeconds + 2.3, keeper, undefined, CENTER, 2.2, false);
-      Object.assign(drafts.at(-1)!, { restart: "goal", windupMs: pickupSeconds * 1000 } as const);
+      const pickupSeconds = keeper ? 0.3 : 0;
+      emit("goal_return", restartSide, "", pickupSeconds + 4.2, keeper, undefined, CENTER, 2.2, false);
+      Object.assign(drafts.at(-1)!, { restart: "goal", windupMs: pickupSeconds * 1000, flightMs: 1800 } as const);
       emit("celebration", side, "Gol sevinci başladı.", 6, scorer ?? finisher);
       kickoff(opponent(side));
     } else if (saved) {
@@ -674,7 +675,7 @@ export function buildScript(
     }
     if (minute === lastMinute) {
       const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration, 0);
-      emit("full_time", null, "Maç sona erdi.", Math.max(36, (redExitDeadline - finalWhistle) / 1000));
+      emit("full_time", null, "Maç sona erdi.", Math.max(19.8, (redExitDeadline - finalWhistle) / 1000));
     }
     if (!drafts.length) quietPlay(minute);
 
@@ -683,6 +684,7 @@ export function buildScript(
       elapsed += draft.duration;
       actions.push({
         ...draft, id: `a${actions.length + 1}`, minute, t, duration: draft.duration / speed,
+        ...(draft.flightMs !== undefined && { flightMs: draft.flightMs / speed }),
         ...(draft.windupMs !== undefined && { windupMs: draft.windupMs / speed }),
       });
     }

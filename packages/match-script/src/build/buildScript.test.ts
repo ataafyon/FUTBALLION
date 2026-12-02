@@ -199,6 +199,7 @@ describe("buildScript", () => {
       durationMs: normal.durationMs / 2,
       actions: normal.actions.map((action) => ({
         ...action, t: action.t / 2, duration: action.duration / 2,
+        ...(action.flightMs !== undefined && { flightMs: action.flightMs / 2 }),
         ...(action.windupMs !== undefined && { windupMs: action.windupMs / 2 }),
       })),
     });

@@ -231,7 +231,9 @@ describe("gol sevinci ve tünel", () => {
     const halfStart = positionsAt(script, half.t);
     const halfEnd = positionsAt(script, half.t + half.duration - 100);
     for (const keeper of script.players.filter((player) => player.role === "GK")) {
-      expect(distance(halfEnd.players[keeper.id]!, tunnel)).toBeLessThan(distance(halfStart.players[keeper.id]!, tunnel));
+      const start = halfStart.players[keeper.id]!;
+      expect(start.targetFacing).toBeCloseTo(Math.atan2(tunnel.y - start.y, tunnel.x - start.x));
+      expect(distance(halfEnd.players[keeper.id]!, tunnel)).toBeLessThan(distance(start, tunnel));
     }
     const final = script.actions.at(-1)!;
     expect(Object.values(positionsAt(script, final.t + 1000).players)
@@ -249,7 +251,11 @@ describe("gol sevinci ve tünel", () => {
       const label = `${seed}/${scene.minute}/${scene.actor}`;
       expect(scene.duration).toBe(6000);
       const returning = script.actions[script.actions.indexOf(scene) - 1]!;
+      expect(returning.kind).toBe("goal_return");
       expect(returning.ball?.to).toEqual({ x: 52.5, y: 34 });
+      const arrival = returning.t + returning.windupMs! + returning.flightMs!;
+      expect(arrival).toBeLessThan(scene.t);
+      expect(positionsAt(script, arrival + 1).ball).toEqual({ x: 52.5, y: 34, z: 0 });
       if (returning.actor) {
         const pickup = positionsAt(script, returning.t + returning.windupMs!);
         expect(distance(pickup.players[returning.actor]!, pickup.ball), label).toBeLessThan(0.6);
