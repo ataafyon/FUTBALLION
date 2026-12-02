@@ -6,6 +6,7 @@ import React, { useState, type FormEvent } from "react";
 import { ensureFairplayDevice } from "../lib/fairplay-device";
 import { signUp } from "../lib/actions";
 import { signInWithFairplay } from "../lib/fairplay-sign-in";
+import { registrationCooldownLeft, startRegistrationCooldown } from "./registration-cooldown";
 import { validateSignIn, validateSignUp, type FieldErrors } from "../lib/validation";
 
 const fields = {
@@ -57,14 +58,11 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
     setSubmitting(true);
     try {
       if (isSignUp) {
-        const key = "futballion:registration-attempt";
-        const now = Date.now();
-        const remaining = 60_000 - (now - Number(window.localStorage.getItem(key)));
+        const remaining = registrationCooldownLeft(window.localStorage, Date.now());
         if (remaining > 0) {
           setSubmitError(`Yeni başvuru için ${Math.ceil(remaining / 1000)} saniye bekle.`);
           return;
         }
-        window.localStorage.setItem(key, String(now));
       }
       const result = isSignUp
         ? await signUp({ username, password, confirmPassword })
@@ -74,6 +72,8 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
       } else if (result.fields) {
         setErrors(result.fields);
       } else if (result.destination) {
+        // Bekleme yalnızca kabul edilen başvurudan sonra: alınmış kullanıcı adında hemen yeniden denenebilir.
+        if (isSignUp) startRegistrationCooldown(window.localStorage, Date.now());
         router.replace(result.destination);
         router.refresh();
       }
