@@ -60,7 +60,10 @@ function chooseLine(
     scoreboard ? `${score}.` : undefined,
   ];
 
-  const candidates = (phrases: readonly string[]) => phrases.flatMap((phrase) => {
+  // Ad ortada geçen veya ikinci oyuncu isteyen cümleler, o ad yoksa kullanılmaz.
+  const usable = (phrase: string) => (player || !/.\$/u.test(phrase))
+    && (target || !phrase.includes("%") || action.kind === "substitution");
+  const candidates = (phrases: readonly string[]) => phrases.filter(usable).flatMap((phrase) => {
     const line = phrase
       .replace(/\$ /g, () => player ? `${player} ` : "")
       .replace(/%/g, () => target || "yedek oyuncu")
