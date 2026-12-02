@@ -137,7 +137,7 @@ export function AppearanceEditor({
         <fieldset>
           <legend className="mb-1 text-xs text-brand-silver">Vesikalık foto (isteğe bağlı)</legend>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer rounded-md border border-brand-green/60 px-3 py-1.5 text-xs text-white hover:border-brand-lime">
+            <label className="cursor-pointer rounded-md border border-brand-green/60 px-3 py-1.5 text-xs text-brand-silver hover:border-brand-lime">
               {busy ? "Yükleniyor…" : extras.photo ? "Fotoğrafı değiştir" : "Fotoğraf yükle"}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={upload} disabled={busy} />
             </label>
