@@ -64,3 +64,8 @@ export function money(amount: number): string {
 export function byScore(flags: FairplayFlag[]): FairplayFlag[] {
   return flags.sort((a, b) => b.score - a.score || a.kind.localeCompare(b.kind));
 }
+
+/** Oranı Türkçe ondalıkla, tek basamakla yazar: 4 → "4,0", 2.25 → "2,3". */
+export function ratioText(ratio: number): string {
+  return ratio.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}

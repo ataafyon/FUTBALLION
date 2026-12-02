@@ -1,6 +1,6 @@
 import type { Player } from "@futballion/shared";
 import { marketValue } from "@futballion/valuation";
-import { byScore, DAY_MS, FAIRPLAY_RULES as rules, money, score, type FairplayFlag, type Transfer } from "./rules";
+import { byScore, DAY_MS, FAIRPLAY_RULES as rules, money, ratioText, score, type FairplayFlag, type Transfer } from "./rules";
 
 type ValuedPlayer = Pick<Player, "id" | "age" | "attributes" | "position" | "contractYears">;
 
@@ -34,7 +34,7 @@ export function suspiciousTransfers(
         ...base,
         kind: "overpriced-sale",
         score: score(40 + (ratio - rules.overpricedRatio) * 20),
-        message: `Oyuncu piyasa değerinin ${ratio.toFixed(1)} katına satıldı `
+        message: `Oyuncu piyasa değerinin ${ratioText(ratio)} katına satıldı `
           + `(fiyat ${money(transfer.price)}, değer ${money(value)}). Alıcı satıcıya para aktarıyor olabilir.`,
       });
     } else if (ratio <= rules.underpricedRatio) {
