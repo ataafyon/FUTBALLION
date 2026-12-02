@@ -39,7 +39,10 @@ const facilities: Record<FacilityType, { description: string; icon: string }> = 
   },
 };
 
-export function FacilitiesScreen({ remote }: { remote: RemoteFacilities | null }) {
+export function FacilitiesScreen({ remote, upgradeAction = startFacilityUpgrade }: {
+  remote: RemoteFacilities | null;
+  upgradeAction?: (type: FacilityType) => ReturnType<typeof startFacilityUpgrade>;
+}) {
   const [clock, setClock] = useState<{ base: number; elapsed: number }>();
   const [selected, setSelected] = useState<FacilityType | null>(null);
   const [error, setError] = useState<string>();
@@ -64,7 +67,7 @@ export function FacilitiesScreen({ remote }: { remote: RemoteFacilities | null }
     setError(undefined);
     startTransition(async () => {
       try {
-        const result = await startFacilityUpgrade(type);
+        const result = await upgradeAction(type);
         if (!result.ok) setError(result.error);
       } catch {
         setError("İnşaat başlatılamadı.");
