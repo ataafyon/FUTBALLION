@@ -53,3 +53,17 @@ it("pazarı mevki, yaş ve güncel fiyata göre süzer ve sıralar", () => {
   });
   expect(result.map(({ id }) => id)).toEqual(["a2", "a1"]);
 });
+
+it("pazarda oyuncunun asıl rolü görünür ve role göre süzülür", () => {
+  const rows = [
+    { ...base, id: "b1", player: { ...player, position: "DF", role: "LB" } },
+    { ...base, id: "b2", player: { ...player, position: "DF", role: "CB" } },
+    // Rol yoksa veya mevkiyle uyuşmuyorsa mevkinin varsayılan rolü kullanılır.
+    { ...base, id: "b3", player: { ...player, position: "FW", role: "CB" } },
+  ];
+  const { market } = toMarket({ id: "mine", budget: 500_000 }, rows, [], now);
+  expect(market.map(({ player: { role } }) => role)).toEqual(["LB", "CB", "ST"]);
+  const all = { minAge: "", maxAge: "", minPrice: "", maxPrice: "", sort: "end" };
+  expect(filterListings(market, { ...all, position: "LB" }).map(({ id }) => id)).toEqual(["b1"]);
+  expect(filterListings(market, { ...all, position: "DF" }).map(({ id }) => id)).toEqual(["b1", "b2"]);
+});
