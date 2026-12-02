@@ -68,3 +68,17 @@ describe("moraleRatingModifier", () => {
     expect(moraleRatingModifier(morale)).toBeCloseTo(expected);
   });
 });
+
+describe("bozuk veri", () => {
+  it("sayı olmayan moral nötr sayılır, puan çarpanı 1 olur", () => {
+    expect(moraleRatingModifier(Number.NaN)).toBeCloseTo(1);
+    expect(updateMoraleAfterMatch({ morale: Number.NaN }, fullMatch)).toBe(updateMoraleAfterMatch({ morale: 50 }, fullMatch));
+  });
+
+  it("sayı olmayan dakika, gol ve liderlik 0 sayılır", () => {
+    const broken = { ...fullMatch, minutes: Number.NaN, goals: Number.NaN, captainLeadership: Number.NaN };
+    const zero = { ...fullMatch, minutes: 0, goals: 0, captainLeadership: 0 };
+    expect(updateMoraleAfterMatch({ morale: 60 }, broken)).toBe(updateMoraleAfterMatch({ morale: 60 }, zero));
+    expect(Number.isFinite(updateMoraleAfterMatch({ morale: 60 }, broken))).toBe(true);
+  });
+});
