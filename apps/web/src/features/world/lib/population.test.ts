@@ -11,6 +11,13 @@ describe("dünya doldurma", () => {
     expect(clubs.every(({ budget }) => budget === ECONOMY_BALANCE.startingBudget)).toBe(true);
   });
 
+  it("farklı tohumlarda da kulüp adları veritabanının 24 karakter sınırını aşmaz", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { clubs } = planWorldPopulation("world", leagueIds, seed, now);
+      expect(clubs.filter(({ name }) => name.length > 24).map(({ name }) => name)).toEqual([]);
+    }
+  });
+
   it("48 kulüp, 1200 oyuncu ve 720 maç yazar, veritabanındaki kulüp kimliklerini kullanır", async () => {
     const plan = planWorldPopulation("world", leagueIds, 126, now);
     const ids = new Map(plan.clubs.map(({ id }, index) => [id, `stored-${index}`]));
