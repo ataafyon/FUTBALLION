@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { completeUpgrades } from "@futballion/facilities";
+import { isSupabaseConfigured } from "../../lib/supabase/env";
 import { readClubFacilities } from "../facilities/lib/actions";
 import { loadDemo } from "../facilities/lib/storage";
 import { loadClub } from "../team-builder/lib/storage";
@@ -21,7 +22,8 @@ export function useSeason() {
 
   useEffect(() => {
     let active = true;
-    readClubFacilities().then((remote) => {
+    const remoteFacilities = isSupabaseConfigured ? readClubFacilities() : Promise.resolve(null);
+    remoteFacilities.then((remote) => {
       if (active) setFacilities(remote ?? loadDemo()?.facilities ?? null);
     }).catch((error: unknown) => {
       console.error("Tesisler okunamadı.", error);
