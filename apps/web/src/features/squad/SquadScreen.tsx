@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingStatus } from "@/features/season/LoadingStatus";
 import { EnergyValue } from "./EnergyValue";
 
 import {
@@ -158,7 +159,7 @@ export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | nu
     setLoaded(true);
   }, [remoteClub]);
 
-  if (!remoteClub && !loaded) return null;
+  if (!remoteClub && !loaded) return <LoadingStatus label="Kadro" />;
 
   const club = remoteClub ?? localClub;
   if (!club) {

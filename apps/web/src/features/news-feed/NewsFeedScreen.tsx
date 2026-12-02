@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
+import { LoadingStatus } from "@/features/season/LoadingStatus";
 import { useSeason } from "@/features/season/useSeason";
 import { buildNewsFeed, type NewsItem } from "./lib/feed";
 
@@ -37,7 +38,7 @@ export function NewsFeedScreen() {
   const { season, loading } = useSeason();
   const [onlyMine, setOnlyMine] = useState(false);
 
-  if (loading) return null;
+  if (loading) return <LoadingStatus label="Haberler" />;
 
   if (!season) {
     return (

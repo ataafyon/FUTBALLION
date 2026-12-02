@@ -5,6 +5,7 @@ import { ROUNDS_PER_SEASON, type Fixture } from "@futballion/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ClubCrest } from "../crest/components/ClubCrest";
+import { LoadingStatus } from "../season/LoadingStatus";
 import { useSeason } from "../season/useSeason";
 import { liveMatchHref } from "../live-match-data/timing";
 import { clubFixtures, defaultRound, fixturesForRound, formatKickoffTr, outcomeFor, type Outcome } from "./lib/fixtures";
@@ -97,7 +98,7 @@ export function FixturesScreen({ remoteSchedule }: { remoteSchedule: RemoteSched
 function DemoFixtures() {
   const { season, loading, playNextRound } = useSeason();
 
-  if (loading) return null;
+  if (loading) return <LoadingStatus label="Fikstür" />;
 
   if (!season) {
     return (
