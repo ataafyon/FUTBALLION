@@ -17,10 +17,12 @@ export function NextMatchClock({ id, kickoffAt, label, serverNowMs }: {
   id: string; kickoffAt: string; label: string; serverNowMs: number;
 }) {
   const [now, setNow] = useState(serverNowMs);
+  // Cihaz saati yanlış olabilir; sunucuyla aradaki fark korunur.
+  const [offsetMs] = useState(() => serverNowMs - Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    const timer = setInterval(() => setNow(Date.now() + offsetMs), 15_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [offsetMs]);
 
   const kickoff = Date.parse(kickoffAt);
   const live = liveMatchHref(id, kickoff, now);
