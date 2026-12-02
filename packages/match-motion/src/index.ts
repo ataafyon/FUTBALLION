@@ -21,6 +21,7 @@ export interface MatchPositions {
   players: Record<string, PlayerPosition>;
   ball: PitchPoint & { z: number };
   possessionSide?: Side;
+  possessionOwner?: string;
 }
 
 interface Frame {
@@ -39,6 +40,7 @@ interface Frame {
 
 interface Possession {
   owner?: string;
+  chaser?: string;
   point: PitchPoint;
 }
 
@@ -52,6 +54,9 @@ const KEEPER_INSET = 0.05;
 const STEERING_ANGLES = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
 const receivingKinds = new Set(["kickoff", "pass", "long_ball", "corner", "free_kick"]);
 const takingKinds = new Set(["save", "tackle", "interception", "dribble"]);
+const isDuel = (action?: ScriptAction) => action?.kind === "tackle" || action?.kind === "interception";
+const CONTROL_DISTANCE = 1.5;
+const DUEL_DISTANCE = 1;
 const strikingKinds = new Set(["shot", "header", "penalty"]);
 const cardKinds = new Set<ScriptAction["kind"]>(["yellow_card", "red_card"]);
 export const isStrike = (kind: ScriptAction["kind"]) => receivingKinds.has(kind) || strikingKinds.has(kind);
@@ -325,9 +330,11 @@ function compile(script: MatchScript) {
   ) {
     const actorIndex = action?.actor === undefined ? undefined : indices.get(action.actor);
     const ownerIndex = possession.owner === undefined ? undefined : indices.get(possession.owner);
+    const chaserIndex = possession.chaser === undefined ? undefined : indices.get(possession.chaser);
     const ownerSide = ownerIndex === undefined ? undefined : players[ownerIndex]!.side;
-    const possessionSide = (action?.ball || action?.kind === "save" || action?.kind === "interception" || action?.kind === "tackle")
-      ? action.side ?? ownerSide : ownerSide;
+    const duel = isDuel(action) && action?.windupMs !== undefined ? action : undefined;
+    const possessionSide = (!duel && (action?.ball || action?.kind === "save" || isDuel(action)))
+      ? action?.side ?? ownerSide : ownerSide;
     if (time < until && sideChanges.at(-1)!.side !== possessionSide) sideChanges.push({ time, side: possessionSide });
     const restart = action?.restart;
     const kickoff = restart === "half_time_exit"
@@ -346,6 +353,11 @@ function compile(script: MatchScript) {
     const foulContact = contactPoint
       ? { x: contactPoint.x, y: contactPoint.y + (contactPoint.y < CENTER.y ? 0.98 : -0.98) } : undefined;
     const offender = foul ? action.actor : upcomingFoul ? upcoming?.actor : undefined;
+    const duelTime = duel ? duel.t + duel.windupMs! : Infinity;
+    const loser = duel?.kind === "tackle" ? duel.target : undefined;
+    const approach = actorIndex === undefined ? undefined : before[actorIndex];
+    const retreat = approach && loser
+      ? Math.atan2(possession.point.y - approach.y, possession.point.x - approach.x) : 0;
     const strikeTime = setup ? action!.t + (action!.windupMs ?? 0) : 0;
     // Sekiz saniyelik arada tünel yönündeki ilk adımları göster, ardından santraya dön.
     const tunnelWalkUntil = restart === "half_time_exit" ? time + 750 : time;
@@ -353,10 +365,15 @@ function compile(script: MatchScript) {
     if (time < until) frames.at(-1)!.off = inactive;
     while (time < until) {
       const liningUp = time < strikeTime;
-      const nextTime = Math.min(until, time + STEP_MS, liningUp ? strikeTime : Infinity);
+      const nextTime = Math.min(until, time + STEP_MS, liningUp ? strikeTime : Infinity,
+        time < duelTime ? duelTime : Infinity);
       const ball = action?.ball
         ? ballAlongAction(action, possession.point, time, script.speed ?? 1)
         : possession.point;
+      if (time === duelTime && actorIndex !== undefined && !off[actorIndex]
+        && metresBetween(before[actorIndex]!, ball) <= DUEL_DISTANCE && sideChanges.at(-1)!.side !== duel?.side) {
+        sideChanges.push({ time, side: duel?.side ?? undefined });
+      }
       const tunnelWalk = time < tunnelWalkUntil;
       const limit = tunnelWalk ? 2 : formation ? 6 : MAX_SPEED;
       const after: PitchPoint[] = [];
@@ -379,27 +396,34 @@ function compile(script: MatchScript) {
           (upcoming.kind === "interception" || upcoming.kind === "tackle");
         const nextPoint = nextActor ? nextBall.from : nextTarget ? nextBall.to
           : nextTakeover ? action?.ball?.to ?? possession.point : undefined;
-        const deadline = upcoming && (upcoming.t + (upcoming.kind === "kickoff" ? 0 : nextTarget ? upcoming.duration : upcoming.windupMs ?? 0));
+        const deadline = upcoming && (upcoming.t + (upcoming.kind === "kickoff" || nextTakeover ? 0
+          : nextTarget ? upcoming.duration : upcoming.windupMs ?? 0));
         const savingShot = player.role === "GK" && action?.target === player.id &&
           saveContact(upcoming) !== undefined && strikingKinds.has(action.kind);
         const occupied = (action?.actor === player.id && action.kind !== "miss" && action.kind !== "penalty_missed") || (action?.target === player.id &&
           (action.kind === "foul" || cardKinds.has(action.kind)
             || (action.ball && (isStrike(action.kind) || saveContact(action) !== undefined))));
         const preparation = !occupied && nextPoint && deadline !== undefined &&
-          deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450;
-        const holding = player.id === possession.owner && (!action?.ball || time < action.t + (action.windupMs ?? 0))
+          (nextTakeover && action?.kind === "pass" && !action.target ||
+            deadline - time <= approachMs(metresBetween(start, nextPoint)) + 450);
+        const holding = (i === ownerIndex || i === chaserIndex) && (!action?.ball || time < action.t + (action.windupMs ?? 0))
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
         // Gol sevinci sürerken oyuncular santra dizilişine dönmeye başlar.
         const returnSpot = goalKickoff?.kickoffPositions?.[player.id];
         const setPieceSpot = liningUp && !savingShot ? setup?.[player.id] : undefined;
         const exit = exits[i];
         const contact = player.id === offender ? foulContact : undefined;
+        const losingBall = player.id === loser;
+        // Topu kaybeden oyuncu temasın ardından dengesini toplamak için geri adım atar.
+        const recoil = losingBall ? (time < duelTime ? 0.55 : 1.7) : 0;
+        const duelSpot = losingBall ? { x: ball.x + recoil * Math.cos(retreat), y: ball.y + recoil * Math.sin(retreat) }
+          : duel && i === actorIndex ? ball : undefined;
         const assignedGoal = exit ?? (off[i] ? parked[i]! : tunnelWalk ? { x: CENTER.x, y: 0 } :
-          contact ?? setPieceSpot ?? formation?.[player.id] ?? returnSpot ??
+          contact ?? setPieceSpot ?? formation?.[player.id] ?? returnSpot ?? duelSpot ??
           (holding && !occupied ? ball : preparation ? nextPoint :
             destination(player, homes[i]!, start, actorIndex === undefined ? undefined : before[actorIndex], action, ball, time, i, support)));
         const previousGoal = previousGoals[i];
-        const attackingBall = occupied || preparation || holding || contact !== undefined || setPieceSpot !== undefined;
+        const attackingBall = occupied || preparation || holding || duelSpot !== undefined || contact !== undefined || setPieceSpot !== undefined;
         const freeMovement = !off[i] && !attackingBall && !formation && !returnSpot && !tunnelWalk && player.role !== "GK"
           && action?.kind !== "celebration" && action?.kind !== "half_time" && action?.kind !== "full_time";
         const goal = freeMovement && previousGoal
@@ -492,7 +516,8 @@ function compile(script: MatchScript) {
     if (actor !== undefined && action.kind === "injury") off[actor] = true;
     const possession = { ...possessionAfter(action, current) };
     const owner = possession.owner === undefined ? undefined : indices.get(possession.owner);
-    if (owner !== undefined && (off[owner] || metresBetween(before[owner]!, possession.point) > 1.5)) {
+    if (possession.owner !== undefined &&
+      (owner === undefined || off[owner] || metresBetween(before[owner]!, possession.point) > CONTROL_DISTANCE)) {
       // Geç kalan oyuncuya topu kaydırma. Topun yanına en yakın aktif oyuncu gider.
       const nearest = players.reduce<number | undefined>((best, player, index) => {
         if (off[index]) return best;
@@ -501,7 +526,8 @@ function compile(script: MatchScript) {
         return best === undefined || metresBetween(before[index]!, possession.point) < metresBetween(before[best]!, possession.point)
           ? index : best;
       }, undefined);
-      possession.owner = nearest === undefined ? undefined : players[nearest]!.id;
+      possession.owner = undefined;
+      possession.chaser = nearest === undefined ? undefined : players[nearest]!.id;
     }
     possessions.push(possession);
   });
@@ -649,6 +675,16 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
     };
   });
 
+  const completed = !action || time >= action.t + action.duration;
+  const possession = completed ? possessions[actionIndex + 1]! : possessionDuring(action, possessions[actionIndex]!);
+  const contact = !completed && isDuel(action) && action?.windupMs !== undefined && time >= action.t + action.windupMs;
+  const candidate = contact ? action.actor : action?.ball && time >= action.t + (action.windupMs ?? 0)
+    && !completed ? undefined : possession.owner ?? possession.chaser;
+  const possessionOwner = (ball: PitchPoint) => {
+    const player = candidate === undefined ? undefined : players[candidate];
+    return player && metresBetween(player, ball) <= (contact ? DUEL_DISTANCE : CONTROL_DISTANCE) ? candidate : undefined;
+  };
+
   if (action?.ball && time <= action.t + action.duration) {
     const p = travelProgress(action, time);
     const path = action.ball;
@@ -667,10 +703,9 @@ export function positionsAt(script: MatchScript, ms: number): MatchPositions {
     const z = shotZ ?? (isHeldSave(action) ? startZ! : startZ !== undefined || endZ !== undefined || raisedDelivery
       ? mix(path.shot?.startZ ?? 0, endZ ?? 0, p) + 4 * (path.shot?.arc ?? 0) * p * (1 - p)
       : 4 * path.height * p * (1 - p));
-    return { players, possessionSide, ball: { ...ballAlongAction(action, possessions[actionIndex]!.point, time, script.speed ?? 1, p), z } };
+    const ball = { ...ballAlongAction(action, possessions[actionIndex]!.point, time, script.speed ?? 1, p), z };
+    return { players, possessionSide, possessionOwner: possessionOwner(ball), ball };
   }
-  const completed = !action || time >= action.t + action.duration;
-  const possession = completed ? possessions[actionIndex + 1]! : possessionDuring(action, possessions[actionIndex]!);
   const ball = possession.point;
-  return { players, possessionSide, ball: { x: ball.x, y: ball.y, z: 0 } };
+  return { players, possessionSide, possessionOwner: possessionOwner(ball), ball: { x: ball.x, y: ball.y, z: 0 } };
 }
