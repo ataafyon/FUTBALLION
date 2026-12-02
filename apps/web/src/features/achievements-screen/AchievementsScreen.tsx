@@ -2,9 +2,7 @@
 
 import type { AchievementRarity } from "@futballion/achievements";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { loadDemo } from "@/features/facilities/lib/storage";
-import { useSeason } from "@/features/season/useSeason";
+import { useSeason } from "../season/useSeason";
 import { AchievementIcon } from "./icons";
 import { achievementSummary, evaluateSeason, type AchievementView } from "./lib/context";
 
@@ -47,13 +45,7 @@ function AchievementCard({ a }: { a: AchievementView }) {
 }
 
 export function AchievementsScreen() {
-  const { season, loading } = useSeason();
-  const [facilities, setFacilities] = useState<ReturnType<typeof loadDemo>>(undefined);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
-    setFacilities(loadDemo());
-  }, []);
+  const { season, loading, facilities } = useSeason();
 
   if (loading) return null;
 
@@ -72,7 +64,7 @@ export function AchievementsScreen() {
     );
   }
 
-  const views = evaluateSeason(season, facilities?.facilities ?? {});
+  const views = evaluateSeason(season, facilities ?? {});
   const summary = achievementSummary(views);
   const sorted = [...views.filter((v) => v.earned), ...views.filter((v) => !v.earned)];
 
