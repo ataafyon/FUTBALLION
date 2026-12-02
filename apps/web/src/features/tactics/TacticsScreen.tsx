@@ -195,8 +195,9 @@ function SubstitutionPlan({ tactic, players, onChange }: {
               {rule.condition === "leading" && " · Öndeysek"}
               {rule.condition === "fitness" && ` · Enerji %${rule.threshold} altındaysa`}
             </span>
-            <button type="button" className={control} onClick={() =>
-              onChange({ ...tactic, substitutionPlan: plan.filter((_, i) => i !== index) })}>Sil</button>
+            <button type="button" className={control}
+              aria-label={`${rule.minute}′ ${name(rule.outgoingId)} → ${name(rule.incomingId)} kuralını sil`}
+              onClick={() => onChange({ ...tactic, substitutionPlan: plan.filter((_, i) => i !== index) })}>Sil</button>
           </li>
         ))}
       </ol>
