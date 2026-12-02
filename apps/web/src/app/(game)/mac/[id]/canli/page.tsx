@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { LiveMatch } from "@/features/live-match/LiveMatch";
 import { LiveMatch as WaitingMatch } from "@/features/live-match-data/LiveMatch";
 import { loadLiveMatch } from "@/features/live-match-data/load-live-match";
+import { RefreshAtOpening } from "@/features/live-match-data/RefreshAtOpening";
+import { LIVE_MATCH_OPENING_MESSAGE } from "@/features/live-match-data/timing";
 import { MatchReport } from "@/features/match-report/components/MatchReport";
+import { formatKickoffTr } from "@futballion/schedule";
 
 export default async function LiveMatchPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -13,6 +16,18 @@ export default async function LiveMatchPage({ params, searchParams }: {
   const showReport = query.rapor === "1";
   const match = await loadLiveMatch(id, showReport);
   if (!match) notFound();
+
+  if (match.kind === "closed") {
+    const kickoffAt = new Date(match.kickoffMs).toISOString();
+    return (
+      <section className="space-y-3 rounded-lg bg-brand-deep p-4 text-brand-silver">
+        <h1 className="font-display text-xl font-bold">{match.homeName} – {match.awayName}</h1>
+        <time dateTime={kickoffAt}>{formatKickoffTr(kickoffAt)}</time>
+        <p>{LIVE_MATCH_OPENING_MESSAGE}</p>
+        <RefreshAtOpening delayMs={match.opensAt - match.serverNowMs} />
+      </section>
+    );
+  }
 
   const { report, ...live } = match;
   if (!showReport) {

@@ -62,39 +62,37 @@ beforeEach(() => {
   });
 });
 
-it("sunucu kulübünü ve member_fixtures üzerinden sıradaki maçını gösterir", async () => {
-  const club = query({
-    id: "mavi", name: "Mavi Dalga Gücü", short_name: "MDG", crest, kits,
-    facilities: { stadium: { level: 4 } }, league_id: "lig", worlds: { season_number: 2 },
-  });
-  const players = query(null);
-  players.eq.mockResolvedValue({ data: [{ position: "GK", role: "GK", age: 23 }], error: null });
-  const fixture = query({
-    round: 1, kickoff_at: "2026-12-02T07:15:00+00:00", home_club_id: "mavi", away_club_id: "deneme",
-  });
-  const opponent = query({ name: "Deneme Spor", crest });
-  const from = useDatabase(club, players, fixture, opponent);
+it("sunucu kulübünün ana sayfa panosunu gösterir", async () => {
+  const club = query({ id: "mavi", kits, league_id: "lig", leagues: { tier: 3 }, worlds: { season_number: 2 } });
+  const list = (data: unknown) => ({ ...query(null), returns: vi.fn().mockResolvedValue({ data, error: null }) });
+  const clubs = list([
+    { id: "mavi", name: "Mavi Dalga Gücü", short_name: "MDG", crest },
+    { id: "deneme", name: "Deneme Spor", short_name: "DEN", crest },
+  ]);
+  const fixtures = list([
+    { id: "m1", round: 1, kickoff_at: "2026-12-01T07:15:00+00:00", home_club_id: "deneme", away_club_id: "mavi", result: { homeGoals: 0, awayGoals: 2 } },
+    { id: "m2", round: 2, kickoff_at: "2026-12-02T07:15:00+00:00", home_club_id: "mavi", away_club_id: "deneme", result: null },
+  ]);
+  const players = list([{ id: "p1", first_name: "Ali", last_name: "Kaleci", shirt_number: 1 }]);
+  const tactic = query(null);
+  const from = useDatabase(club, clubs, fixtures, players, tactic);
 
   const html = renderToStaticMarkup(await ClubPage());
 
-  expect(from.mock.calls).toEqual([["clubs"], ["players"], ["member_fixtures"], ["clubs"]]);
+  expect(from.mock.calls).toEqual([["clubs"], ["clubs"], ["member_fixtures"], ["players"], ["tactics"]]);
   expect(club.eq).toHaveBeenCalledWith("manager_id", "menajer");
   expect(club.order.mock.calls).toEqual([["created_at"], ["id"]]);
+  expect(clubs.eq).toHaveBeenCalledWith("league_id", "lig");
+  expect(fixtures.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2]]);
+  expect(fixtures.gt).toHaveBeenCalledWith("round", 0);
   expect(players.eq).toHaveBeenCalledWith("club_id", "mavi");
-  expect(fixture.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2]]);
-  expect(fixture.gt).toHaveBeenCalledWith("round", 0);
-  expect(fixture.or).toHaveBeenCalledWith("home_club_id.eq.mavi,away_club_id.eq.mavi");
-  expect(fixture.is).toHaveBeenCalledWith("result", null);
-  expect(fixture.order.mock.calls).toEqual([["kickoff_at"], ["id"]]);
-  expect(fixture.limit).toHaveBeenCalledWith(1);
-  expect(opponent.eq).toHaveBeenCalledWith("id", "deneme");
+  expect(tactic.eq).toHaveBeenCalledWith("club_id", "mavi");
   expect(html).toContain("Mavi Dalga Gücü logosu");
-  expect(html).toContain("#0b3d2e");
-  expect(html).toContain("1 oyuncu · Ortalama yaş 23");
   expect(html).toContain("Deneme Spor");
-  expect(html).toContain("1. hafta · İç saha");
+  expect(html).toContain("Lig • 2. Hafta");
   expect(html).toContain("10:15");
-  expect(html).toContain("Seviye 4");
+  expect(html).toContain("Taktik kur");
+  expect(html).toContain("0 – 2");
   expect(loadClub).not.toHaveBeenCalled();
 });
 
