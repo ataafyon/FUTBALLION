@@ -11,6 +11,9 @@ export interface MenuGroup {
   items: readonly MenuItem[];
 }
 
+/** Oyunun ana ekranı: logo ve ana sayfa bağlantıları buraya gider. */
+export const GAME_HOME_HREF = "/kulup";
+
 // İkonlar: 24×24 çizgi yolları.
 const ICON = {
   live: "M3 6h18v12H3zM12 6v12M7 12a2 2 0 1 0 4 0M16 9l3 3-3 3",
