@@ -10,6 +10,12 @@ Her çağrı, maç işleminin ardından hizmet rolüyle süresi dolan açık art
 
 PM onayıyla uygulanacak #469 migration’ı: `20261202000000_transfer_sunucusu.sql`. Uygulamadan sonra [transfer SQL regresyonunu](../packages/fairplay/transfer-rpc-regression.sql) test veritabanında çalıştırın.
 
+## Maç günü ekonomisi (#472)
+
+Yayın tamamlanıp sonuç yazılınca lig maçının gelir ve giderleri kulüp defterine ve bütçeye aynı işlemde bir kez işlenir. Dostluk maçında mevcut bilet paylaşımı uygulanır. Sezon ödülü çevrimiçi sezon numarası ilerletildiğinde kaydedilir.
+
+PM onayıyla `20261202160000_lig_ekonomisi.sql` migration’ı uygulanır. Ek cron çağrısı gerekmez.
+
 ## Kurulum
 
 1. Uygulamanın yayınlandığı ortamda sunucu ortam değişkeni olarak `CRON_SECRET` tanımlayın. Güçlü ve rastgele bir değer kullanın. Ortam değişikliğinin etkin olması için gerekiyorsa uygulamayı yeniden yayınlayın.

@@ -105,7 +105,7 @@ Yaş seçimi stratejiktir. Ayrıntılar [karar 0009'da](decisions/0009-enerji-ve
 - **Son 3 takım bir alt lige düşer, ilk 3 takım bir üst lige çıkar.**
 - Puanlama: galibiyet 3, beraberlik 1, mağlubiyet 0. Eşitlikte sırasıyla averaj, atılan gol, ikili maçlar.
 - Kadrolar korunur; oyuncular 1 yaş büyür.
-- Öneri: kademeye göre para ödülü ve TV geliri.
+- Sezon ödülü ve TV payı lig kademesine göre belirlenir (§12).
 
 ## 7. Gelişim ve antrenman — Kesin
 - Yaş gelişim çarpanı antrenmana uygulanır. Sezon başında yaş artınca yaş tablosundaki gerileme uygulanır.
@@ -186,7 +186,7 @@ Geliştirme kuralları (öneri, dengelenecek):
 - Maç lig maçıyla aynı şekilde oynanır ve izlenir (devre arası değişiklikleri dahil). Kondisyon düşer, sakatlık olabilir. Puan durumu, istatistik ve kart cezaları etkilenmez; mevcut ceza ve sakatlık bu maçla azalmaz.
 - Gelir yalnızca bilettir: ev sahibinin stadyum kapasitesi × ev sahibinin lig doluluk oranı × 12 AS. Ev sahibi ve deplasman takımı yarı yarıya paylaşır. TV payı, mağaza, maaş ve bakım dostluk maçında işlenmez.
 
-## 12. Finans — Öneri - ekip onayı bekliyor
+## 12. Finans — Kesin
 
 Para birimi **Aslan (AS)**. Her kulüp **500.000 AS** ile başlar. Değerleme tablosundaki 50 puanlı oyuncunun 100.000 AS temel değeri bu bütçenin beşte biridir.
 
@@ -204,11 +204,11 @@ Pozitif sözleşme maaşı aynen ödenir. Kuruluşta 0 yazılan maaş için tabl
 | 2. Lig | 16.000 AS | %70 | 90.000 AS | 8.000 AS | 210.000 AS |
 | 3. Lig | 12.000 AS | %60 | 60.000 AS | 6.000 AS | 150.000 AS |
 
-- Bilet fiyatı **12 AS**. İç sahada stadyum kapasitesi doluluk oranıyla çarpılır ve seyirci sayısı aşağı yuvarlanır. Deplasmanda bilet geliri yoktur.
+- Bilet fiyatı **12 AS**. Ev sahibinin stadyum kapasitesi ev sahibinin lig doluluk oranıyla çarpılır ve seyirci sayısı aşağı yuvarlanır. Lig maçında deplasman payı toplam bilet gelirinin %25’idir ve aşağı yuvarlanır. Kalan %75 ve yuvarlama farkı ev sahibine kalır.
 - TV payı ve taraftar mağazası geliri iç sahada ve deplasmanda alınır. Mağaza maç başına seviye başına 2.000 AS getirir. Tüm tesislerin bakımı her maçta ödenir ve 1. seviyede toplam 6.650 AS tutar.
-- 3. Lig'de stadyumu 2. seviyeye çıkarmak 120.000 AS tutar. 15 iç saha maçından gelen 108.000 AS ek bilet gelirinden 30 maçın 60.000 AS ek bakımı düşülünce sezon başına 48.000 AS kalır. Aynı koşullarda yatırım 2,5 sezonda geri döner.
+- 3. Lig'de stadyumu 2. seviyeye çıkarmak 120.000 AS tutar. Ev sahibinin 15 iç saha maçından aldığı 81.000 AS ek bilet gelirinden 30 maçın 60.000 AS ek bakımı düşülünce sezon başına 21.000 AS kalır. Aynı koşullarda yatırım yaklaşık 5,7 sezonda geri döner.
 - Sezon sonu ödülü ligdeki son sıraya göre hesaplanır. Oyuncu satışı ve tesis inşaatı ayrı işlemlerde bütçeye yansır.
-- Bütçe eksiye düşerse transfer ve inşaat yapılamaz.
+- Bütçe eksiye düşerse transfer teklifi verilemez ve inşaat başlatılamaz. Oyuncu satışa çıkarılabilir.
 
 ## 13. Hile ve adalet — Kesin
 - Maç, para, transfer, inşaat ve antrenman hesaplarının hepsi **sunucuda** yapılır; tarayıcıya güvenilmez.
