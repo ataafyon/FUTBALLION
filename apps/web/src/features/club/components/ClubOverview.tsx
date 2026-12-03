@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ClubCrest } from "../../crest/components/ClubCrest";
 import type { ClubAppearance, NextClubMatch, SquadSummary } from "../lib/club";
+import { ClubTrophies } from "./ClubTrophies";
 
 const panel = "rounded-2xl border border-brand-green bg-brand-deep p-6";
 const title = "font-display text-xl font-bold italic";
@@ -55,6 +56,8 @@ export function ClubOverview({ club, squad, nextMatch, facilities, matchStatus =
       </section>
 
       {editor}
+
+      <ClubTrophies trophies={[]} />
 
       <nav aria-label="Kulüp kısayolları" className="flex flex-wrap gap-3">
         {shortcuts.map(({ href, label }) => (

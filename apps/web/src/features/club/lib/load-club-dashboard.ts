@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../../../lib/supabase/database.types";
 import { getSupabaseServerClient } from "../../../lib/supabase/server";
 import type { MatchLedgerRow } from "../components/ClubFinances";
+import { loadClubTrophies } from "./load-club-trophies";
 import {
   buildClubDashboard, type DashboardClubRow, type DashboardFixtureRow, type DashboardPlayerRow,
 } from "./dashboard";
@@ -40,7 +41,7 @@ export async function loadClubDashboard() {
   if (tier == null || !Number.isInteger(tier) || tier < 1) throw new Error("Kulübün lig bilgisi okunamadı.");
 
   const financeClient = supabase as unknown as SupabaseClient<FinanceDatabase>;
-  const [clubs, fixtures, players, tactic, ledger] = await Promise.all([
+  const [clubs, fixtures, players, tactic, ledger, trophies] = await Promise.all([
     supabase.from("clubs").select("id, name, short_name, crest")
       .eq("league_id", club.league_id).returns<DashboardClubRow[]>(),
     supabase.from("member_fixtures")
@@ -53,6 +54,7 @@ export async function loadClubDashboard() {
       .eq("club_id", club.id).returns<DashboardPlayerRow[]>(),
     supabase.from("tactics").select("formation, starting_eleven").eq("club_id", club.id).maybeSingle(),
     financeClient.rpc("recent_club_match_ledger", { p_club: club.id }),
+    loadClubTrophies(supabase, club.id),
   ]);
   if (clubs.error) throw new Error("Lig kulüpleri okunamadı.", { cause: clubs.error });
   if (fixtures.error) throw new Error("Fikstür okunamadı.", { cause: fixtures.error });
@@ -69,5 +71,5 @@ export async function loadClubDashboard() {
     players: players.data,
     tactic: tactic.data,
   });
-  return dashboard && { ...dashboard, serverNowMs: Date.now(), budget: club.budget, ledger: ledger.data };
+  return dashboard && { ...dashboard, serverNowMs: Date.now(), budget: club.budget, ledger: ledger.data, trophies };
 }

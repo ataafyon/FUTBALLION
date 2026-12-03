@@ -75,10 +75,11 @@ export function ClubDashboard({ club, nextMatch, lineup, standings, recent, serv
                   className={`border-t border-white/10 ${isUser ? "bg-brand-green/35 shadow-[inset_3px_0_0_var(--color-brand-lime)]" : ""}`}>
                   <td className="py-2 text-center font-display text-lg font-extrabold">{position}</td>
                   <td className="py-2">
-                    <span className="flex items-center gap-2 font-semibold text-white">
+                    <Link href={isUser ? "/kulup" : `/kulup/${encodeURIComponent(team.id)}`}
+                      className="flex items-center gap-2 font-semibold text-brand-silver hover:text-brand-lime">
                       <ClubCrest crest={team.crest} name={team.name} size={28} />
                       <span className="truncate">{team.name}</span>
-                    </span>
+                    </Link>
                   </td>
                   <td className="text-center tabular-nums">{played}</td>
                   <td className="text-center font-display text-lg font-extrabold tabular-nums text-white">{points}</td>
