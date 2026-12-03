@@ -1,4 +1,4 @@
-import { FACILITY_TYPES } from "@futballion/shared";
+import { FACILITY_MIN_LEVEL, FACILITY_TYPES } from "@futballion/shared";
 import { MAX_LEVEL, type FacilitiesDemo } from "./demo";
 
 const KEY = "futballion.facilities.v1";
@@ -13,7 +13,7 @@ export function parseDemo(raw: string | null): FacilitiesDemo | undefined {
 
     for (const type of FACILITY_TYPES) {
       const facility = facilities[type];
-      if (!facility || !Number.isInteger(facility.level) || facility.level < 1 || facility.level > MAX_LEVEL) return;
+      if (!facility || !Number.isInteger(facility.level) || facility.level < FACILITY_MIN_LEVEL || facility.level > MAX_LEVEL) return;
       const deadline = facility.upgradeCompletesAt;
       if (deadline !== null && (
         facility.level === MAX_LEVEL || typeof deadline !== "string" || !Number.isFinite(Date.parse(deadline))

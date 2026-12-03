@@ -78,6 +78,14 @@ Süre dolunca `service_role` ile `settle_auctions()` çağrılır. En yüksek te
 - `clubs.facilities` her tesis için `{ "level": 1, "upgradeCompletesAt": null }` biçimini kullanır. İnşaat sırasında mevcut seviye ve UTC bitiş zamanı saklanır. Maliyet `upgradeBase × adım²`, süre `adım × 24 saat` olarak hesaplanır. Adım, hedef seviyeden 1 çıkarılarak bulunur.
 - Cron, `service_role` ile `complete_facility_upgrades()` çağırır. Fonksiyon süresi dolan inşaatların seviyesini artırır, bitiş zamanını temizler ve güncellenen kulüp sayısını döndürür. Yeni bir inşaat başlatılırken süresi dolmuş işler de hesaba katılır.
 
+## Kulüp defteri (#472)
+
+`club_ledger` maç gelirlerini, giderleri ve sezon ödüllerini tutar. Bütçe, deftere eklenen tutar kadar aynı işlemde değişir. Lig ve dostluk maçlarının bilet payları kendi kurallarına göre kaydedilir. Lig kademesi ve sıralama kapanan sezonun fikstüründen alınır. Sezon ödülü, `worlds.season_number` ilerlediğinde tamamlanan ligler için bir kez işlenir.
+
+`recent_club_match_ledger` son beş maçın satırlarını döndürür. Defterin RLS kuralı yalnızca kulübün menajerine okuma hakkı verir.
+
+PM onayıyla uygulanacak migration `20261202160000_lig_ekonomisi.sql`. Uygulamadan sonra test veritabanında [ekonomi SQL regresyonunu](../packages/fairplay/economy-rpc-regression.sql) çalıştırın.
+
 ## Veritabanını değiştirmek (sadece o haftanın DB sorumlusu)
 1. Yeni dosya ekleyin: `supabase/migrations/YYYYMMDDHHMMSS_aciklama.sql`. **Var olan bir migration dosyası asla düzenlenmez.**
 2. PR açın. Ekip onaylayıp main'e eklendikten sonra DB sorumlusu `supabase db push` ile değişikliği gerçek veritabanına yükler.

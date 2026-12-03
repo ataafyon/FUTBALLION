@@ -55,8 +55,23 @@ describe("commentate", () => {
     const texts = commentate(result, options).map(({ text }) => text).join("\n");
 
     for (const name of Object.values(options.playerNames)) expect(texts).toContain(name);
-    expect(texts).toContain("Bir oyuncu");
+    expect(texts).toMatch(/[Bb]ir oyuncu/);
     expect(texts).not.toContain("undefined");
+  });
+
+  it("adı bilinmeyen oyuncuyu cümle ortasında küçük, cümle başında büyük harfle yazar", () => {
+    const texts = Array.from({ length: 60 }, (_, seed) => commentate({
+      homeTeamId: "home", awayTeamId: "away", homeGoals: 0, awayGoals: 0,
+      events: [
+        { minute: 10, type: "yellow", teamId: "home" },
+        { minute: 20, type: "corner", teamId: "away" },
+      ],
+    }, { ...options, seed }).map(({ text }) => text)).flat();
+
+    expect(texts).toContain("10' Hakem sarı kartını bir oyuncu için çıkardı.");
+    expect(texts).toContain("10' Bir oyuncu sarı kart gördü.");
+    expect(texts.filter((text) => /[^.!?] Bir oyuncu/.test(text.replace(/^\d+' /, "")))).toEqual([]);
+    expect(texts.filter((text) => /^\d+' bir oyuncu/.test(text))).toEqual([]);
   });
 
   it("aynı seed ile aynı anlatımı üretir ve her olay türüne en az altı farklı anlatım verir", () => {

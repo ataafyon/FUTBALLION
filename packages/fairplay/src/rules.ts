@@ -54,6 +54,7 @@ export interface Transfer {
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function score(value: number): number {
+  if (Number.isNaN(value)) return 1;
   return Math.min(100, Math.max(1, Math.round(value)));
 }
 
@@ -62,5 +63,10 @@ export function money(amount: number): string {
 }
 
 export function byScore(flags: FairplayFlag[]): FairplayFlag[] {
-  return flags.sort((a, b) => b.score - a.score || a.kind.localeCompare(b.kind));
+  return flags.sort((a, b) => b.score - a.score || a.kind.localeCompare(b.kind, "en"));
+}
+
+/** Oranı Türkçe ondalıkla, tek basamakla yazar: 4 → "4,0", 2.25 → "2,3". */
+export function ratioText(ratio: number): string {
+  return ratio.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }

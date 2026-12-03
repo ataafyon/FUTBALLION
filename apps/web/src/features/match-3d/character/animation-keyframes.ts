@@ -96,6 +96,7 @@ export const clips: Record<Exclude<AnimationKind, "walk" | "run" | "dribble" | "
   kickoff: kick(0.38, 0.47, 0.08),
   pass: kick(0.42, 0.66, 0.14),
   long_ball: longBall,
+  goal_return: still,
   corner: longBall,
   free_kick: kick(0.5, 1, 0.06),
   shot,
@@ -136,6 +137,10 @@ export const clips: Record<Exclude<AnimationKind, "walk" | "run" | "dribble" | "
   miss: disappointed,
   offside: { frames: [[0, {}], [0.4, { shoulderL: 1.15, shoulderR: 1.15, elbowL: 1.05, elbowR: 1.05 }], [1, {}]] },
   half_time: still,
+  extra_time: still,
+  shootout_start: still,
+  shootout_kick: still,
+  shootout_result: still,
   full_time: still,
 };
 

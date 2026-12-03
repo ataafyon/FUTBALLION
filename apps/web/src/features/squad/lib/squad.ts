@@ -32,6 +32,11 @@ export function countByRole(players: readonly { role: Role }[]): Record<Role, nu
   return counts;
 }
 
+/** Oyuncu ayrıntı sayfasının adresi. */
+export function playerPageHref(id: string): string {
+  return `/oyuncu/${encodeURIComponent(id)}`;
+}
+
 export function fullName(p: Pick<Player, "firstName" | "lastName">): string {
   return `${p.firstName} ${p.lastName}`;
 }

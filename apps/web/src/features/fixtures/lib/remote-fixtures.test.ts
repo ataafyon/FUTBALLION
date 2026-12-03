@@ -53,4 +53,14 @@ describe("veritabanı fikstürü", () => {
     expect(toRemoteSchedule(3, [], [], "yildiz")).toMatchObject({ season: 3, rounds: [], nextRound: null });
     expect(toRemoteSchedule(3, [played], [], "yildiz")).toMatchObject({ rounds: [1], nextRound: null });
   });
+
+  it("kupa maçını tarih sırasına alır ve lig haftasından ayrı tutar", () => {
+    const next = { ...scheduled, kickoff_at: "2026-12-03T18:00:00.000Z" };
+    const cup = { ...scheduled, id: "kupa", round: 1, kind: "cup" as const, kickoff_at: "2026-12-02T18:00:00.000Z" };
+    const schedule = toRemoteSchedule(3, [played, next, cup], [], "yildiz");
+
+    expect(schedule.nextRound).toBe(2);
+    expect(fixturesForRound(schedule.fixtures, 1).map(({ id }) => id)).toEqual(["mac-1"]);
+    expect(clubFixtures(schedule.fixtures, "yildiz").map(({ id }) => id)).toEqual(["mac-1", "kupa", "mac-2"]);
+  });
 });

@@ -24,7 +24,7 @@ test.afterAll(async () => {
   await server?.close();
 });
 
-test("seansı ekler ve düzenler, maç saatini gösterir", async ({ page }) => {
+test("gün sekmesinden seans ekler ve düzenler, maç saatini gösterir", async ({ page }) => {
   const url = server.resolvedUrls!.local[0];
   // Next, bağlantı bileşeninin ortam değişkenlerini kendi derlemesinde tanımlar.
   await page.addInitScript(() => Object.assign(globalThis, { process: { env: {} } }));
@@ -37,25 +37,31 @@ test("seansı ekler ve düzenler, maç saatini gösterir", async ({ page }) => {
     await dialog.dismiss();
   });
   await page.goto(new URL(`.${feature}/testing/index.html`, url).href);
-  const addSession = page.getByRole("button", { name: "Seans ekle" });
+  const tuesday = page.getByRole("button", { name: /^Salı 8/ });
   try {
-    await expect(addSession).toBeVisible();
+    await expect(tuesday).toBeVisible();
   } catch (error) {
     throw errors[0] ?? error;
   }
-  await addSession.click();
+  await tuesday.click();
   await expect(page.getByText("Isınma 13:30", { exact: false })).toBeVisible();
-  await page.getByLabel("Tarih").fill("2030-01-08");
   await page.getByLabel("Saat").selectOption("14:00");
+  await page.getByLabel("Oyuncu grubu").selectOption("custom");
   await page.getByLabel("Deniz Kaya").check();
-  await page.getByRole("button", { name: "Kaydet" }).click();
-  await page.getByRole("button", { name: "Düzenle" }).click();
-  await expect(page.getByLabel("Deniz Kaya")).toBeChecked();
-  await page.getByLabel("Süre").selectOption("120");
-  await page.getByRole("button", { name: "Kaydet" }).click();
+  await page.getByLabel("Savunma").check();
+  await expect(page.getByText("1 oyuncu", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Antrenmanı kaydet" }).click();
+
+  const saved = page.getByRole("button", { name: /Savunma · Orta saha/ });
+  await expect(saved).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Salı 8: Maç/ })).toBeVisible();
+  await saved.click();
+  await expect(page.getByLabel("Oyuncu grubu")).toHaveValue("MF");
+  await page.getByLabel("120 dk").check();
+  await page.getByRole("button", { name: "Antrenmanı kaydet" }).click();
 
   await expect(page.getByText("14:00–16:00", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Düzenle" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Sil" })).toHaveCount(1);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(page.getByText(/çakışma|öneri|uygun saat/i)).toHaveCount(0);

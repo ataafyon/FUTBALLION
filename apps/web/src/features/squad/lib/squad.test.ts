@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ROLES, STARTING_ATTRIBUTE, STARTING_ATTRIBUTES, SQUAD_SIZE_AT_CREATION } from "@futballion/shared";
 import { quickFillSquad } from "../../team-builder/lib/quick-fill";
 import { draftToPlayers } from "../../team-builder/lib/to-players";
-import { averageAge, filterByRole, formatAverageAge, groupAverages, shownAttribute, sortPlayers } from "./squad";
+import { averageAge, filterByRole, formatAverageAge, groupAverages, playerPageHref, shownAttribute, sortPlayers } from "./squad";
 
 const players = draftToPlayers(quickFillSquad(11), "club");
 
@@ -71,5 +71,12 @@ describe("ortalama yaş biçimi", () => {
     expect(formatAverageAge(24.5)).toBe("24,5");
     expect(formatAverageAge(23)).toBe("23,0");
     expect(formatAverageAge(23.46)).toBe("23,5");
+  });
+});
+
+describe("oyuncu sayfası bağlantısı", () => {
+  it("oyuncunun kimliğiyle /oyuncu sayfasına gider", () => {
+    expect(playerPageHref(players[0]!.id)).toBe(`/oyuncu/${players[0]!.id}`);
+    expect(playerPageHref("a/b c")).toBe("/oyuncu/a%2Fb%20c");
   });
 });

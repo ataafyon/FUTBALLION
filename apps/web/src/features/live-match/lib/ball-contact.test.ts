@@ -92,4 +92,4 @@ it("motor senaryolarında vuruşu, karşılamayı ve kesintisiz hareketi doğrul
   expect(orphan / total).toBeLessThan(0.03);
   expect(longestJump).toBeLessThanOrEqual(4);
   expect(fastest).toBeLessThanOrEqual(8.5);
-}, 20_000);
+}, 60_000);

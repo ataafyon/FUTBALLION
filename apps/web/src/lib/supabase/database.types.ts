@@ -126,12 +126,14 @@ export type Database = {
       };
       leagues: {
         Row: {
+          active: boolean;
           id: string;
           name: string;
           tier: number;
           world_id: string;
         };
         Insert: {
+          active?: boolean;
           id?: string;
           name: string;
           tier: number;
@@ -318,11 +320,29 @@ export type Database = {
           result: MatchResult | null;
           round: number;
           season: number;
+          /** league: lig, friendly: dostluk (0. hafta), cup: kupa (1–4. tur). */
+          kind?: "league" | "friendly" | "cup";
         };
         Relationships: [];
       };
     };
     Functions: {
+      add_world_league: {
+        Args: { p_world: string };
+        Returns: string;
+      };
+      next_season_leagues: {
+        Args: { p_world: string; p_season: number };
+        Returns: { club_id: string; league_id: string }[];
+      };
+      ensure_season_cups: {
+        Args: { p_world: string };
+        Returns: number;
+      };
+      start_next_season: {
+        Args: { p_world: string; p_season: number; p_fixtures: unknown };
+        Returns: number;
+      };
       create_world: {
         Args: { p_name: string };
         Returns: string;

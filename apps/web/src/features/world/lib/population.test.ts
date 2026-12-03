@@ -11,6 +11,13 @@ describe("dünya doldurma", () => {
     expect(clubs.every(({ budget }) => budget === ECONOMY_BALANCE.startingBudget)).toBe(true);
   });
 
+  it("farklı tohumlarda da kulüp adları veritabanının 24 karakter sınırını aşmaz", () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const { clubs } = planWorldPopulation("world", leagueIds, seed, now);
+      expect(clubs.filter(({ name }) => name.length > 24).map(({ name }) => name)).toEqual([]);
+    }
+  }, 20_000);
+
   it("48 kulüp, 1200 oyuncu ve 720 maç yazar, veritabanındaki kulüp kimliklerini kullanır", async () => {
     const plan = planWorldPopulation("world", leagueIds, 126, now);
     const ids = new Map(plan.clubs.map(({ id }, index) => [id, `stored-${index}`]));
@@ -45,12 +52,13 @@ describe("dünya doldurma", () => {
     }
   });
 
-  it("aynı başlangıç koşullarında aynı dünyayı üretir, takvimi İstanbul'da ertesi gün başlatır", () => {
+  it("aynı başlangıç koşullarında aynı dünyayı üretir, takvimi İstanbul'da 2 gün sonra başlatır", () => {
     const plan = planWorldPopulation("world", leagueIds, 126, now);
     expect(planWorldPopulation("world", leagueIds, 126, now)).toEqual(plan);
     expect(planWorldPopulation("world", leagueIds, 127, now)).not.toEqual(plan);
-    expect(plan.fixtures[0]?.kickoffAt).toBe("2026-11-30T07:00:00.000Z");
-    expect(plan.fixtures[8]?.kickoffAt).toBe("2026-12-02T07:00:00.000Z");
+    // 29 Kasım (İstanbul) kurulan dünyanın ilk maçları 2 gün sonra, 1 Aralık'ta.
+    expect(plan.fixtures[0]?.kickoffAt).toBe("2026-12-01T07:00:00.000Z");
+    expect(plan.fixtures[8]?.kickoffAt).toBe("2026-12-03T07:00:00.000Z");
     expect(plan.fixtures.at(-1)?.round).toBe(30);
   });
 

@@ -60,7 +60,9 @@ begin
   exception when sqlstate 'P2001' then
     if sqlerrm <> 'Başlangıç fiyatı geçersiz.' then raise; end if;
   end;
+  update public.clubs set budget = -1 where id = seller_club;
   auction := public.list_player_for_sale(seller_players[1], 80000);
+  update public.clubs set budget = 500000 where id = seller_club;
   begin
     perform public.list_player_for_sale(seller_players[1], 80000);
     raise exception 'Çift ilana izin verildi.';
