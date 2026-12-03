@@ -101,7 +101,7 @@ export const LIVE_TEMPLATES = {
     "$ penaltıdan yararlanamadı!", "Penaltı kaçtı!", "$ penaltıda gol bulamadı!", "Noktadan gol yok!",
   ],
   offside: [
-    "Ofsayt!", "Bayrak!", "$ ofsaytta kaldı!", "$ ofsayda yakalandı!", "Bayrak havada, ofsayt!", "Ofsayt düdüğü geldi!",
+    "Ofsayt!", "Bayrak!", "$ ofsaytta kaldı!", "$ ofsayta yakalandı!", "Bayrak havada, ofsayt!", "Ofsayt düdüğü geldi!",
     "Ofsayt kararı!", "$ erken çıktı, ofsayt!", "Yan hakem bayrağı kaldırdı!",
   ],
   injury: [
