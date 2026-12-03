@@ -57,4 +57,15 @@ describe("Proxy yönetici erişimi", () => {
     expect((await proxy(request("/mac/izle"))).headers.get("location")).toBe("https://futballion.invalid/giris");
     expect(maybeSingle).not.toHaveBeenCalled();
   });
+
+  it.each([
+    "/paylas/mac/7815784a-ead5-4b96-a5f5-15c484411389",
+    "/paylas/mac/7815784a-ead5-4b96-a5f5-15c484411389/opengraph-image",
+    "/paylas/gol/7815784a-ead5-4b96-a5f5-15c484411389/1",
+    "/paylas/gol/7815784a-ead5-4b96-a5f5-15c484411389/1/opengraph-image",
+  ])("%s için oturum sorgulamadan rotaya geçiş verir", async (path) => {
+    expect((await proxy(request(path))).headers.get("x-middleware-next")).toBe("1");
+    expect(getClaims).not.toHaveBeenCalled();
+    expect(maybeSingle).not.toHaveBeenCalled();
+  });
 });

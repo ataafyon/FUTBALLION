@@ -11,6 +11,7 @@ const publicPaths = new Set([
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (path.startsWith("/paylas/")) return NextResponse.next({ request });
   const isPublic = publicPaths.has(path) || path === "/paylasim" || path.startsWith("/paylasim/");
   let response = NextResponse.next({ request });
   const redirect = (destination: string) => {
