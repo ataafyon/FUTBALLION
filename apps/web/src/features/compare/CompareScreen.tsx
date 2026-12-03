@@ -94,7 +94,7 @@ function PlayerPicker({ side, playerId, season }: {
         <dl className="grid grid-cols-3 gap-2 border-t border-brand-green/60 pt-3 text-sm">
           <div><dt>Genel güç</dt><dd className={`text-lg font-bold ${playerTone[side]}`}>{ratingFromAttributes(player.position, player.attributes)}</dd></div>
           <div><dt>Yaş</dt><dd className="text-lg font-bold">{player.age}</dd></div>
-          <div><dt>Kondisyon</dt><dd className="text-lg font-bold">%{player.condition}</dd></div>
+          <div><dt>Enerji</dt><dd className="text-lg font-bold">%{Math.round(player.condition)}</dd></div>
         </dl>
       )}
     </fieldset>

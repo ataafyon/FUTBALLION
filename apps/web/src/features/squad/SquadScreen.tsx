@@ -20,7 +20,7 @@ import { DEFAULT_EXTRAS, loadAvatarStore, resolveExtras, type AvatarExtras } fro
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { loadClub, loadDraft, type SavedClub } from "@/features/team-builder/lib/storage";
 import type { SquadClub } from "./lib/load-remote-squad";
-import { averageAge, countByRole, filterByRole, fullName, getPlayerRole, groupAverages, playerPageHref, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
+import { averageAge, countByRole, filterByRole, formatAverageAge, fullName, getPlayerRole, groupAverages, playerPageHref, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
 
 const POSITION_BADGE: Record<Position, string> = {
   GK: "bg-brand-charcoal text-brand-silver border-brand-green/60",
@@ -192,7 +192,7 @@ export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | nu
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-3xl font-extrabold italic text-brand-silver">{club.name}</h1>
           <p className="text-sm text-brand-silver">
-            Ortalama yaş <strong className="font-display text-lg font-extrabold tabular-nums">{averageAge(club.players)}</strong>
+            Ortalama yaş <strong className="font-display text-lg font-extrabold tabular-nums">{formatAverageAge(averageAge(club.players))}</strong>
           </p>
         </div>
       </header>

@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { loadClub } from "@/features/team-builder/lib/storage";
 import { PlayerAttributes } from "./PlayerAttributes";
 import { developmentExpectation } from "./lib/development";
+import { signedPercent } from "./lib/display";
 
 function PlayerStatus({ player }: { player: Player }) {
   const age = player.age;
@@ -37,8 +38,8 @@ function PlayerStatus({ player }: { player: Player }) {
       <ul className="mt-4 flex flex-wrap gap-3 text-sm text-brand-silver">
         <li><span aria-hidden="true">◐ </span>Yorulma ×{number(fatigueMultiplier(age))}</li>
         <li><span aria-hidden="true">↻ </span>Toparlanma +{number(recoveryRate(age))} enerji/saat</li>
-        <li><span aria-hidden="true">↗ </span>Hız ve ivme {physical > 0 ? "+" : ""}{physical}%</li>
-        <li><span aria-hidden="true">◎ </span>Kritik anlarda tecrübe {experience > 0 ? "+" : ""}{experience}%</li>
+        <li><span aria-hidden="true">↗ </span>Hız ve ivme {signedPercent(physical)}</li>
+        <li><span aria-hidden="true">◎ </span>Kritik anlarda tecrübe {signedPercent(experience)}</li>
         {age >= 30 && <li><span aria-hidden="true">★ </span>Liderlik ve %15 daha az kart</li>}
       </ul>
     </section>
