@@ -1,7 +1,7 @@
 import { simulateMatch } from "@futballion/engine";
 import { buildScript, DEMO_SCRIPT, type MatchScript, type PitchPoint } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
-import { positionsAt, prepareMotion } from "./index";
+import { assistantRefereesAt, isHeldSave, isStrike, positionsAt, prepareMotion, refereeAt } from "./index";
 
 const distance = (a: PitchPoint, b: PitchPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -281,5 +281,42 @@ describe("gol sevinci ve tünel", () => {
         }
       }
     }
+  });
+});
+
+describe("hakemler ve yardımcı kurallar", () => {
+  it("sarı kart sırasında hakem sarı kartı gösterir", () => {
+    const card = DEMO_SCRIPT.actions.find(({ kind }) => kind === "yellow_card")!;
+    expect(refereeAt(DEMO_SCRIPT, card.t + card.duration / 2)).toMatchObject({ card: "yellow", clip: "show_card" });
+    expect(refereeAt(DEMO_SCRIPT, card.t + card.duration + 1).card).toBeUndefined();
+  });
+
+  it("yardımcı hakemler kendi yarılarında ve kendi çizgilerinde kalır", () => {
+    for (const ms of [0, DEMO_SCRIPT.durationMs / 2, DEMO_SCRIPT.durationMs]) {
+      const [home, away] = assistantRefereesAt(DEMO_SCRIPT, ms);
+      expect(home.y).toBe(68.85);
+      expect(home.x).toBeLessThanOrEqual(52.5);
+      expect(away.y).toBe(-0.85);
+      expect(away.x).toBeGreaterThanOrEqual(52.5);
+    }
+  });
+
+  it("isHeldSave yalnızca top kalecide kalan şut kurtarışlarında doğrudur", () => {
+    const save = DEMO_SCRIPT.actions.find(({ kind }) => kind === "save")!;
+    const point = { x: 101, y: 34 };
+    const shot = { startZ: 1, arc: 0 };
+    expect(isHeldSave(undefined)).toBe(false);
+    expect(isHeldSave(save)).toBe(false);
+    expect(isHeldSave({ ...save, ball: { from: point, to: point, height: 1, shot } })).toBe(true);
+    expect(isHeldSave({ ...save, ball: { from: point, to: point, height: 1 } })).toBe(false);
+    expect(isHeldSave({ ...save, kind: "shot", ball: { from: point, to: point, height: 1, shot } })).toBe(false);
+  });
+
+  it("isStrike pas ve şutları sayar, faulü saymaz", () => {
+    expect(isStrike("pass")).toBe(true);
+    expect(isStrike("shot")).toBe(true);
+    expect(isStrike("header")).toBe(true);
+    expect(isStrike("foul")).toBe(false);
+    expect(isStrike("save")).toBe(false);
   });
 });
