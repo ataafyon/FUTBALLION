@@ -11,6 +11,9 @@ export interface MenuGroup {
   items: readonly MenuItem[];
 }
 
+/** Oyunun ana ekranı: logo ve ana sayfa bağlantıları buraya gider. */
+export const GAME_HOME_HREF = "/kulup";
+
 // İkonlar: 24×24 çizgi yolları.
 const ICON = {
   live: "M3 6h18v12H3zM12 6v12M7 12a2 2 0 1 0 4 0M16 9l3 3-3 3",
@@ -25,6 +28,13 @@ const ICON = {
   badge: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12Zm-3 0-2 7 5-3 5 3-2-7",
   season: "M6 3v18M6 4h11l-2 4 2 4H6",
   world: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+  members: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 0 2 2 4-4",
+};
+
+/** Yalnızca yöneticiye görünen grup. */
+const adminGroup: MenuGroup = {
+  label: "Yönetici",
+  items: [{ href: "/yonetim/uyeler", label: "Üyelik başvuruları", icon: ICON.members }],
 };
 
 const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
@@ -72,7 +82,7 @@ const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
 ];
 
 export function getGameMenu(isAdmin: boolean): readonly [MenuGroup, ...MenuGroup[]] {
-  if (isAdmin) return menuGroups;
+  if (isAdmin) return [...menuGroups, adminGroup];
   const hideDemoLinks = (group: MenuGroup): MenuGroup => ({
     ...group,
     items: group.items.filter(({ href }) => !isAdminDemoPath(href)),

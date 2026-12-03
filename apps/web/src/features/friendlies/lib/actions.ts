@@ -22,7 +22,7 @@ function validKickoff(iso: string) {
 
 /** Seçilen gün/saat için çakışma bilgisi; boşsa null (kurallar sunucudaki check_friendly_slot'ta). */
 export async function checkFriendlySlot(toClub: string, kickoffIso: string): Promise<string | null> {
-  if (!UUID.test(toClub) || !validKickoff(kickoffIso)) return "Rakip ve maç saati seçin.";
+  if (!UUID.test(toClub) || !validKickoff(kickoffIso)) return "Rakip ve maç saati seç.";
   const supabase = await client();
   if (!supabase) return "Sunucu bağlantısı kurulamadı.";
   const { data, error } = await supabase.rpc("check_friendly_slot", { p_to_club: toClub, p_kickoff: kickoffIso });
@@ -31,13 +31,13 @@ export async function checkFriendlySlot(toClub: string, kickoffIso: string): Pro
 }
 
 export async function proposeFriendly(toClub: string, kickoffIso: string, homeIsMe: boolean): Promise<ActionResult> {
-  if (!UUID.test(toClub) || !validKickoff(kickoffIso)) return { ok: false, error: "Rakip ve maç saati seçin." };
+  if (!UUID.test(toClub) || !validKickoff(kickoffIso)) return { ok: false, error: "Rakip ve maç saati seç." };
   const supabase = await client();
   if (!supabase) return { ok: false, error: "Sunucu bağlantısı kurulamadı." };
   const { error } = await supabase.rpc("propose_friendly", {
     p_to_club: toClub, p_kickoff: kickoffIso, p_home_is_me: homeIsMe === true,
   });
-  if (error) return failure(error, "Teklif gönderilemedi. Tekrar deneyin.");
+  if (error) return failure(error, "Teklif gönderilemedi. Tekrar dene.");
   revalidatePath("/dostluk");
   return { ok: true };
 }
@@ -47,7 +47,7 @@ export async function respondFriendly(offerId: string, accept: boolean): Promise
   const supabase = await client();
   if (!supabase) return { ok: false, error: "Sunucu bağlantısı kurulamadı." };
   const { error } = await supabase.rpc("respond_friendly", { p_offer: offerId, p_accept: accept === true });
-  if (error) return failure(error, "Cevap kaydedilemedi. Tekrar deneyin.");
+  if (error) return failure(error, "Cevap kaydedilemedi. Tekrar dene.");
   revalidatePath("/dostluk");
   return { ok: true };
 }
@@ -57,7 +57,7 @@ export async function withdrawFriendly(offerId: string): Promise<ActionResult> {
   const supabase = await client();
   if (!supabase) return { ok: false, error: "Sunucu bağlantısı kurulamadı." };
   const { error } = await supabase.rpc("withdraw_friendly", { p_offer: offerId });
-  if (error) return failure(error, "Teklif geri çekilemedi. Tekrar deneyin.");
+  if (error) return failure(error, "Teklif geri çekilemedi. Tekrar dene.");
   revalidatePath("/dostluk");
   return { ok: true };
 }

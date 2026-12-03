@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { DEFAULT_TEAM_INSTRUCTIONS, type MatchEvent, type TeamInstructions } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, type MatchEvent } from "@futballion/shared";
 import { INSTRUCTIONS, instructionKeys } from "../tactics/lib/instructions";
 import { halftimeStats, type ManagerPanel, type Swap } from "./broadcast";
 import { submitIntervention } from "./submit-intervention";

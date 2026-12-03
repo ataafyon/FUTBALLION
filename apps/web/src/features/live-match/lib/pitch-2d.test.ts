@@ -80,7 +80,7 @@ describe("2D saha (GÖR-25)", () => {
   });
 
   it.each([1, 2, 3, 4, 5, 6, 7, 8])(
-    "top konumu 3D sahneyle eşleşir, maç tohumu %i",
+    "top konumu 3D sahneyle aynı fonksiyonlardan gelir (maç tohumu %i)",
     (seed) => {
       const script = scriptFor(seed);
       const track = createBallTracker(script);

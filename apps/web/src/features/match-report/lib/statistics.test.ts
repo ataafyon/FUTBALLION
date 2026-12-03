@@ -1,6 +1,6 @@
 import type { MatchResult } from "@futballion/shared";
 import { expect, it } from "vitest";
-import { matchStatistics } from "./statistics";
+import { matchStatistics, statisticRows } from "./statistics";
 
 const result: MatchResult = {
   homeTeamId: "home",
@@ -20,15 +20,15 @@ const result: MatchResult = {
 
 it("golleri fırsatlara dahil eder, kart ve sakatlıkları saymaz", () => {
   expect(matchStatistics(result)).toEqual({
-    home: { goals: 1, attacks: 3, chances: 3, accuracy: 33 },
-    away: { goals: 0, attacks: 1, chances: 1, accuracy: 0 },
+    home: { goals: 1, chances: 3, accuracy: 33 },
+    away: { goals: 0, chances: 1, accuracy: 0 },
   });
 });
 
 it("izlemede yalnızca o ana kadar görünen olayları sayar", () => {
   expect(matchStatistics(result, result.events.slice(0, 1))).toEqual({
-    home: { goals: 1, attacks: 1, chances: 1, accuracy: 100 },
-    away: { goals: 0, attacks: 0, chances: 0, accuracy: 0 },
+    home: { goals: 1, chances: 1, accuracy: 100 },
+    away: { goals: 0, chances: 0, accuracy: 0 },
   });
 });
 
@@ -42,5 +42,13 @@ it("kaçan penaltıyı kaçan fırsat sayar; penaltı olayının kendisini ayrı
       { minute: 60, type: "goal", teamId: "home", setPiece: "penalty" },
     ],
   };
-  expect(matchStatistics(penalties).home).toEqual({ goals: 1, attacks: 2, chances: 2, accuracy: 50 });
+  expect(matchStatistics(penalties).home).toEqual({ goals: 1, chances: 2, accuracy: 50 });
+});
+
+it("raporda atak ile aynı sayıyı tekrar eden satır yoktur", () => {
+  const { home, away } = matchStatistics(result);
+  expect(statisticRows(home, away)).toEqual([
+    { label: "Gol fırsatı", home: String(home.chances), away: String(away.chances) },
+    { label: "İsabet", home: `%${home.accuracy}`, away: `%${away.accuracy}` },
+  ]);
 });

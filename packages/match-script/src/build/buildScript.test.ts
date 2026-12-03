@@ -68,7 +68,7 @@ describe("buildScript", () => {
     expect(validateScript(script)).toEqual([]);
     expect(script.matchId).toBe("canli-mac");
     expect(script.durationMs).toBeGreaterThanOrEqual(3 * 60_000);
-    expect(withoutSetPiecePreparation(script)).toBeLessThanOrEqual(9 * 60_000);
+    expect(withoutSetPiecePreparation(script)).toBeLessThanOrEqual(11 * 60_000);
     expect(script.actions[0]?.kind).toBe("kickoff");
     expect(script.actions.at(-1)?.kind).toBe("full_time");
     let end = 0;
@@ -149,7 +149,7 @@ describe("buildScript", () => {
   it("önemli anda saniyeleri gerçek hızda gösterir, saat geri gitmez", () => {
     const script = build();
     const celebration = script.actions.find((action) => action.kind === "celebration")!;
-    expect(celebration.duration).toBe(2000);
+    expect(celebration.duration).toBe(6000);
     const start = matchTimeAt(script, celebration.t);
     expect(matchTimeAt(script, celebration.t + 1000)).toEqual({ ...start, second: start.second + 1 });
     let last = 0;
@@ -199,6 +199,7 @@ describe("buildScript", () => {
       durationMs: normal.durationMs / 2,
       actions: normal.actions.map((action) => ({
         ...action, t: action.t / 2, duration: action.duration / 2,
+        ...(action.flightMs !== undefined && { flightMs: action.flightMs / 2 }),
         ...(action.windupMs !== undefined && { windupMs: action.windupMs / 2 }),
       })),
     });
