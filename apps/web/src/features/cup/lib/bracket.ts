@@ -1,7 +1,10 @@
 import type { MatchResult } from "@futballion/shared";
 
 export const CUP_ROUNDS = ["Son 16", "Çeyrek final", "Yarı final", "Final"] as const;
-export const cupLabel = (round: number) => `Kupa · ${CUP_ROUNDS[round - 1]}`;
+export function cupLabel(round: number): string {
+  const name: string | undefined = CUP_ROUNDS[round - 1];
+  return name ? `Kupa · ${name}` : "Kupa";
+}
 
 type CupScore = Pick<MatchResult, "homeGoals" | "awayGoals" | "extraTime"> & {
   shootout?: Pick<NonNullable<MatchResult["shootout"]>, "home" | "away">;
