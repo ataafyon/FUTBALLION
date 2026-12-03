@@ -72,7 +72,9 @@ export function completeUpgrades(state: FacilitiesState, now: Date): FacilitiesS
   for (const type of Object.keys(state) as FacilityType[]) {
     const facility = state[type];
     const deadline = facility.upgradeCompletesAt;
-    if (deadline !== null && Date.parse(deadline) <= now.getTime()) {
+    // Bozuk bir bitiş zamanı (NaN) tesisi sonsuza kadar kilitlemesin; bitmiş sayılır.
+    const end = deadline === null ? null : Date.parse(deadline);
+    if (end !== null && (!Number.isFinite(end) || end <= now.getTime())) {
       if (completed === state) completed = { ...state };
       completed[type] = {
         level: Math.min(facility.level + 1, balance.maxLevel),
