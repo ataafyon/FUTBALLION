@@ -129,8 +129,9 @@ export const YOUTH_PLAYER_AGE = balance.youthAcademy.playerAge;
 
 /** 221 saat → "9 gün 5 saat". */
 export function formatTrainingHours(hours: number): string {
-  const days = Math.floor(hours / 24);
-  const rest = hours % 24;
+  const total = Math.max(0, Math.round(hours));
+  const days = Math.floor(total / 24);
+  const rest = total % 24;
   return [days > 0 ? `${days} gün` : "", rest > 0 ? `${rest} saat` : ""].filter(Boolean).join(" ") || "0 saat";
 }
 
