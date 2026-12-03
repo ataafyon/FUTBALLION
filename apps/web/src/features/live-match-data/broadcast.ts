@@ -1,9 +1,9 @@
 import type { MatchScript, ScriptAction } from "@futballion/match-script";
-import type { MatchEvent, TeamInstructions } from "@futballion/shared";
+import type { Formation, MatchEvent, TeamInstructions } from "@futballion/shared";
 import type { ZonedScript } from "./lineups";
 
 export type Swap = { outgoingId: string; incomingId: string };
-export type Intervention = { instructions: TeamInstructions; substitutions: Swap[] };
+export type Intervention = { instructions: TeamInstructions; substitutions: Swap[]; formation?: Formation };
 type PlayerOption = { id: string; name: string; keeper: boolean };
 export type ManagerPanel = {
   clubId: string;

@@ -59,8 +59,9 @@ function LiveBroadcast({ script, broadcast, kickoffMs, serverNowMs }: {
   }, [router, script.matchId, shouldTrigger, inBreak]);
 
   if (inBreak && first) {
+    const side = broadcast.manager?.clubId === broadcast.homeId ? "home" : "away";
     return <Halftime id={script.matchId} homeId={broadcast.homeId} homeName={script.home.name} awayName={script.away.name}
-      events={first.events}
+      events={first.events} currentFormation={broadcast.lineups?.[side].formation}
       remainingMs={Date.parse(broadcast.halftimeEnds) - now} manager={broadcast.manager} />;
   }
   return <MatchPlayer script={script} startAt={kickoffMs} serverNow={serverNowMs} liveIsGrowing />;

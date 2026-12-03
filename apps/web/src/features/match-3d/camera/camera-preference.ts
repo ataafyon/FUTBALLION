@@ -8,6 +8,7 @@ export interface CameraPreference {
   behindPlayer: boolean;
   autoGoal: boolean;
   goalEnd: -1 | 1;
+  goalReplays?: boolean;
 }
 
 const key = "futballion.match-camera";
@@ -26,6 +27,7 @@ export function parseCameraPreference(raw: string | null): CameraPreference {
       behindPlayer: data?.behindPlayer === true,
       autoGoal: data?.autoGoal !== false,
       goalEnd: data?.goalEnd === -1 ? -1 : 1,
+      ...(data?.goalReplays === false && { goalReplays: false }),
     };
   } catch {
     return defaults;

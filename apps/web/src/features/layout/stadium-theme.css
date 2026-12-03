@@ -4,9 +4,42 @@
 
 /* Arka plan ekrana sabit bir katmanda durur (iPhone "background-attachment: fixed" desteklemiyor). */
 .oyun-sahne {
+  --game-nav-height: 4rem;
   position: relative;
   isolation: isolate;
   background-color: #05080a;
+}
+
+@media (min-width: 48rem) {
+  .oyun-sahne {
+    --game-nav-height: 5rem;
+  }
+}
+
+.oyun-sahne li.game-nav-active {
+  background: var(--color-brand-lime);
+  box-shadow: inset 0 0 0 1px var(--color-brand-green);
+}
+
+.game-notifications > div > button {
+  border: 0;
+  background: transparent;
+  color: var(--color-brand-silver);
+}
+
+.game-notifications > div > button:hover {
+  color: var(--color-brand-lime);
+}
+
+@media (width < 48rem) {
+  .game-notifications > div {
+    position: static;
+  }
+
+  .game-notifications > div > [role="dialog"] {
+    top: 100%;
+    right: 0.75rem;
+  }
 }
 
 .oyun-sahne::before {
@@ -30,22 +63,18 @@
   }
 }
 
-/* Kartlar: koyu cam, gümüş kenar, üst/alt ortada lime parıltı. */
+/* Kartlar: koyu cam, ince yeşil kenar ve yumuşak gölge. */
 .oyun-sahne main .bg-brand-deep,
 .oyun-sahne main [class*="bg-brand-deep/"],
 .oyun-sahne .rounded-2xl:is(.bg-brand-deep, [class*="bg-brand-deep/"], [class*="bg-brand-charcoal/"]) {
-  background-color: rgb(14 18 20 / 0.72);
+  background-color: color-mix(in srgb, var(--color-brand-charcoal) 76%, transparent);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
 
 .oyun-sahne :is(.rounded-2xl, main .rounded-xl):is(.bg-brand-deep, [class*="bg-brand-deep/"], [class*="bg-brand-charcoal/"]) {
-  border-color: rgb(201 209 217 / 0.45);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.12),
-    0 -10px 22px -16px var(--color-brand-lime),
-    0 10px 22px -16px var(--color-brand-lime),
-    0 18px 40px -20px rgb(0 0 0 / 0.8);
+  border-color: color-mix(in srgb, var(--color-brand-green) 65%, transparent);
+  box-shadow: 0 8px 22px -12px var(--color-brand-charcoal);
 }
 
 /* İç içe kart (ör. logo önizlemesi): parıltısız, ince gümüş kenar. */
