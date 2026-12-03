@@ -3,6 +3,8 @@ import { cupLoser, formatCupScore } from "../../../features/cup/lib/bracket";
 import { loadCup } from "../../../features/cup/lib/load-cup";
 import { formatKickoffTr } from "@futballion/schedule";
 
+export const metadata = { title: "Kupa" };
+
 export default async function CupPage() {
   const cup = await loadCup();
   return (

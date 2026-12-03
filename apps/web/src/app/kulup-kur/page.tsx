@@ -3,6 +3,8 @@ import Link from "next/link";
 import "@/features/layout/stadium-theme.css";
 import { TeamBuilder } from "@/features/team-builder/TeamBuilder";
 
+export const metadata = { title: "Kulübünü kur" };
+
 export default function ClubSetupPage() {
   return (
     <main className="oyun-sahne flex flex-1 flex-col px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-8 text-brand-silver">

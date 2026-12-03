@@ -3,6 +3,8 @@ import { loadScoutingReport } from "@/features/scouting/lib/load-scouting";
 import { TacticsScreen } from "@/features/tactics/TacticsScreen";
 import { loadRemoteTactics } from "@/features/tactics/lib/remote-session";
 
+export const metadata = { title: "Taktik" };
+
 export default async function TacticsPage() {
   const [remote, scouting] = await Promise.all([
     loadRemoteTactics().catch(() => undefined),

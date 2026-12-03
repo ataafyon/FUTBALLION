@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+export const metadata = { title: "Onay bekleniyor" };
+
 export default function ApprovalPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-brand-charcoal p-4 text-brand-silver">

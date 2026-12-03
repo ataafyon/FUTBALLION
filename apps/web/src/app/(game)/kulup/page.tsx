@@ -4,6 +4,8 @@ import { ClubScreen } from "../../../features/club/components/ClubScreen";
 import { ClubTrophies } from "../../../features/club/components/ClubTrophies";
 import { loadClubDashboard } from "../../../features/club/lib/load-club-dashboard";
 
+export const metadata = { title: "Kulüp" };
+
 export default async function ClubPage() {
   const dashboard = await loadClubDashboard();
   if (!dashboard) return <ClubScreen />;

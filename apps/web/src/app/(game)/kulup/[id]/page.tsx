@@ -4,6 +4,8 @@ import { loadClubTrophies } from "../../../../features/club/lib/load-club-trophi
 import { ClubCrest } from "../../../../features/crest/components/ClubCrest";
 import { getSupabaseServerClient } from "../../../../lib/supabase/server";
 
+export const metadata = { title: "Kulüp profili" };
+
 export default async function ClubProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) notFound();

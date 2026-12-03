@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { approvalStatuses, getAdminClient, type ApprovalStatus } from "@/features/auth/lib/membership";
 
+export const metadata = { title: "Üyeler" };
+
 const labels: Record<ApprovalStatus, string> = {
   pending: "Onay bekleyenler",
   approved: "Onaylananlar",
