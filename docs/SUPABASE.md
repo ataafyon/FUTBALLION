@@ -23,7 +23,7 @@ Migration mevcut profilleri onaylar ve benzersiz kullanıcı adları üretir. PM
 |---|---|
 | `profiles` | Menajer adı; kayıt olunca otomatik açılır |
 | `worlds` | Dünya, davet kodu, sezon |
-| `leagues` | Dünya başına 3 lig (kademe 1–3) |
+| `leagues` | Dünyanın ligleri: 1. Lig ile başlar, yönetici alt lig ekler (`active=false` olan lig sezon arasında açılır) |
 | `clubs` | Kulüp: ad, kısaltma, logo, forma, bütçe, tesisler; `manager_id` boşsa kulübü bot yönetir |
 | `players` | Oyuncular: rol, mevki hattı, özellikler, kondisyon, sakatlık… |
 | `fixtures` | Fikstür ve maç sonuçları |

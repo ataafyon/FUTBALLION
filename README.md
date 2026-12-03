@@ -2,6 +2,8 @@
 
 Arkadaşlarla oynanan, online, web tabanlı futbol menajerlik oyunu.
 
+- **Projeyi devralıyor musun?** → [docs/DEVIR.md](docs/DEVIR.md): erişimler, kurallar, veritabanı ve yayın düzeni, açık işler.
+- Sunucuya kurulum → [deploy/README.md](deploy/README.md)
 - **Ekibe katılıyor musun?** → [docs/ONBOARDING_PROMPT.md](docs/ONBOARDING_PROMPT.md): tek prompt'u AI'ına yapıştır, gerisini o halleder.
 - Nasıl çalışıyoruz → [docs/WORKFLOW.md](docs/WORKFLOW.md)
 - Yol haritası → [docs/ROADMAP.md](docs/ROADMAP.md)

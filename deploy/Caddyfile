@@ -1,0 +1,10 @@
+# Caddy alan adı için https sertifikasını kendisi alır ve yeniler.
+# ALAN_ADI yerine gerçek alan adını yazın (ör. futballion.com). www kullanılacaksa ikinci satırı açın.
+ALAN_ADI {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
+}
+
+# www.ALAN_ADI {
+# 	redir https://ALAN_ADI{uri} permanent
+# }
