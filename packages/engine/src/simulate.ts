@@ -230,7 +230,8 @@ function simulateSpan(
       events.push({ type: "injury", playerId, matchesOut, minute, teamId });
       if (substitute(side, index, minute)) return;
     } else {
-      if (roll >= risk.red) {
+      const secondYellow = roll >= risk.red;
+      if (secondYellow) {
         const booked = side.booked.has(playerId);
         if (booked && roll >= risk.bookedYellow) return;
         events.push({ type: "yellow", playerId, minute, teamId });
@@ -239,7 +240,9 @@ function simulateSpan(
           return;
         }
       }
-      events.push({ type: "red", playerId, matchesOut: INCIDENT_EFFECTS.redMatchesOut, minute, teamId });
+      // Direkt kırmızı daha uzun ceza getirir; ikinci sarıdan gelen kırmızı tek maçtır.
+      const matchesOut = secondYellow ? INCIDENT_EFFECTS.secondYellowMatchesOut : INCIDENT_EFFECTS.redMatchesOut;
+      events.push({ type: "red", playerId, matchesOut, minute, teamId });
     }
 
     // Kalan oyuncuların sırası olay ve gol çekilişleri için önemlidir.

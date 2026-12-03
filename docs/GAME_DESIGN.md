@@ -130,7 +130,7 @@ Yaş seçimi stratejiktir. Ayrıntılar [karar 0009'da](decisions/0009-enerji-ve
 - Enerji 40'ın altında risk artar ve 20'de yaklaşık iki katına çıkar. Yaş riski 17–21 için %10 azaltır, 30 ve üzeri için %15 artırır. 30 ve üzerindeki oyuncular %15 daha az kart görür.
 - Maçta sakatlık olabilir; sakat oyuncu belli sayıda maç oynayamaz.
 - **Fizik tedavi kliniği** seviyesi iyileşme süresini kısaltır.
-- Sarı ve kırmızı kart var. Öneri: kırmızı kart 1 maç ceza; 5 sarı kart 1 maç ceza.
+- Sarı ve kırmızı kart var. Direkt kırmızı kart 2 maç ceza; ikinci sarıdan gelen kırmızı 1 maç ceza; 5 sarı kart 1 maç ceza.
 
 ## 9. Taktik — Kesin: detaylı (adım adım)
 1. **Temel:** diziliş (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2…), ilk 11 ve yedekler.
