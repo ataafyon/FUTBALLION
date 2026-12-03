@@ -32,7 +32,7 @@ it("sunucudan gelen oyuncuyu, fiyatı ve kulüp bütçesini gösterir", () => {
   const html = renderToStaticMarkup(createElement(TransferScreen, { market }));
   expect(html).toContain('aria-label="Pazar"');
   expect(html).toContain("<td>Deniz Bozkır</td>");
-  expect(html).toContain("<td>50</td><td>8</td>");
+  expect(html).toMatch(/<td[^>]*>50<\/td><td><span[^>]*>8<\/span><\/td>/);
   expect(html).toContain("1.234 AS");
   expect(html).toContain("498.766 AS");
   expect(html).toContain("0 sa 5 dk 0 sn");

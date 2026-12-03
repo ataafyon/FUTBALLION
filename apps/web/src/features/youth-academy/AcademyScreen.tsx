@@ -36,8 +36,8 @@ function Active({ training, offsetMs }: { training: AcademyTraining; offsetMs: n
   }, [left, router]);
 
   return (
-    <section aria-label="Yetişen oyuncu" className="space-y-1 rounded-xl border border-brand-green bg-brand-deep p-4">
-      <h2 className="font-display text-lg font-bold">Yetişen oyuncu</h2>
+    <section aria-label="Yetişen oyuncu" className="space-y-1 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+      <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Yetişen oyuncu</h2>
       <p>Rol: {ROLE_LABELS[training.role]} · Yaş {YOUTH_PLAYER_AGE} · Tüm özellikler {training.attributeValue}</p>
       <p>Başlama seviyesi {training.level} · Bitiş {dateFormat.format(new Date(training.completesAt))}</p>
       <p role="status">{left > 0 ? `Kalan süre ${remaining(left)}` : "Süre doldu. Oyuncu kadroya katılıyor."}</p>
@@ -80,14 +80,17 @@ export function AcademyScreen({ academy }: { academy: AcademyState | null }) {
     <section className="mx-auto max-w-3xl space-y-4 text-brand-silver">
       <header>
         <h1 className="font-display text-3xl font-extrabold italic">Gençlik akademisi</h1>
-        <p className="mt-1 text-sm">Akademi seviyesi {academy.level} · Kadro {academy.squadSize}/{SQUAD_MAX_IN_SEASON}</p>
+        <p className="mt-1 text-sm">Seviye <strong className="font-display text-lg font-extrabold tabular-nums">{academy.level}</strong> · Kadro <strong className="font-display text-lg font-extrabold tabular-nums">{academy.squadSize}/{SQUAD_MAX_IN_SEASON}</strong></p>
       </header>
 
       {academy.active ? <Active training={academy.active} offsetMs={offsetMs} /> : (
-        <form onSubmit={submit} aria-label="Oyuncu yetiştir" className="space-y-3 rounded-xl border border-brand-green/50 p-4">
-          <p className="text-sm">
-            Bu seviyede yetişme süresi {formatTrainingHours(hours)}. Çıkan oyuncu {YOUTH_PLAYER_AGE} yaşında, tüm özellikleri {value}.
-          </p>
+        <form onSubmit={submit} aria-label="Oyuncu yetiştir" className="space-y-3 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+          <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Oyuncu yetiştir</h2>
+          <dl className="flex flex-wrap gap-5 text-sm">
+            <div><dt>Yetişme süresi</dt><dd className="font-display text-lg font-extrabold tabular-nums">{formatTrainingHours(hours)}</dd></div>
+            <div><dt>Yaş</dt><dd className="font-display text-lg font-extrabold tabular-nums">{YOUTH_PLAYER_AGE}</dd></div>
+            <div><dt>Tüm özellikler</dt><dd className="font-display text-lg font-extrabold tabular-nums">{value}</dd></div>
+          </dl>
           <label className="block text-sm">Rol
             <select className={field} value={role} onChange={(event) => setRole(event.target.value as Role | "")}>
               <option value="">Rol seç</option>
@@ -105,7 +108,7 @@ export function AcademyScreen({ academy }: { academy: AcademyState | null }) {
 
       {academy.recent.length > 0 && (
         <section aria-label="Akademiden çıkanlar" className="space-y-2">
-          <h2 className="font-display text-lg font-bold">Akademiden çıkanlar</h2>
+          <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Akademiden çıkanlar</h2>
           <ul className="space-y-1 text-sm">
             {academy.recent.map((item) => (
               <li key={item.id}>

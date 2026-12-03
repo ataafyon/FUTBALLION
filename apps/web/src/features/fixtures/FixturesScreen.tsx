@@ -66,7 +66,7 @@ function MatchRow({
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <ClubSide club={clubs.get(fixture.homeClubId)} align="left" />
         <span
-          className={`min-w-14 rounded-md px-2 py-1 text-center font-mono text-sm font-bold ${
+          className={`min-w-14 rounded-md px-2 py-1 text-center font-display text-lg font-extrabold tabular-nums ${
             fixture.result ? "bg-brand-charcoal text-brand-silver" : "text-brand-silver/70"
           }`}
         >
@@ -101,7 +101,7 @@ function DemoFixtures() {
 
   if (!season) {
     return (
-      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
+      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm px-6 py-12 text-center">
         <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Fikstür</h1>
         <p className="mt-3 text-brand-silver">Ligin henüz başlamadı. Önce kulübünü kur.</p>
         <Link
@@ -269,20 +269,23 @@ function FixtureBoard({ schedule, playNextRound }: {
           Gösterilecek maç yok.
         </p>
       )}
-      <ul className="space-y-2">
-        {list.map((f) => (
-          <MatchRow
-            key={f.id}
-            fixture={f}
-            clubs={clubs}
-            userClubId={userClubId}
-            showRound={view !== "round"}
-            href={schedule.serverNowMs !== undefined && nowMs !== undefined
-              ? liveMatchHref(f.id, Date.parse(f.kickoffAt), nowMs, f.result !== null) ?? undefined
-              : undefined}
-          />
-        ))}
-      </ul>
+      <section className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Maçlar</h2>
+        <ul className="space-y-2">
+          {list.map((f) => (
+            <MatchRow
+              key={f.id}
+              fixture={f}
+              clubs={clubs}
+              userClubId={userClubId}
+              showRound={view !== "round"}
+              href={schedule.serverNowMs !== undefined && nowMs !== undefined
+                ? liveMatchHref(f.id, Date.parse(f.kickoffAt), nowMs, f.result !== null) ?? undefined
+                : undefined}
+            />
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

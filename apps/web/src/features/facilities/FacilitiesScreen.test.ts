@@ -22,7 +22,7 @@ it("sunucudaki bütçe ve tesisleri gösterir, akademiyi geliştirmeye izin veri
   const html = renderToStaticMarkup(createElement(FacilitiesScreen, {
     remote: { facilities, budget: 500_000, blocked: 180_000, serverNowMs: now.getTime() },
   }));
-  expect(html).toContain("Seviye 4 / 10");
+  expect(html).toMatch(/Seviye <strong[^>]*>4<\/strong> \/ 10/);
   expect(html).toContain("500.000 AS");
   expect(html).toContain("180.000 AS");
   expect(html).toContain("320.000 AS");
