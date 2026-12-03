@@ -21,7 +21,7 @@ import { DEFAULT_EXTRAS, loadAvatarStore, resolveExtras, type AvatarExtras } fro
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
 import { loadClub, loadDraft, type SavedClub } from "@/features/team-builder/lib/storage";
 import type { SquadClub } from "./lib/load-remote-squad";
-import { averageAge, countByRole, filterByRole, fullName, getPlayerRole, groupAverages, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
+import { averageAge, countByRole, filterByRole, fullName, getPlayerRole, groupAverages, playerPageHref, shownAttribute, SORT_LABELS, sortPlayers, type SortKey } from "./lib/squad";
 
 const POSITION_BADGE: Record<Position, string> = {
   GK: "bg-brand-charcoal text-brand-silver border-brand-green/60",
@@ -87,7 +87,7 @@ function PlayerRow({
         <span className="overflow-hidden rounded-md bg-brand-charcoal">
           <PlayerAvatar appearance={player.appearance} kit={kit} photo={extras.photo} variant="head" size={36} label={`${fullName(player)} avatarı`} />
         </span>
-        <span className="text-center font-mono text-lg font-bold text-brand-silver">{player.shirtNumber}</span>
+        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-brand-green bg-brand-deep font-display text-lg font-extrabold tabular-nums text-brand-silver">{player.shirtNumber}</span>
         <span className="min-w-0">
           <span className="block truncate text-brand-silver">{fullName(player)}</span>
           <span className={`inline-block rounded-md border px-1.5 py-0.5 text-xs font-bold ${POSITION_BADGE[player.position]}`}>
@@ -133,6 +133,12 @@ function PlayerRow({
           </div>
           <div className="min-w-0 flex-1 [&>div]:border-t-0">
             <PlayerDetail player={player} />
+            <Link
+              href={playerPageHref(player.id)}
+              className="m-3 inline-block rounded-lg border border-brand-green px-3 py-2 text-sm hover:border-brand-lime hover:text-brand-lime"
+            >
+              Oyuncu sayfası<span aria-hidden="true"> →</span>
+            </Link>
           </div>
         </div>
       )}
@@ -187,64 +193,63 @@ export function SquadScreen({ remoteClub = null }: { remoteClub?: SquadClub | nu
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-3xl font-extrabold italic text-brand-silver">{club.name}</h1>
           <p className="text-sm text-brand-silver">
-            {club.players.length} oyuncu · ortalama yaş {averageAge(club.players)}
+            Ortalama yaş <strong className="font-display text-lg font-extrabold tabular-nums">{averageAge(club.players)}</strong>
           </p>
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-sm text-brand-silver">
-          Rol
-          <select
-            value={role}
-            onChange={(event) => setRole(event.target.value as Role | "ALL")}
-            className="min-w-0 rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 focus:border-brand-lime"
-          >
-            <option value="ALL">Tüm roller ({club.players.length})</option>
-            {ROLES.map((option) => (
-              <option key={option} value={option}>{ROLE_LABELS[option]} ({counts[option]})</option>
-            ))}
-          </select>
-        </label>
-        <label className="ml-auto flex items-center gap-2 text-sm text-brand-silver">
-          Sırala
-          <select
-            value={sortKey}
-            onChange={(e) => setSortKey(e.target.value as SortKey)}
-            className="rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-brand-silver outline-none focus:border-brand-lime"
-          >
-            {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
-              <option key={k} value={k}>
-                {SORT_LABELS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <section className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm space-y-3">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Oyuncular</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-brand-silver">
+            Rol
+            <select
+              value={role}
+              onChange={(event) => setRole(event.target.value as Role | "ALL")}
+              className="min-w-0 rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 focus:border-brand-lime"
+            >
+              <option value="ALL">Tüm roller ({club.players.length})</option>
+              {ROLES.map((option) => (
+                <option key={option} value={option}>{ROLE_LABELS[option]} ({counts[option]})</option>
+              ))}
+            </select>
+          </label>
+          <label className="ml-auto flex items-center gap-2 text-sm text-brand-silver">
+            Sırala
+            <select
+              value={sortKey}
+              onChange={(e) => setSortKey(e.target.value as SortKey)}
+              className="rounded-md border border-brand-green/60 bg-brand-charcoal px-2 py-1.5 text-brand-silver outline-none focus:border-brand-lime"
+            >
+              {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+                <option key={k} value={k}>
+                  {SORT_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
 
-      <ul className="space-y-2">
-        {visible.map((p) => (
-          <PlayerRow
-            key={p.id}
-            player={p}
-            open={openId === p.id}
-            onToggle={() => setOpenId(openId === p.id ? null : p.id)}
-            kit={club.kits.home}
-            extras={remoteClub ? DEFAULT_EXTRAS : resolveExtras(avatarStore, p.id, draftKeys)}
-            showStatus={remoteClub !== null}
-          />
-        ))}
-      </ul>
-      {role !== "ALL" && visible.length === 0 && club.players.length > 0 && (
-        <p className="text-center text-brand-silver">Bu rolde oyuncu yok.</p>
-      )}
-      {remoteClub && club.players.length === 0 && (
-        <p className="text-center text-brand-silver">Kadronuzda henüz oyuncu yok.</p>
-      )}
-
-      <p className="text-center text-xs text-brand-silver/60">
-        Herkes eşit başlar: tüm özellikler 50. Antrenman, maçlar ve tesisler oyuncularını zamanla geliştirecek.
-      </p>
+        <ul className="space-y-2">
+          {visible.map((p) => (
+            <PlayerRow
+              key={p.id}
+              player={p}
+              open={openId === p.id}
+              onToggle={() => setOpenId(openId === p.id ? null : p.id)}
+              kit={club.kits.home}
+              extras={remoteClub ? DEFAULT_EXTRAS : resolveExtras(avatarStore, p.id, draftKeys)}
+              showStatus={remoteClub !== null}
+            />
+          ))}
+        </ul>
+        {role !== "ALL" && visible.length === 0 && club.players.length > 0 && (
+          <p className="text-center text-brand-silver">Bu rolde oyuncu yok.</p>
+        )}
+        {remoteClub && club.players.length === 0 && (
+          <p className="text-center text-brand-silver">Kadronuzda henüz oyuncu yok.</p>
+        )}
+      </section>
     </div>
   );
 }

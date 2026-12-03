@@ -2,7 +2,8 @@ import "server-only";
 
 import { conditionRecoveryBonus } from "@futballion/facilities";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { FACILITY_MIN_LEVEL, type Fixture, type PlayerAttributes } from "@futballion/shared";
+import { type Club, type Fixture, type PlayerAttributes } from "@futballion/shared";
+import { currentFacilities } from "../../facilities/lib/current";
 import { calculateTrainingUpdates, DEFAULT_TRAINING_PLAN, type TrainingPlan } from "./development";
 
 type DueSession = TrainingPlan & {
@@ -31,18 +32,18 @@ export async function runCompletedTraining(client: SupabaseClient, cutoff: strin
       client.from("training_sessions").select("starts_at").eq("id", session.id).single(),
     ]);
     if (club.error || squad.error) throw new Error("Antrenman bilgileri alınamadı.");
-    const facilities = club.data.facilities as { trainingGround?: { level?: number }; fitnessCenter?: { level?: number } };
+    const facilities = currentFacilities(club.data.facilities as Partial<Club["facilities"]> | null, new Date());
     const players = squad.data.map(({ id, age, condition, attributes, condition_updated_at }) => ({
       id, age, condition, conditionUpdatedAt: condition_updated_at as string | undefined, attributes: attributes as PlayerAttributes,
     }));
     if (timing.error) throw timing.error;
     const recovery = players.some(({ conditionUpdatedAt }) => conditionUpdatedAt) ? {
       at: new Date(Date.parse(timing.data.starts_at) + session.duration * 60_000).toISOString(),
-      hourlyBonus: conditionRecoveryBonus(facilities.fitnessCenter?.level ?? FACILITY_MIN_LEVEL),
+      hourlyBonus: conditionRecoveryBonus(facilities.fitnessCenter.level),
     } : undefined;
     const updates = calculateTrainingUpdates(
       players, { intensity: session.intensity, focus: session.focus },
-      facilities.trainingGround?.level ?? FACILITY_MIN_LEVEL, session.id, session, recovery,
+      facilities.trainingGround.level, session.id, session, recovery,
     );
     const applied = await client.rpc("apply_training_session", { target_session: session.id, player_updates: updates });
     if (applied.error) throw new Error("Oyuncu gelişimi kaydedilemedi.", { cause: applied.error });
@@ -58,14 +59,14 @@ export async function runLegacyTraining(client: SupabaseClient, fixture: Pick<Fi
       client.from("players").select("id, age, attributes, condition").eq("club_id", clubId),
     ]);
     if (club.error || plan.error || squad.error) throw new Error("Antrenman bilgileri alınamadı.");
-    const facilities = club.data.facilities as { trainingGround?: { level?: number }; fitnessCenter?: { level?: number } };
+    const facilities = currentFacilities(club.data.facilities as Partial<Club["facilities"]> | null, new Date());
     const players = squad.data.map(({ id, age, attributes, condition }) => ({
       id, age, attributes: attributes as PlayerAttributes, condition,
     }));
     const { error } = await client.rpc("apply_matchday_training", {
       target_fixture_id: fixture.id, target_club_id: clubId,
       player_updates: calculateTrainingUpdates(players, (plan.data?.plan as TrainingPlan | undefined) ?? DEFAULT_TRAINING_PLAN,
-        facilities.trainingGround?.level ?? FACILITY_MIN_LEVEL, fixture.id),
+        facilities.trainingGround.level, fixture.id),
     });
     if (error) throw error;
   }

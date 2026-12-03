@@ -19,7 +19,7 @@ function NewsCard({ item }: { item: NewsItem }) {
         </div>
         <div className="mt-3 flex items-center gap-3">
           <ClubCrest crest={item.home.crest} name={item.home.name} size={36} />
-          <span className="rounded-md bg-brand-charcoal px-2.5 py-1 font-mono text-lg font-bold text-white">
+          <span className="rounded-md bg-brand-charcoal px-2.5 py-1 font-mono text-lg font-bold text-brand-silver">
             {item.homeGoals} - {item.awayGoals}
           </span>
           <ClubCrest crest={item.away.crest} name={item.away.name} size={36} />
@@ -27,7 +27,7 @@ function NewsCard({ item }: { item: NewsItem }) {
             {item.home.shortName} – {item.away.shortName}
           </span>
         </div>
-        <h2 className="mt-3 font-display text-lg font-bold italic leading-snug text-white">{item.headline}</h2>
+        <h2 className="mt-3 font-display text-lg font-bold italic leading-snug text-brand-silver">{item.headline}</h2>
         <p className="mt-1.5 text-sm text-brand-silver">{item.summary}</p>
       </article>
     </li>
@@ -43,7 +43,7 @@ export function NewsFeedScreen() {
   if (!season) {
     return (
       <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
-        <h1 className="font-display text-3xl font-extrabold italic text-white">Haberler</h1>
+        <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Haberler</h1>
         <p className="mt-3 text-brand-silver">Ligin henüz başlamadı. Önce kulübünü kur.</p>
         <Link
           href="/kulup-kur"
@@ -61,7 +61,7 @@ export function NewsFeedScreen() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-3xl font-extrabold italic text-white">Haberler</h1>
+        <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Haberler</h1>
         <label className="flex items-center gap-2 text-sm text-brand-silver">
           <input
             type="checkbox"

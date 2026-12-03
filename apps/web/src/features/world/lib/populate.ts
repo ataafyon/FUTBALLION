@@ -1,6 +1,8 @@
 import "server-only";
 
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { ECONOMY_BALANCE } from "@futballion/economy";
+import { generateWorldBots } from "@futballion/worldgen";
 import { planWorldPopulation, toPlayerRow, writeWorldPopulation, type WorldPopulationWriter } from "./population";
 
 function createWriter(admin: ReturnType<typeof getSupabaseAdminClient>): WorldPopulationWriter {
@@ -48,4 +50,34 @@ function createWriter(admin: ReturnType<typeof getSupabaseAdminClient>): WorldPo
 export async function populateWorld(worldId: string, leagueIds: readonly string[], seed: number) {
   const writer = createWriter(getSupabaseAdminClient());
   await writeWorldPopulation(writer, planWorldPopulation(worldId, leagueIds, seed, new Date()));
+}
+
+/** Sonradan eklenen alt ligi 16 bot kulüple doldurur. Fikstürü sezon geçişi kurar. */
+export async function populateLeague(worldId: string, leagueId: string) {
+  const admin = getSupabaseAdminClient();
+  const [clubs, waitlist] = await Promise.all([
+    admin.from("clubs").select("name").eq("world_id", worldId).returns<{ name: string }[]>(),
+    admin.from("world_waitlist" as never).select("draft").eq("world_id", worldId)
+      .returns<{ draft: { name?: string } }[]>(),
+  ]);
+  if (clubs.error) throw clubs.error;
+  if (waitlist.error) throw waitlist.error;
+  const usedNames = [
+    ...clubs.data.map(({ name }) => name),
+    ...waitlist.data.flatMap(({ draft }) => (typeof draft.name === "string" ? [draft.name] : [])),
+  ];
+  const bots = generateWorldBots({
+    worldId, leagueIds: [leagueId], seed: Number.parseInt(leagueId.slice(0, 8), 16),
+    startingBudget: ECONOMY_BALANCE.startingBudget, usedNames, idPrefix: leagueId,
+  });
+  await writeWorldPopulation(createWriter(admin), { ...bots, fixtures: [] });
+}
+
+/** Doldurulamayan alt ligi kulüpleriyle birlikte siler. */
+export async function removeLeague(leagueId: string) {
+  const admin = getSupabaseAdminClient();
+  const { error: clubError } = await admin.from("clubs").delete().eq("league_id", leagueId);
+  if (clubError) throw clubError;
+  const { error } = await admin.from("leagues").delete().eq("id", leagueId).eq("active", false);
+  if (error) throw error;
 }

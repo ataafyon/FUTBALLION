@@ -14,7 +14,7 @@ import { assignStarter, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES
 import { loadTactic, saveTactic } from "./lib/storage";
 
 const control = "min-h-11 rounded-lg border border-brand-green bg-brand-charcoal px-3 text-brand-silver";
-const panel = "min-w-0 space-y-3 rounded-xl border border-brand-green bg-brand-deep p-4";
+const panel = "min-w-0 space-y-3 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm";
 
 function Pitch({ tactic, players, selected, onSelect }: {
   tactic: Tactic; players: Player[]; selected: number; onSelect: (index: number) => void;
@@ -34,7 +34,7 @@ function Pitch({ tactic, players, selected, onSelect }: {
         return (
           <button key={index} type="button" onClick={() => onSelect(index)} aria-pressed={index === selected}
             aria-label={`${index + 1}. yuva, ${ROLE_LABELS[role]}: ${player ? fullName(player) : "Boş"}`}
-            className={`absolute min-h-11 w-[19%] max-w-20 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-1 text-xs font-semibold ${index === selected ? "border-brand-lime bg-brand-lime text-brand-charcoal" : "border-brand-green bg-brand-charcoal text-brand-silver"}`}
+            className={`absolute min-h-11 w-[19%] max-w-20 -translate-x-1/2 -translate-y-1/2 rounded-lg border px-1 text-xs font-semibold ${index === selected ? "border-brand-lime bg-brand-deep text-brand-lime" : "border-brand-green bg-brand-charcoal text-brand-silver"}`}
             title={ROLE_LABELS[role]} style={{ left: `${x}%`, top: `${y}%` }}>
             <span className="block truncate">{ROLE_LABELS[role]}</span>
             <span className="block truncate">{player ? player.lastName : "Boş"}</span>
@@ -85,7 +85,8 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
         </button>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className={panel}>
+        <section className={panel}>
+          <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">İlk 11</h2>
           <div className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1">
               Diziliş
@@ -100,7 +101,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
               </select>
             </label>
           </div>
-          <h2 className="font-display text-xl font-bold">İlk 11</h2>
+          <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">İlk 11</h2>
           <Pitch tactic={tactic} players={players} selected={selected} onSelect={setSelected} />
           <label className="grid gap-1">
             {selected + 1}. yuva · {ROLE_LABELS[slot.role]}
@@ -113,16 +114,16 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
           {starter && (
             <p role="status" className="text-sm font-semibold">{fullName(starter)} · Asıl rolü {ROLE_LABELS[naturalRole(starter)]}</p>
           )}
-        </div>
+        </section>
         <div className="space-y-4">
           <section className={panel}>
-            <h2 className="font-display text-xl font-bold">Yedekler · {tactic.substitutes.length}/{MAX_SUBSTITUTES}</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Yedekler · {tactic.substitutes.length}/{MAX_SUBSTITUTES}</h2>
             <ul className="space-y-2">
               {tactic.substitutes.map((id) => {
                 const player = players.find((p) => p.id === id);
                 return player && (
                   <li key={id} className="flex items-center justify-between gap-2">
-                    <span>#{player.shirtNumber} {fullName(player)}</span>
+                    <span className="flex items-center gap-2"><span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-brand-green bg-brand-deep font-display text-lg font-extrabold tabular-nums text-brand-silver">{player.shirtNumber}</span>{fullName(player)}</span>
                     <EnergyValue condition={player.condition} />
                     <button type="button" className={control} aria-label={`${fullName(player)} yedeklerden çıkar`}
                       onClick={() => update(toggleSubstitute(tactic, id))}>Çıkar</button>
@@ -141,7 +142,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
           </section>
           <SubstitutionPlan tactic={tactic} players={players} onChange={update} />
           <section className={panel}>
-            <h2 className="font-display text-xl font-bold">Takım talimatları</h2>
+            <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Takım talimatları</h2>
             {instructionKeys.map((key) => (
               <fieldset key={key} className="space-y-1">
                 <legend className="font-semibold">{INSTRUCTIONS[key].label}</legend>
@@ -186,8 +187,8 @@ function SubstitutionPlan({ tactic, players, onChange }: {
 
   return (
     <section className={panel}>
-      <h2 className="font-display text-xl font-bold">Değişiklik planı · {plan.length}/5</h2>
-      <p className="text-sm">Devre arası değişikliği için 46. dakikayı seç.</p>
+      <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Değişiklik planı · {plan.length}/5</h2>
+      <p className="text-sm">Devre arası · 46. dakika</p>
       <ol className="space-y-2">
         {plan.map((rule, index) => (
           <li key={index} className="flex items-center justify-between gap-2 text-sm">
@@ -195,8 +196,9 @@ function SubstitutionPlan({ tactic, players, onChange }: {
               {rule.condition === "leading" && " · Öndeysek"}
               {rule.condition === "fitness" && ` · Enerji %${rule.threshold} altındaysa`}
             </span>
-            <button type="button" className={control} onClick={() =>
-              onChange({ ...tactic, substitutionPlan: plan.filter((_, i) => i !== index) })}>Sil</button>
+            <button type="button" className={control}
+              aria-label={`${rule.minute}′ ${name(rule.outgoingId)} → ${name(rule.incomingId)} kuralını sil`}
+              onClick={() => onChange({ ...tactic, substitutionPlan: plan.filter((_, i) => i !== index) })}>Sil</button>
           </li>
         ))}
       </ol>

@@ -1,6 +1,6 @@
 import type { Player } from "@futballion/shared";
 import { marketValue } from "@futballion/valuation";
-import { byScore, DAY_MS, FAIRPLAY_RULES as rules, money, score, type FairplayFlag, type Transfer } from "./rules";
+import { byScore, DAY_MS, FAIRPLAY_RULES as rules, money, ratioText, score, type FairplayFlag, type Transfer } from "./rules";
 
 type ValuedPlayer = Pick<Player, "id" | "age" | "attributes" | "position" | "contractYears">;
 
@@ -18,7 +18,7 @@ export function suspiciousTransfers(
   transfers: readonly Transfer[],
   valuations: ReadonlyMap<string, number>,
 ): FairplayFlag[] {
-  const sorted = [...transfers].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
+  const sorted = [...transfers].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id, "en"));
   const flags: FairplayFlag[] = [];
 
   for (const transfer of sorted) {
@@ -34,7 +34,7 @@ export function suspiciousTransfers(
         ...base,
         kind: "overpriced-sale",
         score: score(40 + (ratio - rules.overpricedRatio) * 20),
-        message: `Oyuncu piyasa değerinin ${ratio.toFixed(1)} katına satıldı `
+        message: `Oyuncu piyasa değerinin ${ratioText(ratio)} katına satıldı `
           + `(fiyat ${money(transfer.price)}, değer ${money(value)}). Alıcı satıcıya para aktarıyor olabilir.`,
       });
     } else if (ratio <= rules.underpricedRatio) {
@@ -82,7 +82,8 @@ export function suspiciousTransfers(
       && Date.parse(later.at) <= deadline);
     if (!back) continue;
     const moved = Math.abs(back.price - sale.price);
-    const value = valuations.get(sale.playerId) ?? Math.max(sale.price, back.price, 1);
+    // Değeri 0 ya da bilinmeyen oyuncuda fiyatlardan yedek değer: 0'a bölme puanı NaN yapmasın.
+    const value = valuations.get(sale.playerId) || Math.max(sale.price, back.price, 1);
     flags.push({
       kind: "quick-buyback",
       score: score(50 + moved / value * 25),

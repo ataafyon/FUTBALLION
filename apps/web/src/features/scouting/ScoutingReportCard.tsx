@@ -37,7 +37,8 @@ export function ScoutingReportCard({ report }: { report: ScoutingReport }) {
                     title={OUTCOME_STYLE[m.outcome].title}
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[0.625rem] font-bold ${OUTCOME_STYLE[m.outcome].className}`}
                   >
-                    {m.outcome}
+                    <span aria-hidden>{m.outcome}</span>
+                    <span className="sr-only">{OUTCOME_STYLE[m.outcome].title}</span>
                   </span>
                   <span className="w-8 shrink-0 font-mono font-bold text-brand-silver">
                     {m.goalsFor}-{m.goalsAgainst}

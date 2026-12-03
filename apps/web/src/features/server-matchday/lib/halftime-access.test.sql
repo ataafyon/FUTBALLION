@@ -30,7 +30,7 @@ begin
         jsonb_build_object('event', '{"type":"goal"}'::jsonb, 'reveal_at', starts + interval '1 minute')
       )));
   insert into public.fixture_interventions (fixture_id, club_id, request_id, segment, intervention)
-    values (target, sample.away_club_id, gen_random_uuid(), 2, '{"rakip":"gizli"}');
+    values (target, sample.away_club_id, gen_random_uuid(), 2, '{"formation":"3-5-2"}');
 end;
 $$;
 
@@ -64,6 +64,7 @@ declare
   home uuid := current_setting('test.home_id')::uuid;
   away uuid := current_setting('test.away_id')::uuid;
   payload jsonb := public.live_fixture_broadcast(fixture);
+  invalid jsonb;
 begin
   if payload #>> '{manager,clubId}' is distinct from home::text
     or payload #> '{manager,saved}' is distinct from 'null'::jsonb
@@ -78,6 +79,21 @@ begin
   if public.submit_fixture_intervention(fixture, home, gen_random_uuid(), '{}') <> 2 then
     raise exception 'Devre arası müdahalesi kabul edilmeli.';
   end if;
+  if public.submit_fixture_intervention(fixture, home, gen_random_uuid(), '{"formation":"4-1-2-1-2"}') <> 2 then
+    raise exception 'Geçerli diziliş kabul edilmeli.';
+  end if;
+  if public.live_fixture_broadcast(fixture) #>> '{manager,saved,formation}' is distinct from '4-1-2-1-2' then
+    raise exception 'Kaydedilen diziliş menajerin kendi panelinde görünmeli.';
+  end if;
+  for invalid in select value from jsonb_array_elements('["1-9", null, ["4-4-2"], 442]'::jsonb) loop
+    begin
+      perform public.submit_fixture_intervention(fixture, home, gen_random_uuid(),
+        jsonb_build_object('formation', invalid));
+      raise exception 'Geçersiz diziliş kabul edildi.';
+    exception when raise_exception then
+      if sqlerrm <> 'Taktik veya oyuncu değişikliği geçersiz.' then raise; end if;
+    end;
+  end loop;
 end;
 $$;
 

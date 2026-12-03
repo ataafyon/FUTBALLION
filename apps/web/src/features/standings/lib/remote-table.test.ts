@@ -26,7 +26,7 @@ describe("buildRemoteStandings", () => {
       { ...fixture, id: "gelecek", round: 3, result: null },
       { ...fixture, id: "başka-lig", round: 4, away_club_id: "d" },
       fixture,
-    ], "b", 3, 2);
+    ], "b", 3, 2, 3);
 
     expect(view).toMatchObject({ tier: 3, season: 2, roundLabel: "1. hafta" });
     expect(view.clubs.filter(({ isUser }) => isUser)).toEqual([
@@ -40,7 +40,7 @@ describe("buildRemoteStandings", () => {
   });
 
   it("sezon başlamadan tüm kulüpleri sıfır puanla listeler", () => {
-    const view = buildRemoteStandings(clubs, [], "a", 3, 2);
+    const view = buildRemoteStandings(clubs, [], "a", 3, 2, 3);
 
     expect(view.roundLabel).toBe("Henüz maç oynanmadı");
     expect(view.table).toHaveLength(clubs.length);

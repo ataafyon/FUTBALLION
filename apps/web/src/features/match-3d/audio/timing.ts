@@ -18,16 +18,18 @@ export function audioActionAt(script: MatchScript, elapsedMs: number) {
   return action?.highlight ? action : undefined;
 }
 
+/** Hakem ve top sesleri. Tribün tepkileri (gol, "uuu", "ooo") crowd-mix.ts'te. */
 export function soundEffects(kind: ScriptAction["kind"]) {
-  if (crowdCueKind(kind) === "goal") return ["cheer"] as const;
   switch (kind) {
     case "kickoff":
       return ["whistle", "kick"] as const;
     case "foul":
     case "offside":
-    case "half_time":
-    case "full_time":
       return ["whistle"] as const;
+    case "half_time":
+      return ["whistle-half"] as const;
+    case "full_time":
+      return ["whistle-end"] as const;
     case "pass":
     case "long_ball":
     case "shot":

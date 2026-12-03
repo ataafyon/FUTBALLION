@@ -44,6 +44,13 @@ describe("buildNewsContext — senaryo seçimi", () => {
     expect(buildNewsContext(SAMPLES.hatTrick, HOME, AWAY).scenario).toBe("thrashing");
   });
 
+  it("oyuncu kimliği nesnenin hazır alanlarıyla aynıysa adı bilinmiyor sayar", () => {
+    const goals = [goal(10, "dep", "constructor"), goal(40, "dep", "constructor"), goal(70, "dep", "constructor")];
+    const context = buildNewsContext(result(0, 3, goals), HOME, AWAY, {});
+    expect(context.scenario).toBe("thrashing");
+    expect(context.scorer).toBe("");
+  });
+
   it("kaybeden takımın hat-trick'i hat-trick haberi olmaz", () => {
     const lost = result(3, 4, [
       goal(1, "ev", "p2"), goal(2, "ev", "p2"), goal(3, "ev", "p2"),

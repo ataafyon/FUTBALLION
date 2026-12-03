@@ -13,7 +13,7 @@ export function DemoStandingsScreen() {
 
   if (!season) {
     return (
-      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
+      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm px-6 py-12 text-center">
         <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Puan Durumu</h1>
         <p className="mt-3 text-brand-silver">Ligin henüz başlamadı. Önce kulübünü kur.</p>
         <Link

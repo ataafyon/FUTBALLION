@@ -1,9 +1,10 @@
+import { shootoutKicks } from "../knockout";
 import { approachMs, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, withinPitch } from "../formation";
 import { createRng } from "@futballion/engine";
 import { PITCH_BANDS, PITCH_LANES, type MatchEvent, type MatchResult, type Zone } from "@futballion/shared";
 import type { ActionKind, BallPath, MatchScript, PitchPoint, ScriptAction, ScriptPlayer, Side, TeamInfo } from "../types";
 
-type Draft = Omit<ScriptAction, "id" | "t" | "minute">;
+type Draft = Omit<ScriptAction, "id" | "t" | "minute"> & { pauseAfterMs?: number };
 type Teams = Record<Side, TeamInfo>;
 type BuildOptions = { speed?: number; matchId?: string };
 
@@ -184,6 +185,7 @@ export function buildScript(
   const shotRng = createRng(seed ^ 0x272);
   const saveRng = createRng(seed ^ 0x273);
   const throwRng = createRng(seed ^ 0x276);
+  const duelRng = createRng(seed ^ 0x278);
   let quietUntilThrow = 1 + Math.floor(throwRng() * 8);
   const events = [...result.events].sort((a, b) => a.minute - b.minute);
   const incomingIds = new Set(events.flatMap(({ type, replacementId }) =>
@@ -202,7 +204,8 @@ export function buildScript(
   let redExitDeadline = 0;
   let restartSide: Side | undefined;
   let secondHalfPending = false;
-  let tunnelStepSeconds = 4;
+  const tunnelExitSeconds = 2;
+  let tunnelStepSeconds = tunnelExitSeconds;
 
   const expected = new Map(players.map((player) => [player.id, player.home]));
   const at = (player: ScriptPlayer) => expected.get(player.id) ?? player.home;
@@ -245,7 +248,9 @@ export function buildScript(
     const previous = lastDraft ?? actions.at(-1);
     const takeover = kind === "interception" || kind === "tackle";
     const lead = takeover && previous && previous.actor !== actor?.id && previous.target !== actor?.id
-      && previous.kind !== "dribble" ? Math.min(2200, previous.duration * (lastDraft ? 1 : speed)) : 0;
+      && previous.kind !== "dribble"
+      ? Math.min(kind === "interception" && previous.kind === "pass" && !previous.target ? Infinity : 2200,
+        previous.duration * (lastDraft ? 1 : speed)) : 0;
     const actorDistance = actor ? metresBetween(at(actor), position) : 0;
     const approachMargin = shot ? (actor === holder ? 1.75 : 3.5) : 1;
     const actorRun = actor && (actor !== holder || shot)
@@ -266,13 +271,16 @@ export function buildScript(
       actorRun, receiverWindup, saveRun, Math.max(setupRun, restartRun) + settle) : 350)
       : kind === "dribble" && highlight ? Math.ceil(approachMs(distance) - travel) : 0;
     // Koşu süresini vuruş hazırlığına ekle, topun hareket hızı aynı kalsın.
+    const contact = takeover
+      ? Math.ceil(Math.max(450, approachMs(actorDistance + 3) - lead) + (kind === "tackle" ? 900 : 450)) : 0;
     const duration = takeover
-      ? Math.max(seconds * 1000, Math.ceil(actorRun))
+      ? contact + seconds * 1000
       : highlight && distance > 0 && kind !== "celebration" && kind !== "half_time" ? windup + travel : seconds * 1000;
     drafts.push({
       kind, side, commentary, duration, score, highlight,
       ...(to && (kick || windup > 0) && { windupMs: distance > 0 ? windup : 0 }),
       ...(kind === "foul" && { windupMs: duration / 2 }),
+      ...(takeover && { windupMs: contact }),
       ...(actor && { actor: actor.id }),
       ...(target && { target: target.id }),
       ...(path ? { ball: path } : to && distance > 0 && { ball: { from: position, to, height } }),
@@ -285,15 +293,10 @@ export function buildScript(
         end = kind === "dribble" ? to ?? position : position;
       else if (player === target && to && (kick || kind === "save")) end = to;
       else if (player === holder && kind !== "half_time" && kind !== "celebration") end = position;
-      else if ((kind === "half_time" || kind === "celebration") && player.side === restartSide)
-        end = shape(player, CENTER, null);
-      else if (kind === "half_time")
-        end = { x: CENTER.x + (player.home.x - CENTER.x) * 0.45, y: player.side === "home" ? 2 : 66 };
-      else if (kind === "celebration" && player.side === side && actor)
-        end = { x: side === "home" ? 102 : 3, y: at(actor).y < 34 ? 3 : 65 };
+      else if (kind === "half_time") end = { x: CENTER.x, y: 0 };
       if (kind === "foul" && (player === actor || player === target)) end = position;
-      if ((kind === "yellow_card" || kind === "red_card") && (player === actor || player === target)) end = start;
-      if (player.role === "GK") end = inPenaltyArea(end, player.side, 0.05);
+      if (kind === "injury" || ((kind === "yellow_card" || kind === "red_card") && (player === actor || player === target))) end = start;
+      if (player.role === "GK" && kind !== "half_time") end = inPenaltyArea(end, player.side, 0.05);
       const estimate = setup ? travel : player === actor ? duration + lead : duration;
       const fraction = Math.min(1, estimate * 0.005 / Math.max(0.01, metresBetween(start, end)));
       expected.set(player.id, { x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction });
@@ -342,7 +345,7 @@ export function buildScript(
     if (restart) {
       // Oyuncular gol anonsu sırasında santra dizilişine dönmeye başlar.
       drafts.push({ kind: "dribble", restart, side, commentary: "", highlight: false,
-        duration: restart === "goal" ? 11_100 : 4000, score });
+        duration: restart === "goal" ? 9500 : (8 - tunnelExitSeconds) * 1000, score });
     }
     const formation = kickoffFormation([...active.home, ...active.away], side, actor, receiver, aim);
     if (actor) expected.set(actor.id, CENTER);
@@ -356,8 +359,31 @@ export function buildScript(
 
   function gain(side: Side) {
     if (holder?.side === side) return;
-    const player = nearest(side, position);
-    emit("interception", side, "Araya girdi, topu aldı.", 0.65, player, holder);
+    const carrier = holder;
+    const player = nearest(side, position, undefined, true);
+    if (!player) return;
+    const receiver = carrier && nearest(carrier.side, position, carrier, true);
+    if (carrier && receiver && duelRng() < 0.3 && metresBetween(position, at(receiver)) >= 6) {
+      // Savunmacı, hedeflenen pasın üzerinde topla buluşur.
+      const destination = at(receiver);
+      const cut = withinPitch({
+        x: position.x + (destination.x - position.x) * 0.55,
+        y: position.y + (destination.y - position.y) * 0.55,
+      });
+      const defender = nearest(side, cut, undefined, true) ?? player;
+      const run = approachMs(metresBetween(at(defender), cut) + 3);
+      emit("pass", carrier.side, "Pasını verdi.", 2, carrier, undefined, cut);
+      const delivery = drafts.at(-1)!;
+      // Pas çıkmadan önce savunmacıya koşu süresi ver, uçuş hızını koru.
+      const preparation = Math.max(0, Math.ceil(run - delivery.duration));
+      delivery.windupMs = (delivery.windupMs ?? 0) + preparation;
+      delivery.duration += preparation;
+      emit("interception", side, "Pas arasına girdi.", 0.5, defender);
+    } else if (carrier) {
+      emit("tackle", side, "İkili mücadelede topu kaptı.", 0.65, player, carrier);
+    } else {
+      emit("interception", side, "Boştaki topu aldı.", 0.5, player);
+    }
     holder = player;
   }
 
@@ -466,12 +492,14 @@ export function buildScript(
       0.5, finisher, saved ? keeper : undefined, path.to, path.height, true, path, saved ? 25 + power * 6 : 28, setup, previous);
     holder = undefined;
     if (goal) {
+      // Gol anonsu sürerken kaleci filedeki topa yürür.
       emit("goal", side, "Gol! Top ağlarda.", 0.7, scorer);
       restartSide = opponent(side);
-      // Gol anonsunun ardından top toplayıcı orta noktaya yeni top gönderir.
-      emit("dribble", restartSide, "", 2.3, undefined, undefined, CENTER, 2.2, false);
-      drafts.at(-1)!.restart = "goal";
-      emit("celebration", side, "Gol sevinci başladı.", 2, scorer);
+      // Kaleci topu fileden alır ve aynı topu santraya gönderir.
+      const pickupSeconds = keeper ? 0.3 : 0;
+      emit("goal_return", restartSide, "", pickupSeconds + 4.2, keeper, undefined, CENTER, 2.2, false);
+      Object.assign(drafts.at(-1)!, { restart: "goal", windupMs: pickupSeconds * 1000, flightMs: 1800 } as const);
+      emit("celebration", side, "Gol sevinci başladı.", 6, scorer ?? finisher);
       kickoff(opponent(side));
     } else if (saved) {
       keeperSave(keeper, power);
@@ -517,11 +545,17 @@ export function buildScript(
     carry(side, withinPitch({ x: position.x + 3 * Math.cos(angle), y: position.y + 3 * Math.sin(angle) }), false);
   }
 
-  const lastMinute = Math.max(90, events.at(-1)?.minute ?? 90);
+  const extraTime = result.extraTime || Boolean(result.shootout);
+  const kicks = shootoutKicks(result);
+  const lastMinute = Math.max(extraTime ? 120 : 90, events.at(-1)?.minute ?? 90);
   let eventIndex = 0;
   let restart: MatchEvent | undefined;
   kickoff("home");
   for (let minute = 1; minute <= lastMinute; minute++) {
+    if (extraTime && minute === 91) {
+      emit("extra_time", null, "Uzatma başladı!", 3);
+      kickoff("home");
+    }
     while (events[eventIndex]?.minute === minute) {
       const event = events[eventIndex++]!;
       const side = event.teamId === result.homeTeamId ? "home" : "away";
@@ -586,7 +620,7 @@ export function buildScript(
             eventIndex++;
           }
           if (actor && (event.type === "red" || secondYellow)) {
-            const cardStart = elapsed + drafts.slice(0, -1).reduce((sum, draft) => sum + draft.duration, 0);
+            const cardStart = elapsed + drafts.slice(0, -1).reduce((sum, draft) => sum + draft.duration + (draft.pauseAfterMs ?? 0), 0);
             redExitDeadline = cardStart + 15_000 * speed;
             active[side] = active[side].filter((player) => player !== actor);
             if (holder === actor) holder = undefined;
@@ -626,13 +660,14 @@ export function buildScript(
           break;
         }
         case "injury":
-          emit("injury", side, "Oyuncu sakatlık geçirdi.", 4, actor);
-          if (holder === actor) holder = undefined;
+          emit("injury", side, "Oyuncu sakatlık geçirdi.", 6, actor);
+          // Düşme klibi bittiğinde yürüyüşe geçebilmesi için eylemi uzatma.
+          if (actor) drafts.at(-1)!.pauseAfterMs = 14_000;
+          holder = undefined;
           break;
       }
       if (actor && event.type === "injury") {
         active[side] = active[side].filter((player) => player !== actor);
-        if (holder === actor) holder = undefined;
       }
     }
 
@@ -642,21 +677,32 @@ export function buildScript(
       restartSide = "away";
       let next = eventIndex;
       while (events[next]?.minute === 46 && events[next]?.type === "substitution") next++;
-      tunnelStepSeconds = 4 / (next - eventIndex + 1);
+      tunnelStepSeconds = tunnelExitSeconds / (next - eventIndex + 1);
       emit("half_time", null, "İlk yarı sona erdi.", tunnelStepSeconds, undefined, undefined, CENTER);
       drafts.at(-1)!.restart = "half_time_exit";
     }
-    if (minute === lastMinute) {
-      const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration, 0);
-      emit("full_time", null, "Maç sona erdi.", Math.max(4, (redExitDeadline - finalWhistle) / 1000));
+    if (!drafts.length && (extraTime || minute !== lastMinute)) quietPlay(minute);
+    if (minute === lastMinute && kicks.length) {
+      emit("shootout_start", null, "Penaltı atışları başlıyor!", 3);
+      for (const { side, playerId, scored, home, away } of kicks) {
+        const taker = roster.get(playerId);
+        const playerName = taker?.name ?? result.playerNames?.[playerId] ?? "Oyuncu";
+        emit("shootout_kick", side, playerName + " vuruş için hazır.", 3, taker);
+        emit("shootout_result", side, scored ? "Gol!" : "Kaçtı!", 3, taker);
+        drafts.at(-1)!.shootout = { scored, home, away, playerName };
+      }
     }
-    if (!drafts.length) quietPlay(minute);
+    if (minute === lastMinute) {
+      const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration + (draft.pauseAfterMs ?? 0), 0);
+      emit("full_time", null, "Maç sona erdi.", Math.max(19.8, (redExitDeadline - finalWhistle) / 1000));
+    }
 
-    for (const draft of drafts) {
+    for (const { pauseAfterMs = 0, ...draft } of drafts) {
       const t = elapsed / speed;
-      elapsed += draft.duration;
+      elapsed += draft.duration + pauseAfterMs;
       actions.push({
         ...draft, id: `a${actions.length + 1}`, minute, t, duration: draft.duration / speed,
+        ...(draft.flightMs !== undefined && { flightMs: draft.flightMs / speed }),
         ...(draft.windupMs !== undefined && { windupMs: draft.windupMs / speed }),
       });
     }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  browserStorage,
   clearDemoData,
   demoKeys,
   loadManagerName,
@@ -72,5 +73,16 @@ describe("menajer adını saklama", () => {
   it("kayıt yoksa veya bozuksa boş döner", () => {
     expect(loadManagerName(memoryStorage())).toBe("");
     expect(loadManagerName(memoryStorage({ [PROFILE_KEY]: "bozuk{" }))).toBe("");
+  });
+});
+
+describe("browserStorage", () => {
+  it("depo erişilebilirse onu döndürür", () => {
+    const storage = { getItem: () => null } as unknown as Storage;
+    expect(browserStorage(() => storage)).toBe(storage);
+  });
+
+  it("depo engelliyken hata fırlatmak yerine null döner", () => {
+    expect(browserStorage(() => { throw new DOMException("engelli", "SecurityError"); })).toBeNull();
   });
 });

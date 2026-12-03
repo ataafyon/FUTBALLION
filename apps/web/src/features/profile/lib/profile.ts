@@ -39,6 +39,18 @@ export function clearDemoData(storage: Pick<Storage, "length" | "key" | "removeI
   return keys.length;
 }
 
+/**
+ * Tarayıcı deposunu döndürür. Çerezler/site verisi engelliyse `window.localStorage`
+ * okunurken hata fırlatır; bu durumda null döner.
+ */
+export function browserStorage(read: () => Storage = () => window.localStorage): Storage | null {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
+}
+
 export function loadManagerName(storage: Pick<Storage, "getItem">): string {
   try {
     const raw = storage.getItem(PROFILE_KEY);

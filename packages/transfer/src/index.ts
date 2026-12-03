@@ -39,6 +39,7 @@ export function minimumNextBid(auction: Auction): number {
   return highest.amount + Math.ceil(highest.amount / 20);
 }
 
+/** Kalan süre. Bitiş zamanı okunamazsa NaN döner. */
 export function timeLeftMs(auction: Auction, now: Date): number {
   return Math.max(0, Date.parse(auction.endsAt) - now.getTime());
 }
@@ -94,7 +95,9 @@ export function resolveAuction(
   auction: Auction,
   now: Date,
 ): { status: "open" } | { status: "sold"; winner: Bid } | { status: "unsold" } {
-  if (timeLeftMs(auction, now) > 0) return { status: "open" };
+  const remaining = timeLeftMs(auction, now);
+  if (Number.isNaN(remaining)) throw new RangeError("Açık artırmanın bitiş zamanı geçersiz.");
+  if (remaining > 0) return { status: "open" };
 
   const winner = highestBid(auction);
   return winner ? { status: "sold", winner } : { status: "unsold" };

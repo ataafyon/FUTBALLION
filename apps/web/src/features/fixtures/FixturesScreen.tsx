@@ -9,7 +9,8 @@ import { LoadingStatus } from "../season/LoadingStatus";
 import { useSeason } from "../season/useSeason";
 import { liveMatchHref } from "../live-match-data/timing";
 import { clubFixtures, defaultRound, fixturesForRound, formatKickoffTr, outcomeFor, type Outcome } from "./lib/fixtures";
-import type { FixtureClub, RemoteSchedule } from "./lib/remote-fixtures";
+import { cupLabel, formatCupScore } from "../cup/lib/bracket";
+import type { FixtureClub, RemoteSchedule, ScheduleFixture } from "./lib/remote-fixtures";
 
 type View = "round" | "calendar" | "mine";
 const DEMO_ROUNDS = Array.from({ length: ROUNDS_PER_SEASON }, (_, i) => i + 1);
@@ -40,7 +41,7 @@ function MatchRow({
   showRound,
   href,
 }: {
-  fixture: Fixture;
+  fixture: ScheduleFixture;
   clubs: Map<string, FixtureClub>;
   userClubId: string | undefined;
   showRound?: boolean;
@@ -53,7 +54,7 @@ function MatchRow({
     <>
       <p className="mb-1.5 flex items-center justify-between text-xs text-brand-silver/80">
         <time dateTime={fixture.kickoffAt}>
-          {showRound ? `${fixture.round}. hafta · ` : ""}{formatKickoffTr(fixture.kickoffAt)}
+          {fixture.kind === "cup" ? `${cupLabel(fixture.round)} · ` : showRound ? `${fixture.round}. hafta · ` : ""}{formatKickoffTr(fixture.kickoffAt)}
         </time>
         {outcome && (
           <span
@@ -67,11 +68,12 @@ function MatchRow({
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <ClubSide club={clubs.get(fixture.homeClubId)} align="left" />
         <span
-          className={`min-w-14 rounded-md px-2 py-1 text-center font-mono text-sm font-bold ${
+          className={`min-w-14 rounded-md px-2 py-1 text-center font-display text-lg font-extrabold tabular-nums ${
             fixture.result ? "bg-brand-charcoal text-brand-silver" : "text-brand-silver/70"
           }`}
         >
-          {fixture.result ? `${fixture.result.homeGoals} - ${fixture.result.awayGoals}` : "–"}
+          {fixture.kind === "cup" ? formatCupScore(fixture.result)
+            : fixture.result ? `${fixture.result.homeGoals} - ${fixture.result.awayGoals}` : "–"}
         </span>
         <ClubSide club={clubs.get(fixture.awayClubId)} align="right" />
       </div>
@@ -102,7 +104,7 @@ function DemoFixtures() {
 
   if (!season) {
     return (
-      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
+      <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm px-6 py-12 text-center">
         <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Fikstür</h1>
         <p className="mt-3 text-brand-silver">Ligin henüz başlamadı. Önce kulübünü kur.</p>
         <Link
@@ -163,7 +165,8 @@ function FixtureBoard({ schedule, playNextRound }: {
   playNextRound?: () => void;
 }) {
   const nowMs = useFixtureClock(schedule.serverNowMs);
-  const [view, setView] = useState<View>("round");
+  const [view, setView] = useState<View>(() =>
+    schedule.fixtures.some(({ kind }) => kind === "cup") ? "calendar" : "round");
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const { season, rounds, nextRound, fixtures } = schedule;
   const round = selectedRound ?? nextRound ?? rounds.at(-1);
@@ -220,7 +223,7 @@ function FixtureBoard({ schedule, playNextRound }: {
 
       {userClubId && <NextMatchCountdown fixtures={myFixtures} now={nowMs === undefined ? undefined : new Date(nowMs)} />}
 
-      {rounds.length > 0 && (
+      {fixtures.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {tab("round", "Haftalar")}
           {tab("calendar", "Takvim")}
@@ -270,20 +273,23 @@ function FixtureBoard({ schedule, playNextRound }: {
           Gösterilecek maç yok.
         </p>
       )}
-      <ul className="space-y-2">
-        {list.map((f) => (
-          <MatchRow
-            key={f.id}
-            fixture={f}
-            clubs={clubs}
-            userClubId={userClubId}
-            showRound={view !== "round"}
-            href={schedule.serverNowMs !== undefined && nowMs !== undefined
-              ? liveMatchHref(f.id, Date.parse(f.kickoffAt), nowMs, f.result !== null) ?? undefined
-              : undefined}
-          />
-        ))}
-      </ul>
+      <section className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Maçlar</h2>
+        <ul className="space-y-2">
+          {list.map((f) => (
+            <MatchRow
+              key={f.id}
+              fixture={f}
+              clubs={clubs}
+              userClubId={userClubId}
+              showRound={view !== "round"}
+              href={schedule.serverNowMs !== undefined && nowMs !== undefined
+                ? liveMatchHref(f.id, Date.parse(f.kickoffAt), nowMs, f.result !== null) ?? undefined
+                : undefined}
+            />
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
