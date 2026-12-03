@@ -7,6 +7,7 @@ const labels = {
   wages: "Maaş",
   maintenance: "Tesis bakımı",
   friendly_ticket: "Dostluk maçı bileti",
+  cup_ticket: "Kupa maçı bileti",
 };
 
 export type MatchLedgerRow = {
@@ -37,7 +38,7 @@ export function ClubFinances({ budget, entries }: { budget: number; entries: Mat
                 <td className="whitespace-nowrap text-right tabular-nums">{amountFormat.format(entry.amount)} AS</td>
                 <td className="pl-4">
                   <Link href={`/mac/${encodeURIComponent(entry.fixture_id)}/canli`} className="hover:text-brand-lime">
-                    {entry.round === 0 ? "Dostluk maçı" : `${entry.season}. Sezon · ${entry.round}. Hafta`}
+                    {entry.round === 0 ? "Dostluk maçı" : entry.kind === "cup_ticket" ? `${entry.season}. Sezon · Kupa` : `${entry.season}. Sezon · ${entry.round}. Hafta`}
                     {" · "}{dateFormat.format(new Date(entry.kickoff_at))}
                   </Link>
                 </td>

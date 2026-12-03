@@ -1,7 +1,7 @@
 import { arrangeSlots } from "@futballion/bot-manager";
 import { buildMatchTeam } from "@futballion/matchday";
 import { generateBotClub } from "@futballion/worldgen";
-import { DEFAULT_TEAM_INSTRUCTIONS, FACILITY_MAX_LEVEL, FORMATION_SLOTS, roleLine, type Fixture, type Tactic } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, FACILITY_MAX_LEVEL, FORMATION_SLOTS, roleLine, type Fixture, type MatchResult, type Tactic } from "@futballion/shared";
 import { describe, expect, it, vi } from "vitest";
 import { resolveMatchTactic } from "./lineup";
 import { botInstructions, botTacticSeed, playFixture, prepareSide, publicStrength, runMatchday, type Checkpoint, type DueMatch, type MatchdayStore } from "./run";
@@ -349,4 +349,33 @@ it("ikinci yarıda sahadaki oyuncuları taktik ekranının kuralıyla yerleştir
   expect(surviving.map(({ id, slotRole }) => ({ id, slotRole })))
     .toEqual(expected.filter(({ id }) => !removed.has(id)));
   expect(broadcast?.lineups?.home.formation).toBe(savedTactic.formation);
+});
+
+describe("Kupa maçı", () => {
+  it("parçalı oynanan kupa maçı her zaman kazananla biter; berabere 90 dakikada uzatma oynanır", async () => {
+    let extraTime = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const cup = { ...fixture, id: `kupa-${seed}`, seed, result: null };
+      const base = makeStore([cup]);
+      const store: MatchdayStore = {
+        ...base,
+        nextDue: async (cutoff) => {
+          const due = await base.nextDue(cutoff);
+          return due ? { ...due, knockout: true } : null;
+        },
+      };
+      let clock = now.getTime();
+      while (cup.result === null && clock < now.getTime() + 60 * 60_000) {
+        await runMatchday(store, new Date(clock));
+        clock += 300_000;
+      }
+      const result = cup.result as MatchResult | null;
+      expect(result).not.toBeNull();
+      const home = result!.homeGoals + (result!.shootout?.home ?? 0);
+      const away = result!.awayGoals + (result!.shootout?.away ?? 0);
+      expect(home).not.toBe(away);
+      if (result!.extraTime) extraTime++;
+    }
+    expect(extraTime).toBeGreaterThan(0);
+  });
 });

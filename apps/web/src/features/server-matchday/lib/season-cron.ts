@@ -13,6 +13,8 @@ export interface SeasonStore {
   leagueMatches(leagueIds: readonly string[], season: number): Promise<{ total: number; played: number; lastKickoff: Date | null }>;
   nextSeasonLeagues(worldId: string, season: number): Promise<ClubLeague[]>;
   startNextSeason(worldId: string, season: number, fixtures: unknown[]): Promise<void>;
+  /** Sezonun kupa kurasını çeker (ilk tur saati gelmeden, bir kez). */
+  ensureCups(worldId: string): Promise<void>;
 }
 
 export function seasonSeed(worldId: string, season: number) {
@@ -26,6 +28,7 @@ export function seasonSeed(worldId: string, season: number) {
 export async function runSeasonRollover(store: SeasonStore, now: Date): Promise<number> {
   let started = 0;
   for (const world of await store.worlds()) {
+    await store.ensureCups(world.id).catch((error: unknown) => console.error("Kupa kurası çekilemedi.", world.id, error));
     try {
       const leagueIds = await store.activeLeagueIds(world.id);
       if (leagueIds.length === 0) continue;
@@ -48,6 +51,7 @@ export async function runSeasonRollover(store: SeasonStore, now: Date): Promise<
         away_club_id: fixture.awayClubId,
       })));
       started++;
+      await store.ensureCups(world.id).catch((error: unknown) => console.error("Kupa kurası çekilemedi.", world.id, error));
     } catch (error) {
       console.error("Yeni sezon başlatılamadı.", world.id, error);
     }
@@ -84,6 +88,10 @@ export function createSeasonStore(client: SupabaseClient): SeasonStore {
       const { data, error } = await client.rpc("next_season_leagues", { p_world: worldId, p_season: season });
       if (error) throw error;
       return (data as { club_id: string; league_id: string }[]).map(({ club_id, league_id }) => ({ clubId: club_id, leagueId: league_id }));
+    },
+    async ensureCups(worldId) {
+      const { error } = await client.rpc("ensure_season_cups", { p_world: worldId });
+      if (error) throw error;
     },
     async startNextSeason(worldId, season, fixtures) {
       const { error } = await client.rpc("start_next_season", { p_world: worldId, p_season: season, p_fixtures: fixtures });

@@ -88,8 +88,7 @@ it("sunucu kulübünün ana sayfa panosunu gösterir", async () => {
   expect(club.eq).toHaveBeenCalledWith("manager_id", "menajer");
   expect(club.order.mock.calls).toEqual([["created_at"], ["id"]]);
   expect(clubs.eq).toHaveBeenCalledWith("league_id", "lig");
-  expect(fixtures.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2]]);
-  expect(fixtures.gt).toHaveBeenCalledWith("round", 0);
+  expect(fixtures.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2], ["kind", "league"]]);
   expect(players.eq).toHaveBeenCalledWith("club_id", "mavi");
   expect(tactic.eq).toHaveBeenCalledWith("club_id", "mavi");
   expect(html).toContain("Mavi Dalga Gücü logosu");

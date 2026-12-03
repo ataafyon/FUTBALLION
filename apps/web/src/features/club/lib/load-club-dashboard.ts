@@ -47,8 +47,8 @@ export async function loadClubDashboard() {
       .select("id, round, kickoff_at, home_club_id, away_club_id, result")
       .eq("league_id", club.league_id)
       .eq("season", club.worlds.season_number)
-      // Dostluk maçları (round 0) ana sayfadaki lig bilgilerine girmez.
-      .gt("round", 0)
+      // Dostluk ve kupa maçları ana sayfadaki lig bilgilerine girmez.
+      .eq("kind", "league")
       .returns<DashboardFixtureRow[]>(),
     supabase.from("players").select("id, first_name, last_name, shirt_number")
       .eq("club_id", club.id).returns<DashboardPlayerRow[]>(),

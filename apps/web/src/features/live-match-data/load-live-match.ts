@@ -24,7 +24,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
 
   // Adil oyun: üye görünümü seed'i hiç vermez, sonucu yayın bitince verir. Üyelik de burada doğrulanır.
   const { data: fixture, error } = await supabase.from("member_fixtures")
-    .select("id, kickoff_at, home_club_id, away_club_id, result, league_id, round, season")
+    .select("id, kickoff_at, home_club_id, away_club_id, result, league_id, round, season, kind")
     .eq("id", id).maybeSingle();
   if (error) throw error;
   if (!fixture) return null;
@@ -90,11 +90,11 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   };
 
   let importance: ImportanceContext = {};
-  if (fixture.round > 0 && (broadcast || result)) {
+  if (fixture.kind === "league" && (broadcast || result)) {
     const [league, previous] = await Promise.all([
       supabase.from("leagues").select("tier, world_id").eq("id", fixture.league_id).single(),
       supabase.from("member_fixtures").select("id, league_id, season, round, kickoff_at, home_club_id, away_club_id, result")
-        .eq("league_id", fixture.league_id).eq("season", fixture.season).gt("round", 0).lt("round", fixture.round),
+        .eq("league_id", fixture.league_id).eq("season", fixture.season).eq("kind", "league").lt("round", fixture.round),
     ]);
     if (league.error) throw league.error;
     if (previous.error) throw previous.error;
