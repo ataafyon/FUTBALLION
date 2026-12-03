@@ -1,9 +1,9 @@
-import { clampEnergy, energyPerformance, matchEnergyCost, type MatchPlayer, type Team, type TeamInstructions } from "@futballion/shared";
+import { FORMATION_SLOTS, defaultRoleForPosition, type Formation, clampEnergy, energyPerformance, matchEnergyCost, type MatchPlayer, type PenaltyShootout, type Team, type TeamInstructions } from "@futballion/shared";
 import { isCriticalMoment } from "./critical-moment";
 import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
 import { attackAccess, pitchStrength, playOpenAttack, preparePitchPlayer, slotPlayer, slotPlayers } from "./pitch";
 import { resumeRng } from "./rng";
-import { classifySetPiece, resolveSetPiece, type SimulationEvent, type SimulationResult } from "./set-pieces";
+import { classifySetPiece, penaltyConversion, penaltyOrder, resolveSetPiece, type SimulationEvent, type SimulationResult } from "./set-pieces";
 import { resolveTactics, TACTIC_EFFECTS, type MatchSide, type SimulationTeam } from "./tactics";
 
 const HOME_ADVANTAGE = 0.008;
@@ -67,14 +67,19 @@ export interface MatchState {
   awayState: SideState;
   random: { cursor: number }[];
   derby?: boolean;
+  /** Tarafsız saha: iki takıma da ev sahibi avantajı verilmez (kupa maçları). */
+  neutral?: boolean;
 }
 
+type SlotSelection = (formation: Formation, playerIds: readonly string[]) => readonly (string | undefined)[];
+
 export interface SegmentIntervention {
+  formation?: Formation;
   instructions?: TeamInstructions;
   substitutions?: { outgoingId: string; incomingId: string }[];
 }
 
-export function createMatchState(home: MatchSide, away: MatchSide, seed: number, derby = false): MatchState {
+export function createMatchState(home: MatchSide, away: MatchSide, seed: number, derby = false, neutral = false): MatchState {
   function start({ team, formation = "4-4-2" }: MatchSide): SideState {
     const lineup = slotPlayers(team.lineup, formation);
     return {
@@ -86,7 +91,7 @@ export function createMatchState(home: MatchSide, away: MatchSide, seed: number,
   }
   // Her çekiliş akışı sonraki parçaya kendi konumundan devam eder.
   return {
-    minute: 0, home, away, derby, homeState: start(home), awayState: start(away),
+    minute: 0, home, away, derby, ...(neutral ? { neutral } : {}), homeState: start(home), awayState: start(away),
     random: [seed, seed ^ 0x9e3779b9, seed ^ 0x85ebca6b, seed ^ 0xc2b2ae35]
       .map((value) => ({ cursor: value >>> 0 })),
   };
@@ -101,12 +106,16 @@ export function simulateSegment(
   return simulateSpan(state, tacticsHome, tacticsAway, segment * 15);
 }
 
-export function simulateHalf(state: MatchState, home: SegmentIntervention = {}, away: SegmentIntervention = {}) {
+export function simulateHalf(
+  state: MatchState, home: SegmentIntervention = {}, away: SegmentIntervention = {}, selectSlots?: SlotSelection,
+) {
   if (state.minute !== 0 && state.minute !== 45) throw new RangeError("Maç yarısı sıra dışında.");
-  return simulateSpan(state, home, away, state.minute + 45);
+  return simulateSpan(state, home, away, state.minute + 45, selectSlots);
 }
 
-function simulateSpan(state: MatchState, changeHome: SegmentIntervention, changeAway: SegmentIntervention, end: number) {
+function simulateSpan(
+  state: MatchState, changeHome: SegmentIntervention, changeAway: SegmentIntervention, end: number, selectSlots?: SlotSelection,
+) {
   const home = { ...state.home, instructions: changeHome.instructions ?? state.home.instructions };
   const away = { ...state.away, instructions: changeAway.instructions ?? state.away.instructions };
   const random = state.random.map(({ cursor }) => ({ cursor }));
@@ -155,7 +164,7 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     };
   }
 
-  const homeAttack = prepareAttack(home, state.homeState, HOME_ADVANTAGE, homeTactics, awayTactics);
+  const homeAttack = prepareAttack(home, state.homeState, state.neutral ? 0 : HOME_ADVANTAGE, homeTactics, awayTactics);
   const awayAttack = prepareAttack(away, state.awayState, 0, awayTactics, homeTactics);
   function refresh(side: typeof homeAttack) {
     side.lineupShare = side.startingSize === 0 ? 1 : side.lineup.length / side.startingSize;
@@ -223,7 +232,8 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
       events.push({ type: "injury", playerId, matchesOut, minute, teamId });
       if (substitute(side, index, minute)) return;
     } else {
-      if (roll >= risk.red) {
+      const secondYellow = roll >= risk.red;
+      if (secondYellow) {
         const booked = side.booked.has(playerId);
         if (booked && roll >= risk.bookedYellow) return;
         events.push({ type: "yellow", playerId, minute, teamId });
@@ -232,7 +242,9 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
           return;
         }
       }
-      events.push({ type: "red", playerId, matchesOut: INCIDENT_EFFECTS.redMatchesOut, minute, teamId });
+      // Direkt kırmızı daha uzun ceza getirir; ikinci sarıdan gelen kırmızı tek maçtır.
+      const matchesOut = secondYellow ? INCIDENT_EFFECTS.secondYellowMatchesOut : INCIDENT_EFFECTS.redMatchesOut;
+      events.push({ type: "red", playerId, matchesOut, minute, teamId });
     }
 
     // Kalan oyuncuların sırası olay ve gol çekilişleri için önemlidir.
@@ -294,14 +306,36 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     }
   }
 
-  function intervene(side: typeof homeAttack, change: SegmentIntervention) {
+  function intervene(side: typeof homeAttack, kickoff: MatchSide, change: SegmentIntervention) {
     for (const { outgoingId, incomingId } of change.substitutions ?? []) {
       const index = side.lineup.findIndex(({ id }) => id === outgoingId);
       substitute(side, index, state.minute + 1, incomingId, state.minute === 45, state.minute);
     }
+    const { formation } = change;
+    if (state.minute !== 45 || !formation || formation === (kickoff.formation ?? "4-4-2")) return;
+    if (!selectSlots) throw new Error("Diziliş için oyuncu yerleştirme işlevi gerekli.");
+
+    const active = new Map(side.lineup.map((player) => [player.id, player]));
+    const original = new Map([...kickoff.team.lineup, ...(kickoff.team.substitutes ?? [])]
+      .flatMap((player) => player ? [[player.id, player] as const] : []));
+    const slots = selectSlots(formation, [...active.keys()]);
+    side.lineup = FORMATION_SLOTS[formation].flatMap((slot, index) => {
+      const id = slots[index];
+      const player = id === undefined ? undefined : active.get(id);
+      if (!player) return [];
+      const source = original.get(player.id);
+      const role = player.role ?? defaultRoleForPosition(source?.position ?? player.position);
+      const placed = slotPlayer({ ...player, role }, slot);
+      return placed ? [placed] : [];
+    });
+    side.pitching.clear();
+    for (const player of side.lineup) {
+      side.pitching.set(player.id, preparePitchPlayer({ ...player, condition: 100 }, side.instructions));
+    }
+    refresh(side);
   }
-  intervene(homeAttack, changeHome);
-  intervene(awayAttack, changeAway);
+  intervene(homeAttack, state.home, changeHome);
+  intervene(awayAttack, state.away, changeAway);
 
   for (let minute = state.minute + 1; minute <= end; minute++) {
     if (minute === 46) {
@@ -320,7 +354,7 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
   }
 
   function snapshot(side: typeof homeAttack): SideState {
-    if (end === 90) {
+    if (end >= 90) {
       for (const { id } of side.lineup) recordExit(side, id, end);
     }
     return {
@@ -333,11 +367,82 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
 
   return {
     events,
-    nextState: { derby: state.derby, minute: end, home, away, random, homeState: snapshot(homeAttack), awayState: snapshot(awayAttack) },
+    nextState: {
+      derby: state.derby, ...(state.neutral ? { neutral: true } : {}), minute: end, home, away, random,
+      homeState: snapshot(homeAttack), awayState: snapshot(awayAttack),
+    },
   };
 }
 
-export function finishMatch({ home, away, homeState, awayState }: MatchState, events: SimulationEvent[]): SimulationResult {
+/** Eleme maçında 90 dakika berabere biterse 91–120. dakikalar oynanır. */
+export function simulateExtraTime(state: MatchState, home: SegmentIntervention = {}, away: SegmentIntervention = {}) {
+  if (state.minute !== 90 || state.homeState.goals !== state.awayState.goals) {
+    throw new RangeError("Uzatma yalnızca 90 dakika berabere bitince oynanır.");
+  }
+  return simulateSpan(state, home, away, 120);
+}
+
+/** Uzatma da berabere bittiyse penaltı atışları: 5'er atış, eşitlikte tek tek devam. */
+export function penaltyShootout(state: MatchState): PenaltyShootout {
+  if (state.minute !== 120 || state.homeState.goals !== state.awayState.goals) {
+    throw new RangeError("Penaltı atışları yalnızca uzatma berabere bitince yapılır.");
+  }
+  const random = resumeRng({ cursor: state.random[2]!.cursor });
+  function onPitch(side: SideState) {
+    return side.lineup.map((player) => ({
+      ...player,
+      condition: clampEnergy((player.condition ?? 100) - matchEnergyCost(
+        120 - (new Map(side.entered).get(player.id) ?? 0), player.age ?? 26)),
+    }));
+  }
+  const sides = [
+    { id: state.home.team.id, lineup: onPitch(state.homeState) },
+    { id: state.away.team.id, lineup: onPitch(state.awayState) },
+  ].map((side) => ({ ...side, order: penaltyOrder(side.lineup), keeper: side.lineup.find(({ position }) => position === "GK") }));
+  const score = [0, 0];
+  const kicks: PenaltyShootout["kicks"] = [];
+  for (let round = 0; ; round++) {
+    for (const index of [0, 1]) {
+      const side = sides[index]!;
+      const taker = side.order[round % side.order.length]!;
+      const scored = random() < penaltyConversion(taker, sides[1 - index]!.keeper);
+      if (scored) score[index]!++;
+      kicks.push({ teamId: side.id, playerId: taker.id, scored });
+      // İlk 5 atışta fark kapatılamayacak hale gelince seri biter.
+      if (round < 5) {
+        const left = (side: number) => 5 - round - (side <= index ? 1 : 0);
+        if (score[0]! > score[1]! + left(1) || score[1]! > score[0]! + left(0)) return { home: score[0]!, away: score[1]!, kicks };
+      }
+    }
+    if (round >= 4 && score[0] !== score[1]) return { home: score[0]!, away: score[1]!, kicks };
+    if (round > 60) throw new Error("Penaltı atışları bitmedi.");
+  }
+}
+
+/**
+ * Tarafsız sahada eleme maçı: 90 dakika, berabere biterse 30 dakika uzatma, yine berabereyse penaltı atışları.
+ */
+export function simulateKnockoutMatch(home: MatchSide, away: MatchSide, seed: number): SimulationResult {
+  const regular = simulateSpan(createMatchState(home, away, seed, false, true), {}, {}, 90);
+  let state = regular.nextState;
+  const events = [...regular.events];
+  if (state.homeState.goals === state.awayState.goals) {
+    const extra = simulateExtraTime(state);
+    state = extra.nextState;
+    events.push(...extra.events);
+  }
+  return finishMatch(state, events);
+}
+
+/** Kazanan takım; normal süre veya uzatma ya da penaltı atışları sonrası. Lig maçında beraberlikte null. */
+export function matchWinner(result: Pick<SimulationResult, "homeTeamId" | "awayTeamId" | "homeGoals" | "awayGoals" | "shootout">) {
+  const home = result.homeGoals + (result.shootout?.home ?? 0);
+  const away = result.awayGoals + (result.shootout?.away ?? 0);
+  return home > away ? result.homeTeamId : away > home ? result.awayTeamId : null;
+}
+
+export function finishMatch(state: MatchState, events: SimulationEvent[]): SimulationResult {
+  const { home, away, homeState, awayState } = state;
   const bench = [...(home.team.substitutes ?? []), ...(away.team.substitutes ?? [])];
   const playerMinutes = { ...homeState.minutes, ...awayState.minutes };
   const playerEnergy = Object.fromEntries([...home.team.lineup, ...away.team.lineup, ...bench]
@@ -353,5 +458,7 @@ export function finishMatch({ home, away, homeState, awayState }: MatchState, ev
     homeGoals: homeState.goals,
     awayGoals: awayState.goals,
     events,
+    ...(state.minute === 120 ? { extraTime: true } : {}),
+    ...(state.minute === 120 && homeState.goals === awayState.goals ? { shootout: penaltyShootout(state) } : {}),
   };
 }

@@ -39,7 +39,7 @@ export const EVENT_TEMPLATES = {
     ({ player, team }) => `${player} kırmızı kart gördü. ${team} sahada eksik kaldı.`,
     ({ player }) => `${player} için maç bitti. Hakemin kararı kırmızı kart.`,
     ({ player }) => `${player} kırmızı kartla oyundan atıldı!`,
-    ({ player, team }) => `${team} bir kişi eksildi. Kırmızı kart gören isim ${player}.`,
+    ({ player, team }) => `${team} bir kişi eksik kaldı. Kırmızı kart gören isim ${player}.`,
   ],
   injury: [
     ({ player }) => `Kötü haber: ${player} sakatlandı.`,

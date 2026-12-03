@@ -4,6 +4,8 @@
 export const CREST_UPLOAD_MAX_BYTES = 1024 * 1024;
 export const CREST_UPLOAD_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const CREST_UPLOAD_SIZE_PX = 256;
+const maxMegabytes = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 })
+  .format(CREST_UPLOAD_MAX_BYTES / (1024 * 1024));
 
 /** Dosya kurallara uyuyorsa null, uymuyorsa Türkçe hata mesajı döner. */
 export function validateCrestFile(file: { type: string; size: number }): string | null {
@@ -11,7 +13,7 @@ export function validateCrestFile(file: { type: string; size: number }): string 
     return "Sadece PNG, JPG veya WEBP yükleyebilirsin.";
   }
   if (file.size > CREST_UPLOAD_MAX_BYTES) {
-    return "Dosya en fazla 1 MB olabilir.";
+    return `Dosya en fazla ${maxMegabytes} MB olabilir.`;
   }
   return null;
 }

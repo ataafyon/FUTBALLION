@@ -7,6 +7,7 @@ import { signOut } from "@/features/auth/lib/actions";
 import { updateDisplayName } from "./lib/actions";
 import { accountLogin, type ProfileAccount } from "./lib/remote-profile";
 import {
+  browserStorage,
   clearDemoData,
   loadManagerName,
   saveManagerName,
@@ -25,9 +26,10 @@ function NameForm({ initialName, label, primary }: { initialName?: string; label
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!remote) {
+    const storage = remote ? null : browserStorage();
+    if (storage) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- demo adı tarayıcı deposundan yüklenir
-      setName(loadManagerName(window.localStorage));
+      setName(loadManagerName(storage));
     }
   }, [remote]);
 
@@ -105,6 +107,7 @@ export function ProfileScreen({ account }: { account: ProfileAccount | null }) {
   const router = useRouter();
   const [signOutMessage, setSignOutMessage] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
   const showDemo = !account?.hasClub;
 
   const handleSignOut = async () => {
@@ -129,7 +132,14 @@ export function ProfileScreen({ account }: { account: ProfileAccount | null }) {
       "Tarayıcıdaki tüm FUTBALLION demo verileri (kulübün, kadron, sezon ve ayarlar) silinecek. Bu geri alınamaz. Devam edilsin mi?",
     );
     if (!sure) return;
-    clearDemoData(window.localStorage);
+    const storage = browserStorage();
+    try {
+      if (!storage) throw new Error("depo yok");
+      clearDemoData(storage);
+    } catch {
+      setResetMessage("Tarayıcı depolaması kapalı, demo verileri silinemedi.");
+      return;
+    }
     router.push("/");
   };
 
@@ -185,6 +195,7 @@ export function ProfileScreen({ account }: { account: ProfileAccount | null }) {
         >
           Demo verilerini sıfırla
         </button>
+        {resetMessage && <p role="status" className="mt-2 text-sm text-brand-silver">{resetMessage}</p>}
       </section>}
     </div>
   );

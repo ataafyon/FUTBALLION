@@ -17,12 +17,24 @@ export function playerAnimation(action: ScriptAction | undefined, ms: number, pl
     : undefined;
 }
 
+const reactionClips = {
+  knee_slide: "celebration",
+  arms_raised: "goal",
+  team_celebration: "team_celebration",
+  disappointed: "miss",
+  handshake: "handshake",
+} as const;
+
 export function playerAnimationFrame(action: ScriptAction | undefined, ms: number, motion: PlayerPosition, playerId: string, teammate = false, previous?: PlayerPosition) {
   const active = action && ms >= action.t && ms < action.t + action.duration ? action : undefined;
   const reaction = active?.kind === "foul" && active.target === playerId ? "fall"
-    : teammate && (active?.kind === "celebration" || active?.kind === "goal") ? "team_celebration" : undefined;
+    : motion.reaction ? reactionClips[motion.reaction]
+    : teammate && active?.kind === "goal" ? "team_celebration" : undefined;
   const actorAction = playerAnimation(active, ms, playerId);
-  let override = active && reaction ? actionLayer(active, reaction, ms, null) : undefined;
+  const reactionAction = active && reaction === "handshake"
+    ? { ...active, duration: Math.min(3500, active.duration / 2) } : active;
+  let override = reactionAction && reaction ? actionLayer(reactionAction, reaction, ms, null) : undefined;
+  if (override && motion.reaction === "disappointed") override.weight *= 0.45;
   if (actorAction && isHeldSave(actorAction)) {
     const contact = impactAt("save") ?? 0.43;
     const settle = smoothWeight((ms - actorAction.t) / 350);

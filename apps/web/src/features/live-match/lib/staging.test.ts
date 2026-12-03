@@ -14,6 +14,22 @@ import { prepareMatchScript } from "../../live-match-data/script";
 import { matchFrame } from "./clock";
 import { BALL_RADIUS, ballRelease, ballShadowAt, playerAnimation, playerAnimationFrame, playerLift, stagedBallAt, stagedBallSpin } from "./staging";
 
+it("sahne tepkilerini ve kalecinin santraya atışını animasyona bağlar", () => {
+  const base = DEMO_SCRIPT.actions[0]!;
+  const player = Object.values(positionsAt(DEMO_SCRIPT, 0).players)[0]!;
+  const celebration = { ...base, kind: "celebration" as const, duration: 6000 };
+  expect(playerAnimationFrame(celebration, celebration.t + 3000, { ...player, reaction: "arms_raised" }, "player").layers)
+    .toContainEqual({ name: "goal", phase: 0.5, weight: 1 });
+  expect(playerAnimationFrame(celebration, celebration.t + 3000, { ...player, reaction: "knee_slide" }, "player").layers)
+    .toContainEqual({ name: "celebration", phase: 0.5, weight: 1 });
+
+  const returning = { ...base, actor: "keeper", kind: "goal_return" as const, duration: 4500, windupMs: 300 };
+  expect(playerAnimationFrame(returning, returning.t + 300, player, "keeper").layers)
+    .toContainEqual({ name: "distribute", phase: 0.5, weight: 1 });
+  expect(playerAnimationFrame(returning, returning.t + 1000, player, "keeper").layers)
+    .not.toContainEqual(expect.objectContaining({ name: "distribute" }));
+});
+
 it("sekiz maçta kaleci temasını, topun devamını ve ceza sahası sınırını korur", () => {
   const rows = [HOME_TEAM, AWAY_TEAM].flatMap((team) => team.lineup.map((player, i) => ({
     id: player.id, club_id: team.id, last_name: player.name, shirt_number: i + 1, position: player.position,

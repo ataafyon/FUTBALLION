@@ -39,6 +39,8 @@ export function parseStore(raw: string | null): AvatarStore {
     if (!parsed || typeof parsed !== "object") return {};
     const store: AvatarStore = {};
     for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      // "__proto__" anahtarı nesnenin kendisini bozar; kayıt anahtarı olarak kabul edilmez.
+      if (key === "__proto__") continue;
       const v = value as Partial<AvatarExtras> | null;
       if (!v || !isValidShoe(v.shoe)) continue;
       store[key] = isValidPhoto(v.photo) ? { shoe: v.shoe, photo: v.photo } : { shoe: v.shoe };

@@ -1,5 +1,5 @@
 import type { Auction, Bid } from "@futballion/transfer";
-import { byScore, FAIRPLAY_RULES as rules, money, score, type FairplayFlag, type Transfer } from "./rules";
+import { byScore, FAIRPLAY_RULES as rules, money, ratioText, score, type FairplayFlag, type Transfer } from "./rules";
 
 export interface BidHistory {
   auction: Auction;
@@ -56,7 +56,7 @@ export function bidGuard(bid: Bid, history: BidHistory): FairplayFlag[] {
     flags.push({
       kind: "inflated-bid",
       score: score(40 + (ratio - rules.inflatedBidRatio) * 15),
-      message: `Teklif piyasa değerinin ${ratio.toFixed(1)} katı (${money(bid.amount)}, değer ${money(marketValue)}).`,
+      message: `Teklif piyasa değerinin ${ratioText(ratio)} katı (${money(bid.amount)}, değer ${money(marketValue)}).`,
       clubIds,
     });
   }

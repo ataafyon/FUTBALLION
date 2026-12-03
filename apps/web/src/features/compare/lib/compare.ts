@@ -1,7 +1,6 @@
 import {
   ATTRIBUTE_GROUPS,
   ATTRIBUTE_LABELS,
-  ATTRIBUTE_MAX,
   type PlayerAttributes,
 } from "@futballion/shared";
 
@@ -31,16 +30,8 @@ export function compareAttributes(a: PlayerAttributes, b: PlayerAttributes) {
   });
 }
 
-export function radarPoints(values: readonly number[], center: number, radius: number) {
-  return values.map((value, index) => {
-    const angle = (index * 2 * Math.PI) / values.length;
-    const distance = (value / ATTRIBUTE_MAX) * radius;
-    return {
-      x: center + Math.sin(angle) * distance,
-      y: center - Math.cos(angle) * distance,
-    };
-  });
-}
+/** Radar köşeleri oyuncu ekranıyla aynı fonksiyondan gelir; iki ekran aynı çizimi kullanır. */
+export { radarPoints } from "../../player/lib/radar";
 
 export function formatDifference(difference: number): string {
   if (difference === 0) return "0";

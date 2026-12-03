@@ -1,8 +1,10 @@
 "use client";
 
+import type { Crest } from "@futballion/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { ClubCrest } from "../crest/components/ClubCrest";
 import { checkFriendlySlot, proposeFriendly, respondFriendly, withdrawFriendly } from "./lib/actions";
 import { homeName, kickoffFormat, STATUS_LABELS, type ActionResult, type FriendlyOffer, type FriendlyState } from "./lib/types";
 
@@ -16,16 +18,25 @@ function toIso(local: string) {
   return local && Number.isFinite(ms) ? new Date(ms).toISOString() : "";
 }
 
-function OfferLine({ offer, mine, children }: { offer: FriendlyOffer; mine: boolean; children?: ReactNode }) {
-  const other = mine ? offer.toClub.name : offer.fromClub.name;
+function OfferLine({ offer, mine, crests, children }: { offer: FriendlyOffer; mine: boolean; crests: FriendlyState["crests"]; children?: ReactNode }) {
+  const other = mine ? offer.toClub : offer.fromClub;
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-green/30 py-2">
       <span>
-        <span className="font-semibold">{other}</span> · {kickoffFormat.format(new Date(offer.kickoffAt))} · Ev sahibi {homeName(offer)}
+        <TeamName name={other.name} crest={crests?.[other.id]} /> · <time dateTime={offer.kickoffAt} className="font-display font-bold tabular-nums">{kickoffFormat.format(new Date(offer.kickoffAt))}</time> · Ev sahibi {homeName(offer)}
         <span className="ml-2 text-xs">{STATUS_LABELS[offer.status]}</span>
       </span>
       {children}
     </li>
+  );
+}
+
+function TeamName({ name, crest }: { name: string; crest: Crest | undefined }) {
+  return (
+    <span className="inline-flex items-center gap-2 align-middle font-semibold">
+      {crest && <ClubCrest crest={crest} name={name} size={24} />}
+      {name}
+    </span>
   );
 }
 
@@ -46,6 +57,8 @@ export function FriendlyScreen({ state }: { state: FriendlyState | null }) {
     const timer = window.setTimeout(() => {
       void checkFriendlySlot(opponent, iso).then((problem) => {
         if (active) setSlot({ key, problem });
+      }).catch(() => {
+        if (active) setSlot({ key, problem: "Uygunluk kontrol edilemedi." });
       });
     }, 300);
     return () => { active = false; window.clearTimeout(timer); };
@@ -93,12 +106,11 @@ export function FriendlyScreen({ state }: { state: FriendlyState | null }) {
     <section className="mx-auto max-w-3xl space-y-5 text-brand-silver">
       <header>
         <h1 className="font-display text-3xl font-extrabold italic">Dostluk maçları</h1>
-        <p className="mt-1 text-sm">
-          Bilet geliri ev sahibi ve deplasman takımı arasında yarı yarıya paylaşılır. Puan durumuna girmez.
-        </p>
+        <p className="text-sm">%50 bilet payı · Lig puanı yok</p>
       </header>
 
-      <form onSubmit={submit} aria-label="Dostluk maçı teklif et" className="grid gap-3 rounded-xl border border-brand-green/50 p-4 sm:grid-cols-2">
+      <form onSubmit={submit} aria-label="Dostluk maçı teklif et" className="grid gap-3 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm sm:grid-cols-2">
+        <div className="sm:col-span-2"><h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Yeni teklif</h2></div>
         <label className="text-sm">Rakip
           <select className={field} value={opponent} onChange={(event) => setOpponent(event.target.value)}>
             <option value="">Kulüp seç</option>
@@ -122,11 +134,11 @@ export function FriendlyScreen({ state }: { state: FriendlyState | null }) {
       </form>
       {message && <p role="status" className="text-sm">{message}</p>}
 
-      <section aria-label="Gelen teklifler">
-        <h2 className="font-display text-lg font-bold">Gelen teklifler</h2>
+      <section aria-label="Gelen teklifler" className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Gelen teklifler</h2>
         {incoming.length === 0 ? <p className="text-sm">Bekleyen teklif yok.</p> : (
           <ul>{incoming.map((offer) => (
-            <OfferLine key={offer.id} offer={offer} mine={false}>
+            <OfferLine key={offer.id} offer={offer} crests={state.crests} mine={false}>
               <span className="flex gap-2">
                 <button className={button} disabled={pending} onClick={() => run(() => respondFriendly(offer.id, true), "Teklif kabul edildi.")}>Kabul et</button>
                 <button className={button} disabled={pending} onClick={() => run(() => respondFriendly(offer.id, false), "Teklif reddedildi.")}>Reddet</button>
@@ -136,23 +148,30 @@ export function FriendlyScreen({ state }: { state: FriendlyState | null }) {
         )}
       </section>
 
-      <section aria-label="Gönderilen teklifler">
-        <h2 className="font-display text-lg font-bold">Gönderilen teklifler</h2>
+      <section aria-label="Gönderilen teklifler" className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Gönderilen teklifler</h2>
         {outgoing.length === 0 ? <p className="text-sm">Bekleyen teklifin yok.</p> : (
           <ul>{outgoing.map((offer) => (
-            <OfferLine key={offer.id} offer={offer} mine>
+            <OfferLine key={offer.id} offer={offer} crests={state.crests} mine>
               <button className={button} disabled={pending} onClick={() => run(() => withdrawFriendly(offer.id), "Teklif geri çekildi.")}>Geri çek</button>
             </OfferLine>
           ))}</ul>
         )}
       </section>
 
-      <section aria-label="Dostluk maçları">
-        <h2 className="font-display text-lg font-bold">Maçlar</h2>
+      <section aria-label="Dostluk maçları" className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Maçlar</h2>
         {state.matches.length === 0 ? <p className="text-sm">Henüz dostluk maçı yok.</p> : (
           <ul>{state.matches.map((match) => (
             <li key={match.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-green/30 py-2">
-              <span>{kickoffFormat.format(new Date(match.kickoffAt))} · {match.home} {match.score ?? "–"} {match.away}</span>
+              <div>
+                <time dateTime={match.kickoffAt} className="block text-sm">{kickoffFormat.format(new Date(match.kickoffAt))}</time>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <TeamName name={match.home} crest={match.homeCrest} />
+                  <strong className="font-display text-lg font-extrabold tabular-nums">{match.score ?? "–"}</strong>
+                  <TeamName name={match.away} crest={match.awayCrest} />
+                </div>
+              </div>
               <Link className="text-sm text-brand-lime underline" href={`/mac/${encodeURIComponent(match.id)}/canli`}>
                 {match.score ? "Maça git" : "İzle"}
               </Link>
@@ -162,10 +181,10 @@ export function FriendlyScreen({ state }: { state: FriendlyState | null }) {
       </section>
 
       {history.length > 0 && (
-        <section aria-label="Geçmiş teklifler">
-          <h2 className="font-display text-lg font-bold">Geçmiş teklifler</h2>
+        <section aria-label="Geçmiş teklifler" className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+          <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Geçmiş teklifler</h2>
           <ul>{history.map((offer) => (
-            <OfferLine key={offer.id} offer={offer} mine={offer.fromClub.id === state.club.id} />
+            <OfferLine key={offer.id} offer={offer} crests={state.crests} mine={offer.fromClub.id === state.club.id} />
           ))}</ul>
         </section>
       )}

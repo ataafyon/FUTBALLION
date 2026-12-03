@@ -17,7 +17,7 @@ const HOTSPOTS = [
 
 export function WelcomeScreen() {
   return (
-    <main className="relative flex min-h-dvh flex-1 flex-col items-center justify-center overflow-hidden bg-[#04080a] text-brand-silver">
+    <main className="relative flex min-h-dvh flex-1 flex-col items-center justify-center overflow-hidden bg-brand-charcoal text-brand-silver">
       {/* Kenarlarda boşluk kalırsa aynı görselin bulanık hali doldurur. */}
       <Image src={IMAGE.src} alt="" fill priority sizes="100vw" className="scale-110 object-cover opacity-40 blur-2xl" aria-hidden />
 

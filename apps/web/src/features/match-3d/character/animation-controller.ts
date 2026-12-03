@@ -15,6 +15,7 @@ const paces = [[0, "idle"], [1.4, "walk"], [3, "jog"], [5.2, "run"], [7.4, "spri
 interface Layer { name: CharacterClip; phase: number; weight: number }
 
 export function strikeTime(action: ScriptAction) {
+  if (action.kind === "goal_return") return action.t + (action.windupMs ?? 0);
   const impact = impactAt(action.kind);
   return impact === null ? undefined : action.t + (action.windupMs ?? action.duration * impact);
 }
@@ -39,6 +40,7 @@ export function actionLayer(action: ScriptAction, name: CharacterClip, ms: numbe
 function clipFor(action: ScriptAction, motion: PlayerPosition): CharacterClip | undefined {
   switch (action.kind) {
     case "substitution": case "dribble": case "half_time": case "full_time": return;
+    case "goal_return": return "distribute";
     case "save": return motion.diveSide > 0 ? "dive_right" : motion.diveSide < 0 ? "dive_left" : "catch";
     case "tackle": return motion.speed >= 3.5 ? "slide_tackle" : "tackle";
     case "foul": return "foul_committed";
@@ -82,8 +84,10 @@ export function characterAnimation(motion: PlayerPosition, ms: number, action?: 
     layers.push({ name: "dribble", phase, weight: moving * 0.7 });
   }
   const name = action && clipFor(action, motion);
-  const contact = name === "dive_left" || name === "dive_right" ? 0.5 : undefined;
-  const active = override ?? (action && name ? actionLayer(action, name, ms, contact) : undefined);
+  const contact = name === "dive_left" || name === "dive_right" || action?.kind === "goal_return" ? 0.5 : undefined;
+  const clipAction = action?.kind === "goal_return"
+    ? { ...action, duration: Math.min(action.duration, (action.windupMs ?? 0) + 400) } : action;
+  const active = override ?? (clipAction && name ? actionLayer(clipAction, name, ms, contact) : undefined);
   const ready = !active && motion.goalkeeper && motion.threatened ? 0.45 * (1 - moving) : 0;
   const actionWeight = active?.weight ?? ready;
   for (const layer of layers) layer.weight *= 1 - actionWeight;
