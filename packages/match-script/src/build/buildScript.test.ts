@@ -63,7 +63,7 @@ describe("buildScript", () => {
     }
   });
 
-  it("90 dakikayı boşluksuz doldurur ve top yolunu duran toplar dışında korur", () => {
+  it("90 dakikada yalnız sakatlık çıkışı için ara verir ve top yolunu korur", () => {
     const script = build();
     expect(validateScript(script)).toEqual([]);
     expect(script.matchId).toBe("canli-mac");
@@ -75,7 +75,7 @@ describe("buildScript", () => {
     let ball = script.actions[0]?.ball?.from;
     for (const action of script.actions) {
       expect(action.t).toBeCloseTo(end);
-      end = action.t + action.duration;
+      end = action.t + action.duration + (action.kind === "injury" && action.actor ? 14_000 : 0);
       if (!action.ball) continue;
       if (action.kind !== "kickoff" && !action.setPiecePositions) {
         expect(action.ball.from).toEqual(ball);
