@@ -11,6 +11,9 @@ export interface MenuGroup {
   items: readonly MenuItem[];
 }
 
+/** Oyunun ana ekranı: logo ve ana sayfa bağlantıları buraya gider. */
+export const GAME_HOME_HREF = "/kulup";
+
 // İkonlar: 24×24 çizgi yolları.
 const ICON = {
   live: "M3 6h18v12H3zM12 6v12M7 12a2 2 0 1 0 4 0M16 9l3 3-3 3",
@@ -25,13 +28,20 @@ const ICON = {
   badge: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12Zm-3 0-2 7 5-3 5 3-2-7",
   season: "M6 3v18M6 4h11l-2 4 2 4H6",
   world: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+  members: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 0 2 2 4-4",
+};
+
+/** Yalnızca yöneticiye görünen grup. */
+const adminGroup: MenuGroup = {
+  label: "Yönetici",
+  items: [{ href: "/yonetim/uyeler", label: "Üyelik başvuruları", icon: ICON.members }],
 };
 
 const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
   {
     label: "Ana",
     items: [
-      { href: "/kulup", label: "Kulüp", icon: "M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9Z" },
+      { href: GAME_HOME_HREF, label: "Kulüp", icon: "M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9Z" },
       { href: "/kadro", label: "Kadro", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-4a4 4 0 0 1 0 8" },
       { href: "/taktik", label: "Taktik", icon: "m4 4 5 5m0-5L4 9m9 3 6-6m-5 0h5v5M10 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm10 0v4m-2-2h4" },
       { href: "/fikstur", label: "Fikstür", icon: "M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5h2m4 0h2" },
@@ -72,10 +82,7 @@ const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
 ];
 
 export function getGameMenu(isAdmin: boolean): readonly [MenuGroup, ...MenuGroup[]] {
-  if (isAdmin) return [...menuGroups, {
-    label: "Yönetici",
-    items: [{ href: "/yonetim/uyeler", label: "Üyelik Başvuruları", icon: "M6 3h12v18H6zM9 8h6m-6 4h6m-6 4h4" }],
-  }];
+  if (isAdmin) return [...menuGroups, adminGroup];
   const hideDemoLinks = (group: MenuGroup): MenuGroup => ({
     ...group,
     items: group.items.filter(({ href }) => !isAdminDemoPath(href)),

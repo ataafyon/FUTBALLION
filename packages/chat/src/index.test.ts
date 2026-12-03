@@ -65,6 +65,17 @@ describe("rateLimit", () => {
     ], now).ok).toBe(false);
   });
 
+  it("görünmez karakter eklenmiş aynı mesajı da tekrar sayar", () => {
+    expect(rateLimit([
+      { text: "selam", sentAt: now - 60_000 },
+      { text: "selam​", sentAt: now },
+    ], now)).toEqual({ ok: false, message: "Aynı mesajı art arda gönderemezsin." });
+    expect(rateLimit([
+      { text: "⁠gol ", sentAt: now - 60_000 },
+      { text: "gol﻿", sentAt: now },
+    ], now).ok).toBe(false);
+  });
+
   it("araya farklı bir mesaj girdiğinde tekrar göndermeye izin verir", () => {
     expect(rateLimit([...history.slice(0, 2), { text: "Bir", sentAt: now }], now).ok).toBe(true);
   });

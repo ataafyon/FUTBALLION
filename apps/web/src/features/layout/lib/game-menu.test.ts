@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { getGameMenu, getMobileMenu } from "./game-menu";
+import { GAME_HOME_HREF, getGameMenu, getMobileMenu } from "./game-menu";
 
 const menuGroups = getGameMenu(true);
 
 describe("Oyun menüsü", () => {
-  it("menüdeki bağlantıları tek kaynaktan sağlar", () => {
+  it("logo oyunun ana ekranına, menünün ilk bağlantısına gider", () => {
+    expect(GAME_HOME_HREF).toBe("/kulup");
+    expect(menuGroups[0]?.items[0]?.href).toBe(GAME_HOME_HREF);
+  });
+
+  it("yönetici menüsündeki bağlantıları tek kaynaktan sağlar", () => {
     expect(menuGroups.map(({ label, items }) => [label, items.map(({ href }) => href)])).toEqual([
       ["Ana", ["/kulup", "/kadro", "/taktik", "/fikstur", "/mac/canli", "/puan-durumu"]],
       ["Maç", ["/mac/izle", "/mac", "/dostluk", "/mac/3d-demo", "/mac/3d-demo/figur"]],
@@ -12,6 +17,13 @@ describe("Oyun menüsü", () => {
       ["Lig", ["/haberler", "/istatistik", "/karsilastir", "/rozetler", "/sezon-sonu", "/dunya"]],
       ["Yönetici", ["/yonetim/uyeler"]],
     ]);
+  });
+
+  it("üyelik başvuruları bağlantısını yalnızca yöneticiye gösterir", () => {
+    const links = (isAdmin: boolean) => getGameMenu(isAdmin).flatMap(({ items }) => items.map(({ href }) => href));
+    expect(links(true)).toContain("/yonetim/uyeler");
+    expect(links(false)).not.toContain("/yonetim/uyeler");
+    expect(getMobileMenu(getGameMenu(true)).moreGroups.at(-1)?.label).toBe("Yönetici");
   });
 
   it.each([

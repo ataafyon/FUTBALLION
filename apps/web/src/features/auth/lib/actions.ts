@@ -13,7 +13,7 @@ import {
 export interface AuthResult {
   error?: string;
   fields?: FieldErrors;
-  destination?: "/kulup" | "/kulup-kur" | "/onay-bekleniyor";
+  destination?: "/kulup" | "/kulup-kur" | "/onay-bekleniyor" | "/yonetim/uyeler";
 }
 
 const unavailable = "Sunucu bağlantısı henüz hazır değil.";
@@ -35,6 +35,9 @@ export async function signIn(username: string, password: string): Promise<AuthRe
       ? "Üyelik başvurun onaylanmadı."
       : "Üyeliğin henüz onaylanmadı." };
   }
+
+  // Yönetici hesabı oyun oynamaz (kulübü yoktur); doğrudan üyelik başvurularına gider.
+  if (membership.is_admin) return { destination: "/yonetim/uyeler" };
 
   const { data: club, error: clubError } = await supabase.from("clubs")
     .select("id").eq("manager_id", data.user.id).limit(1).maybeSingle();

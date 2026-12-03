@@ -100,3 +100,17 @@ describe("formatRelativeTime", () => {
     expect(formatRelativeTime("tarih-değil", now)).toBe("–");
   });
 });
+
+describe("sıfıra yuvarlanan eksi değerler", () => {
+  it("\"-0\" yerine \"0\" yazar, gerçek eksi değerleri korur", () => {
+    expect(formatNumber(-0.4)).toBe("0");
+    expect(formatNumber(-0.04, 1)).toBe("0");
+    expect(formatNumber(-0.6)).toBe("-1");
+    expect(formatShortNumber(-0.4)).toBe("0");
+    expect(formatShortNumber(-1500)).toBe("-1,5 Bn");
+    expect(formatMoney(-0.3)).toBe(`0 ${CURRENCY.code}`);
+    expect(formatMoney(-0.3, { short: true })).toBe(`0 ${CURRENCY.code}`);
+    expect(formatPercent(-0.00001)).toBe("%0");
+    expect(formatPercent(-0.05)).toBe("%-5");
+  });
+});

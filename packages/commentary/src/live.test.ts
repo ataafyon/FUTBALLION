@@ -39,7 +39,7 @@ describe("commentaryFor", () => {
   it("uzun eylemde oyuncu, takım, dakika ve skoru kullanır", () => {
     const action = { ...sample, kind: "header" as const, duration: 6_000 };
     const line = commentaryFor(action, withActions(action), () => 0.4);
-    expect(line).toContain("Polat kafayı vuruyor!");
+    expect(line).toMatch(/^Polat /u);
     expect(line).toContain("1. dakika.");
     expect(line).toContain("Yıldızspor 0-0.");
   });

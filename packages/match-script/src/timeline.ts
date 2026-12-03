@@ -53,7 +53,7 @@ export function matchTimeAt(script: MatchScript, ms: number) {
 
 export function ballProgress(action: ScriptAction, ms: number) {
   const windup = action.windupMs ?? 0;
-  return Math.min(1, Math.max(0, (ms - action.t - windup) / (action.duration - windup)));
+  return Math.min(1, Math.max(0, (ms - action.t - windup) / (action.flightMs ?? (action.duration - windup))));
 }
 
 /** Sözleşme kontrolü: sıralı zaman, bilinen oyuncular, saha içi koordinatlar. Hata listesi döner. */

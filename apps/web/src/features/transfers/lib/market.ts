@@ -1,11 +1,12 @@
 import { ratingFromAttributes } from "@futballion/engine";
-import { POSITIONS, type Player } from "@futballion/shared";
+import { defaultRoleForPosition, POSITIONS, ROLES, roleLine, type Player } from "@futballion/shared";
 
 export type PlayerRow = {
   id: string;
   first_name: string;
   last_name: string;
   position: string;
+  role?: string | null;
   age: number;
   shirt_number: number;
   attributes: Player["attributes"];
@@ -27,10 +28,13 @@ export type AuctionRow = {
 function toPlayer(row: PlayerRow) {
   const position = POSITIONS.find((value) => value === row.position);
   if (!position) throw new Error("Oyuncunun mevkisi geçersiz.");
+  // Pazarda oyuncunun asıl rolü görünür (Stoper, Sol bek…); eski kayıtlarda mevkinin varsayılan rolü.
+  const role = ROLES.find((value) => value === row.role && roleLine(value) === position) ?? defaultRoleForPosition(position);
   return {
     id: row.id,
     name: `${row.first_name} ${row.last_name}`,
     position,
+    role,
     age: row.age,
     shirtNumber: row.shirt_number,
     rating: ratingFromAttributes(position, row.attributes),
@@ -86,7 +90,7 @@ export function filterListings(listings: Listing[], filters: {
 }) {
   return listings.filter(({ player, highest, startPrice }) => {
     const price = highest ?? startPrice;
-    return (!filters.position || player.position === filters.position)
+    return (!filters.position || player.position === filters.position || player.role === filters.position)
       && (!filters.minAge || player.age >= Number(filters.minAge))
       && (!filters.maxAge || player.age <= Number(filters.maxAge))
       && (!filters.minPrice || price >= Number(filters.minPrice))

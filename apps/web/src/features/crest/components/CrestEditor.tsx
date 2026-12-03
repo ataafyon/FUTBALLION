@@ -3,6 +3,7 @@
 import type { Crest, DesignedCrest } from "@futballion/shared";
 import { useState, type ReactNode } from "react";
 import {
+  COLOR_LABELS,
   CREST_COLORS,
   CREST_PATTERNS,
   CREST_SHAPES,
@@ -53,7 +54,7 @@ function ColorRow({ label, value, onChange }: { label: string; value: string; on
           <button
             key={c}
             type="button"
-            aria-label={`${label}: ${c}`}
+            aria-label={`${label}: ${COLOR_LABELS[c]}`}
             aria-pressed={value === c}
             onClick={() => onChange(c)}
             className={`size-7 rounded-md border-2 ${value === c ? "border-brand-lime" : "border-brand-green/30"}`}

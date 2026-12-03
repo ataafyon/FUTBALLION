@@ -10,7 +10,9 @@ export function marketValue(player: ValuationPlayer): number {
   const ratingMultiplier = balance.ratingGrowthFactor ** (rating - balance.baseRating);
   const ageMultiplier = balance.ageBands.find(({ minAge }) => player.age >= minAge)?.multiplier
     ?? balance.youngAgeMultiplier;
-  const contractProgress = Math.min(1, Math.max(0, player.contractYears / balance.fullValueContractYears));
+  // Sayı olmayan sözleşme süresi (bozuk kayıt) bitmiş sözleşme sayılır; NaN kadro değerine yayılmasın.
+  const contractYears = Number.isNaN(player.contractYears) ? 0 : player.contractYears;
+  const contractProgress = Math.min(1, Math.max(0, contractYears / balance.fullValueContractYears));
   const contractMultiplier = balance.expiredContractMultiplier
     + (1 - balance.expiredContractMultiplier) * contractProgress;
 

@@ -7,14 +7,14 @@ import { NotificationPanel } from "@/features/friendlies/NotificationPanel";
 import { loadNotifications } from "@/features/friendlies/lib/load-notifications";
 import { loadRemoteProfile } from "@/features/profile/lib/load-remote-profile";
 import { GameNav } from "./GameNav";
-import { getGameMenu } from "./lib/game-menu";
+import { GAME_HOME_HREF, getGameMenu } from "./lib/game-menu";
 import "./stadium-theme.css";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="oyun-sahne flex flex-1 flex-col text-brand-silver">
       <header className="relative z-20 flex items-center justify-between gap-2 border-b border-brand-green/60 bg-brand-charcoal/85 px-3 shadow-md py-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-1.5 md:gap-3" aria-label="FUTBALLION ana sayfa">
+        <Link href={GAME_HOME_HREF} className="flex shrink-0 items-center gap-1.5 md:gap-3" aria-label="FUTBALLION kulüp ekranı">
           <Image src="/brand/arma.webp" alt="" width={268} height={283} priority className="h-10 w-auto md:h-16" />
           <span aria-hidden className="h-6 w-px bg-brand-green md:h-10" />
           <span className="font-display text-xl font-extrabold italic tracking-tight md:text-4xl lg:text-5xl">
