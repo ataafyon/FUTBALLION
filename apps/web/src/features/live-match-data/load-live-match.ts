@@ -2,6 +2,7 @@ import "server-only";
 
 import { getSupabaseAdminClient } from "../../lib/supabase/admin";
 import { getSupabaseServerClient } from "../../lib/supabase/server";
+import { isUuid } from "../../lib/uuid";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildLivePlayback, type Broadcast } from "./broadcast";
 import { displaySeed, prepareMatchScript } from "./script";
@@ -15,7 +16,7 @@ export function broadcastStartMs(kickoffAt: string, playedAt: string | null) {
 }
 
 export async function loadLiveMatch(id: string, includeReport: boolean) {
-  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) return null;
+  if (!isUuid(id)) return null;
   const supabase = await getSupabaseServerClient();
   if (!supabase) return null;
 
