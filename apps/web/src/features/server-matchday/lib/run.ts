@@ -1,6 +1,7 @@
 import { arrangeSlots, chooseTactic, isAvailable, naturalRole, selectFormation, toSimulationLineup } from "@futballion/bot-manager";
 import {
-  createMatchState, finishMatch, ratingFromAttributes, simulateHalf, simulateMatchWithTactics, simulateSegment, teamStrength,
+  createMatchState, finishMatch, ratingFromAttributes, simulateExtraTime, simulateHalf, simulateKnockoutMatch,
+  simulateMatchWithTactics, simulateSegment, teamStrength,
   type MatchSide, type MatchState, type SegmentIntervention, type SimulationEvent,
 } from "@futballion/engine";
 import { conditionRecoveryBonus, injuryRecoveryMultiplier } from "@futballion/facilities";
@@ -47,6 +48,8 @@ export interface DueMatch extends Fixture {
   awayChange?: SegmentIntervention;
   /** Dostluk maçı (#474): puan durumuna girmez, ceza ve sakatlık sayacını azaltmaz. */
   friendly?: boolean;
+  /** Kupa maçı: tarafsız saha; berabere biterse uzatma ve penaltı atışları. */
+  knockout?: boolean;
 }
 
 export interface MatchdayStore {
@@ -194,20 +197,21 @@ function recoveredClub(club: MatchClub, kickoff: string): MatchClub {
   return { ...club, players: club.players.map((player) => ({ ...player, condition: energyAt(player, kickoff, bonus) })) };
 }
 
-export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub) {
+export function playFixture(fixture: Fixture, home: MatchClub, away: MatchClub, knockout = false) {
   home = recoveredClub(home, fixture.kickoffAt);
   away = recoveredClub(away, fixture.kickoffAt);
   const { homeSide, awaySide } = kickoffSides(fixture, home, away);
-  const result = simulateMatchWithTactics(homeSide, awaySide, fixture.seed);
+  const result = knockout ? simulateKnockoutMatch(homeSide, awaySide, fixture.seed)
+    : simulateMatchWithTactics(homeSide, awaySide, fixture.seed);
   return completeFixture(result, homeSide, awaySide, home, away);
 }
 
-function startFixture(fixture: Fixture, home: MatchClub, away: MatchClub, trainingAbsences?: Record<string, string>): Checkpoint {
+function startFixture(fixture: DueMatch, home: MatchClub, away: MatchClub, trainingAbsences?: Record<string, string>): Checkpoint {
   home = recoveredClub(home, fixture.kickoffAt);
   away = recoveredClub(away, fixture.kickoffAt);
   const { homeSide, awaySide } = kickoffSides(fixture, home, away, trainingAbsences);
   return {
-    state: createMatchState(homeSide, awaySide, fixture.seed), events: [],
+    state: createMatchState(homeSide, awaySide, fixture.seed, false, fixture.knockout === true), events: [],
     trainingAbsences,
     home: { isBot: home.isBot, players: home.players, facilityLevels: home.facilityLevels },
     away: { isBot: away.isBot, players: away.players, facilityLevels: away.facilityLevels },
@@ -226,8 +230,16 @@ async function advanceFixture(store: MatchdayStore, fixture: DueMatch) {
     const [home, away] = await Promise.all([store.loadClub(fixture.homeClubId), store.loadClub(fixture.awayClubId)]);
     checkpoint = startFixture(fixture, home, away, absences);
   }
-  const { state, events: history, home, away } = checkpoint;
-  if (state.minute === 90) {
+  const { state: regular, events: regularEvents, home, away } = checkpoint;
+  let state = regular;
+  let history = regularEvents;
+  // Kupa maçı 90 dakika berabere bittiyse uzatma oynanır; yine berabereyse finishMatch penaltı atışlarını ekler.
+  if (fixture.knockout && state.minute === 90 && state.homeState.goals === state.awayState.goals) {
+    const extra = simulateExtraTime(state);
+    state = extra.nextState;
+    history = [...history, ...extra.events];
+  }
+  if (state.minute >= 90) {
     const { result, players } = completeFixture(finishMatch(state, history), state.home, state.away, home, away, fixture.friendly);
     const saved = checkpoint.trainingAbsences ? { ...result, trainingAbsences: checkpoint.trainingAbsences } : result;
     return { finished: await store.saveMatch(fixture.id, saved, players) };

@@ -320,6 +320,8 @@ export type Database = {
           result: MatchResult | null;
           round: number;
           season: number;
+          /** league: lig, friendly: dostluk (0. hafta), cup: kupa (1–4. tur). */
+          kind?: "league" | "friendly" | "cup";
         };
         Relationships: [];
       };
@@ -332,6 +334,10 @@ export type Database = {
       next_season_leagues: {
         Args: { p_world: string; p_season: number };
         Returns: { club_id: string; league_id: string }[];
+      };
+      ensure_season_cups: {
+        Args: { p_world: string };
+        Returns: number;
       };
       start_next_season: {
         Args: { p_world: string; p_season: number; p_fixtures: unknown };
