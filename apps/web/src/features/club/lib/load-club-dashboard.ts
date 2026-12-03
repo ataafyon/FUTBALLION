@@ -50,7 +50,7 @@ export async function loadClubDashboard() {
   const kits = club.kits as { home: KitColors } | null;
   const dashboard = buildClubDashboard({
     clubId: club.id,
-    kit: kits?.home ?? { primary: "#1F7A4E", secondary: "#FFFFFF" },
+    kit: kits?.home ?? { primary: "#1F7A4E", secondary: "#C9D1D9" },
     tier,
     clubs: clubs.data,
     fixtures: fixtures.data,
