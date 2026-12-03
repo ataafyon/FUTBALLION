@@ -37,7 +37,7 @@ export async function loadClubDashboard() {
   if (!club) return null;
 
   const tier = club.leagues?.tier;
-  if (tier !== 1 && tier !== 2 && tier !== 3) throw new Error("Kulübün lig bilgisi okunamadı.");
+  if (tier == null || !Number.isInteger(tier) || tier < 1) throw new Error("Kulübün lig bilgisi okunamadı.");
 
   const financeClient = supabase as unknown as SupabaseClient<FinanceDatabase>;
   const [clubs, fixtures, players, tactic, ledger] = await Promise.all([

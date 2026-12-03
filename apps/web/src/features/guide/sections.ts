@@ -38,7 +38,7 @@ export const guideSections = [
     id: "dunya-ve-ligler",
     title: "Dünya ve ligler",
     icon: "M3 5h18v14H3zM12 5v14M3 9h4v6H3m18-6h-4v6h4m-6-3a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
-    description: `Her dünyada ${LEAGUES_PER_WORLD} lig, her ligde ${CLUBS_PER_LEAGUE} kulüp var. Sezon ${ROUNDS_PER_SEASON} hafta sürer. Üst ligi olan kademelerde ilk ${PROMOTION_RELEGATION_SPOTS} takım yükselir, alt ligi olan kademelerde son ${PROMOTION_RELEGATION_SPOTS} takım düşer. En üst ligi lider bitiren kulüp dünya şampiyonu olur. Dünyaya yalnızca sezon başında katılınır; sezon başladıysa bekleme listesine girersin ve bir sonraki sezon 3. Lig'de başlarsın.`,
+    description: `Her dünya ${LEAGUES_PER_WORLD} ligle başlar, her ligde ${CLUBS_PER_LEAGUE} kulüp var. Menajer sayısı arttıkça alt ligler eklenir; yeni lig sezon arasında açılır. Sezon ${ROUNDS_PER_SEASON} hafta sürer. Üst ligi olan kademelerde ilk ${PROMOTION_RELEGATION_SPOTS} takım yükselir, alt ligi olan kademelerde son ${PROMOTION_RELEGATION_SPOTS} takım düşer; tek lig varken düşme olmaz. En üst ligi lider bitiren kulüp dünya şampiyonu olur. Menajer olmayan kulüpleri botlar yönetir. Dünyaya yalnızca sezon başında, boş kulübü olan en alt lige katılınır; sezon başladıysa bekleme listesine girersin.`,
   },
   {
     id: "mac-saatleri",

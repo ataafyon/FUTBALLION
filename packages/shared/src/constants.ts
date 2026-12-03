@@ -20,11 +20,14 @@ export const ATTRIBUTE_MAX = 100;
 export const STARTING_ATTRIBUTE = 50;
 
 // --- Dünya ve lig (GAME_DESIGN §4–6) ---
-export const LEAGUES_PER_WORLD = 3;
+/** Yeni dünya tek ligle başlar; alt ligleri yönetici ekler. */
+export const LEAGUES_PER_WORLD = 1;
 export const CLUBS_PER_LEAGUE = 16;
 /** Çift devre: (16 - 1) × 2 */
 export const ROUNDS_PER_SEASON = (CLUBS_PER_LEAGUE - 1) * 2;
 export const MATCH_INTERVAL_DAYS = 2;
+/** Son maç gününden yeni sezonun ilk maç gününe kadar geçen gün. */
+export const SEASON_BREAK_DAYS = 4;
 /** İstanbul saatiyle gün başlangıcından itibaren dakika, bitiş hariç. */
 export const MATCH_WINDOWS = [[600, 720], [900, 1020]] as const;
 export const MATCH_FALLBACK_WINDOWS = [

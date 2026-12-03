@@ -92,12 +92,15 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   let importance: ImportanceContext = {};
   if (fixture.round > 0 && (broadcast || result)) {
     const [league, previous] = await Promise.all([
-      supabase.from("leagues").select("tier").eq("id", fixture.league_id).single(),
+      supabase.from("leagues").select("tier, world_id").eq("id", fixture.league_id).single(),
       supabase.from("member_fixtures").select("id, league_id, season, round, kickoff_at, home_club_id, away_club_id, result")
         .eq("league_id", fixture.league_id).eq("season", fixture.season).gt("round", 0).lt("round", fixture.round),
     ]);
     if (league.error) throw league.error;
     if (previous.error) throw previous.error;
+    const lower = await supabase.from("leagues").select("id", { count: "exact", head: true })
+      .eq("world_id", league.data.world_id).eq("tier", league.data.tier + 1).eq("active", true);
+    if (lower.error) throw lower.error;
     const ids = [...new Set([...clubIds, ...previous.data.flatMap((row) => [row.home_club_id, row.away_club_id])])].sort();
     const rows = calculateStandings(ids, previous.data.map(toFixture));
     const [homeRow, awayRow] = clubIds.map((clubId) => rows.find((row) => row.clubId === clubId)!);
@@ -105,7 +108,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
     const relegationLine = rows.at(-4);
     const inRace = [homeRow, awayRow].some((row) =>
       (league.data.tier === 1 && leader && leader.points - row.points <= 6)
-      || (league.data.tier < 3 && relegationLine && Math.abs(relegationLine.points - row.points) <= 6),
+      || (Boolean(lower.count) && relegationLine && Math.abs(relegationLine.points - row.points) <= 6),
     );
     importance = {
       round: fixture.round, inTitleOrRelegationRace: inRace,

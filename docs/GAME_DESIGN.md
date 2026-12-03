@@ -6,7 +6,7 @@
 ## Özet
 Oyunda gerçek takım ve gerçek oyuncu yoktur. Her menajer **kendi kulübünü sıfırdan kurar**: kulüp adı, logo ve **tüm özellikleri 50/100 olan 25 oyuncu**. Böylece herkes tamamen eşit başlar. Fark; yönetim, taktik, antrenman, tesisler ve transferlerle oluşur.
 
-Menajerler bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Her takım iki günlük lig turunda bir maç oynar. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
+Menajerler bir **dünya**ya katılır. Dünya tek ligle (16 kulüp) başlar. Menajer sayısı arttıkça yönetici dünya ayarlarından alt lig ekler; eklenen lig 16 bot kulüple kurulur ve sezon arasında açılır. Tek lig varken düşme yoktur; birden fazla lig açıkken ilk 3 yükselir, son 3 düşer. Yeni menajer boş bot kulübü olan en alt açık lige girer. Her takım iki günlük lig turunda bir maç oynar. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
 
 ## 0. Oyunun amacı: adil rekabet — Kesin (en önemli kural)
 Herkes **tamamen eşit** başlar ve **sadece verdiği kararlarla** (kadro, taktik, antrenman, tesis, transfer, bütçe) rekabet eder.

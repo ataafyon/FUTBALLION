@@ -15,7 +15,7 @@ describe("Oyun menüsü", () => {
       ["Maç", ["/mac/izle", "/mac", "/dostluk", "/mac/3d-demo", "/mac/3d-demo/figur"]],
       ["Yönetim", ["/antrenman", "/tesisler", "/akademi", "/transfer"]],
       ["Lig", ["/haberler", "/istatistik", "/karsilastir", "/rozetler", "/sezon-sonu", "/dunya"]],
-      ["Yönetici", ["/yonetim/uyeler"]],
+      ["Yönetici", ["/yonetim/uyeler", "/yonetim/dunyalar"]],
     ]);
   });
 

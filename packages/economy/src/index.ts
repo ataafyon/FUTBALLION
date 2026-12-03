@@ -1,8 +1,8 @@
 import { fanShopIncome, maintenanceCost, stadiumCapacity } from "@futballion/facilities";
 import { CLUBS_PER_LEAGUE, FACILITY_TYPES, type Club, type LeagueTier, type Player } from "@futballion/shared";
-import { ECONOMY_BALANCE as balance } from "./balance";
+import { ECONOMY_BALANCE as balance, tierBalance } from "./balance";
 
-export { ECONOMY_BALANCE } from "./balance";
+export { ECONOMY_BALANCE, tierBalance } from "./balance";
 
 type WagePlayer = Pick<Player, "age" | "salary">;
 
@@ -13,7 +13,7 @@ export function matchdayIncome(
   tier: LeagueTier,
   homeStadiumLevel: number,
 ): number {
-  const { tvShare, occupancy } = balance.tiers[tier];
+  const { tvShare, occupancy } = tierBalance(tier);
   const attendance = Math.floor(stadiumCapacity(homeStadiumLevel) * occupancy / 100);
   const tickets = attendance * balance.ticketPrice;
   const awayShare = Math.floor(tickets / 4);
@@ -38,7 +38,7 @@ export function seasonEndPrize(tier: LeagueTier, position: number): number {
   if (!Number.isInteger(position) || position < 1 || position > CLUBS_PER_LEAGUE) {
     throw new RangeError(`Lig sırası 1 ile ${CLUBS_PER_LEAGUE} arasında bir tam sayı olmalı.`);
   }
-  const { lastPlacePrize, prizeStep } = balance.tiers[tier];
+  const { lastPlacePrize, prizeStep } = tierBalance(tier);
   return lastPlacePrize + (CLUBS_PER_LEAGUE - position) * prizeStep;
 }
 
