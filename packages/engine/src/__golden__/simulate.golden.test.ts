@@ -1,4 +1,4 @@
-import { DEFAULT_TEAM_INSTRUCTIONS, type Position } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, FORMATION_SLOTS, type Position } from "@futballion/shared";
 import { expect, it } from "vitest";
 import { createMatchState, finishMatch, simulateHalf, simulateMatchWithTactics, simulateSegment, type MatchState } from "../simulate";
 import type { SimulationEvent } from "../set-pieces";
@@ -132,4 +132,33 @@ it("2000 maçın simülasyon süresini ölçer", () => {
   }
   console.info(`2000 maç: ${(performance.now() - start).toFixed(1)} ms`);
   expect(goals).toBeGreaterThan(0);
+});
+
+it("devre arası dizilişi değişiklikten sonra sahada kalan oyunculara uygular", () => {
+  const replacement = { ...home.team.lineup[2]!, id: "yedek-dizilis" };
+  const side = { ...home, team: { ...home.team, substitutes: [replacement] } };
+  const state = simulateHalf(createMatchState(side, away, 42)).nextState;
+  const sentOff = state.homeState.lineup[1]!;
+  state.homeState.lineup = state.homeState.lineup.filter(({ id }) => id !== sentOff.id);
+  const outgoing = state.homeState.lineup[1]!;
+  const substitutions = [{ outgoingId: outgoing.id, incomingId: replacement.id }];
+  expect(simulateHalf(state, { substitutions, formation: "4-4-2" }))
+    .toEqual(simulateHalf(state, { substitutions }));
+
+  function play() {
+    return simulateHalf(state, { substitutions, formation: "3-5-2" }, {}, (formation, [keeper, ...outfield]) => {
+      expect(formation).toBe("3-5-2");
+      expect(outfield).toContain(replacement.id);
+      expect(outfield).not.toContain(sentOff.id);
+      expect(outfield).not.toContain(outgoing.id);
+      return [keeper, ...outfield.reverse()];
+    });
+  }
+  const changed = play();
+  expect(play()).toEqual(changed);
+  const lineup = changed.nextState.homeState.lineup;
+  expect(lineup).toHaveLength(state.homeState.lineup.length);
+  expect(lineup[0]?.id).toBe(state.homeState.lineup[0]?.id);
+  expect(lineup.map(({ slotRole, zone }) => ({ role: slotRole, zone })))
+    .toEqual(FORMATION_SLOTS["3-5-2"].slice(0, lineup.length));
 });

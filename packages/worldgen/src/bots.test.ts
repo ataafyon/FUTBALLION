@@ -128,8 +128,28 @@ describe("generateWorldBots", () => {
       .not.toEqual(first.clubs);
   });
 
-  it("rejects worlds with the wrong number of leagues", () => {
-    expect(() => generateWorldBots({ ...worldOptions, leagueIds: ["league-1"] }))
-      .toThrow("Tam 3 lig kimliği gerekli.");
+  it("rejects an empty or duplicated league list", () => {
+    expect(() => generateWorldBots({ ...worldOptions, leagueIds: [] })).toThrow("En az bir lig kimliği gerekli ve kimlikler farklı olmalı.");
+    expect(() => generateWorldBots({ ...worldOptions, leagueIds: ["a", "a"] })).toThrow("En az bir lig kimliği gerekli ve kimlikler farklı olmalı.");
+  });
+
+  it("fills a later league without reusing names already in the world", () => {
+    const first = generateWorldBots({ ...worldOptions, leagueIds: ["league-1"] });
+    const later = generateWorldBots({
+      ...worldOptions, leagueIds: ["league-2"], seed: 99,
+      usedNames: first.clubs.map(({ name }) => name), idPrefix: "lig-2",
+    });
+    expect(later.clubs).toHaveLength(CLUBS_PER_LEAGUE);
+    expect(later.clubs.every(({ id, leagueId }) => id.startsWith("lig-2-") && leagueId === "league-2")).toBe(true);
+    const names = [...first.clubs, ...later.clubs].map(({ name }) => name.toLocaleLowerCase("tr"));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("keeps names unique beyond the 60 club words (many lower leagues)", () => {
+    const leagueIds = Array.from({ length: 8 }, (_, index) => `league-${index + 1}`);
+    const { clubs } = generateWorldBots({ ...worldOptions, leagueIds });
+    expect(clubs).toHaveLength(8 * CLUBS_PER_LEAGUE);
+    const names = clubs.map(({ name }) => name.toLocaleUpperCase("tr-TR"));
+    expect(new Set(names).size).toBe(names.length);
   });
 });

@@ -11,7 +11,8 @@ export const CLUB_NAME_BLOCKLIST = [
 ] as const;
 
 /**
- * Kulüp adının ilk kelimesi. Bir dünyada her kelime en fazla bir kez kullanılır (60 kelime ≥ 48 kulüp).
+ * Kulüp adının ilk kelimesi. Kelimeler bitene kadar her kelime bir kez kullanılır; alt ligler eklenip
+ * kelimeler biterse aynı kelime farklı bir ekle yeniden kullanılır.
  * Kısa ad, adın ilk 3 harfidir; bu yüzden hiçbir iki kelime aynı 3 harfle başlamaz.
  */
 export const CLUB_WORDS = [
@@ -49,22 +50,35 @@ function wordOf(name: string): string | undefined {
   return WORDS_LONGEST_FIRST.find((w) => n.startsWith(normalize(w)));
 }
 
+/** Çok kelimeli adlara "spor" yapıştırmak garip durur ("Mavi Dalgaspor"); ad 24 karakteri aşmamalı. */
+function suffixesFor(word: string) {
+  return CLUB_SUFFIXES.filter((s) =>
+    !(word.includes(" ") && s === "spor") && [...(word + s)].length <= CLUB_NAME_MAX_LENGTH);
+}
+
 /** Kullanılmamış bir kelime + rastgele ek: "Poyraz Gücü", "Lodosspor"… */
 export function pickClubName(rng: () => number, usedNames: Iterable<string>): string {
   const usedWords = new Set<string>();
+  const usedFull = new Set<string>();
   for (const name of usedNames) {
+    usedFull.add(normalize(name));
     const word = wordOf(name);
     if (word) usedWords.add(word);
   }
   const words = CLUB_WORDS.filter((w) => !usedWords.has(w));
-  if (words.length === 0) throw new Error("Kullanılmamış bot kulüp adı kalmadı.");
 
-  const word = words[Math.floor(rng() * words.length)]!;
-  // Çok kelimeli adlara "spor" yapıştırmak garip durur ("Mavi Dalgaspor"); onlara boşluklu ek ver.
-  // Ad 24 karakteri aşmamalı: uzun kelimelere uzun ek ("İdman Yurdu") verilmez.
-  const suffixes = CLUB_SUFFIXES.filter((s) =>
-    !(word.includes(" ") && s === "spor") && [...(word + s)].length <= CLUB_NAME_MAX_LENGTH);
-  const name = word + suffixes[Math.floor(rng() * suffixes.length)]!;
+  let name: string;
+  if (words.length > 0) {
+    const word = words[Math.floor(rng() * words.length)]!;
+    const suffixes = suffixesFor(word);
+    name = word + suffixes[Math.floor(rng() * suffixes.length)]!;
+  } else {
+    // Kelimeler bitti (4. ligden sonrası): kelime + ek birleşimi daha önce kullanılmamış olmalı.
+    const free = CLUB_WORDS.flatMap((word) => suffixesFor(word).map((suffix) => word + suffix))
+      .filter((candidate) => !usedFull.has(normalize(candidate)));
+    if (free.length === 0) throw new Error("Kullanılmamış bot kulüp adı kalmadı.");
+    name = free[Math.floor(rng() * free.length)]!;
+  }
   if (isBlocked(name)) throw new Error(`Yasaklı kulüp adı üretildi: ${name}`);
   return name;
 }

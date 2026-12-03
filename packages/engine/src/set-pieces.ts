@@ -53,6 +53,18 @@ function aerialSkill(player: SimulationPlayer): number {
   return 0.7 * skill(player, "heading") + 0.3 * skill(player, "positioning");
 }
 
+/** Penaltının gol olma olasılığı (maç içi penaltı ve penaltı atışları aynı kuralı kullanır). */
+export function penaltyConversion(taker: SimulationPlayer, keeper: SimulationPlayer | undefined): number {
+  const keeperSkill = keeper ? (skill(keeper, "reflexes") + skill(keeper, "goalkeeperPositioning")) / 2 : 30;
+  return probability(0.75, penaltySkill(taker) - keeperSkill, 0.003);
+}
+
+export function penaltyOrder(lineup: readonly SimulationPlayer[]): SimulationPlayer[] {
+  const outfield = lineup.filter((player) => player.position !== "GK")
+    .sort((a, b) => penaltySkill(b) - penaltySkill(a) || a.id.localeCompare(b.id));
+  return [...outfield, ...lineup.filter((player) => player.position === "GK")];
+}
+
 export function classifySetPiece(outcomeRoll: number, foulLocationRoll: number): SetPieceType | undefined {
   if (outcomeRoll < 0.16) return foulLocationRoll < 0.1 ? "penalty" : "free_kick";
   if (outcomeRoll < 0.39) return "corner";

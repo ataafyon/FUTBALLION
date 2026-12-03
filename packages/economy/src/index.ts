@@ -1,17 +1,23 @@
 import { fanShopIncome, maintenanceCost, stadiumCapacity } from "@futballion/facilities";
 import { CLUBS_PER_LEAGUE, FACILITY_TYPES, type Club, type LeagueTier, type Player } from "@futballion/shared";
-import { ECONOMY_BALANCE as balance } from "./balance";
+import { ECONOMY_BALANCE as balance, tierBalance } from "./balance";
 
-export { ECONOMY_BALANCE } from "./balance";
+export { ECONOMY_BALANCE, tierBalance } from "./balance";
 
 type WagePlayer = Pick<Player, "age" | "salary">;
 
 /** Bilet, TV ve mağazanın maç günü toplam brüt geliri. */
-export function matchdayIncome(club: Pick<Club, "facilities">, isHome: boolean, tier: LeagueTier): number {
-  const { tvShare, occupancy } = balance.tiers[tier];
-  const { stadium, fanShop } = club.facilities;
-  const attendance = isHome ? Math.floor(stadiumCapacity(stadium.level) * occupancy / 100) : 0;
-  return attendance * balance.ticketPrice + tvShare + fanShopIncome(fanShop.level);
+export function matchdayIncome(
+  club: Pick<Club, "facilities">,
+  isHome: boolean,
+  tier: LeagueTier,
+  homeStadiumLevel: number,
+): number {
+  const { tvShare, occupancy } = tierBalance(tier);
+  const attendance = Math.floor(stadiumCapacity(homeStadiumLevel) * occupancy / 100);
+  const tickets = attendance * balance.ticketPrice;
+  const awayShare = Math.floor(tickets / 4);
+  return (isHome ? tickets - awayShare : awayShare) + tvShare + fanShopIncome(club.facilities.fanShop.level);
 }
 
 /** Bir lig haftasında, tek maç günü için ödenen toplam kadro maaşı. */
@@ -32,7 +38,7 @@ export function seasonEndPrize(tier: LeagueTier, position: number): number {
   if (!Number.isInteger(position) || position < 1 || position > CLUBS_PER_LEAGUE) {
     throw new RangeError(`Lig sırası 1 ile ${CLUBS_PER_LEAGUE} arasında bir tam sayı olmalı.`);
   }
-  const { lastPlacePrize, prizeStep } = balance.tiers[tier];
+  const { lastPlacePrize, prizeStep } = tierBalance(tier);
   return lastPlacePrize + (CLUBS_PER_LEAGUE - position) * prizeStep;
 }
 
@@ -42,11 +48,12 @@ export function applyMatchday<T extends Pick<Club, "budget" | "facilities">>(
   players: readonly WagePlayer[],
   isHome: boolean,
   tier: LeagueTier,
+  homeStadiumLevel: number,
 ): T {
   const maintenance = FACILITY_TYPES.reduce(
     (total, type) => total + maintenanceCost(type, club.facilities[type].level),
     0,
   );
-  const budget = club.budget + matchdayIncome(club, isHome, tier) - weeklyWages(players) - maintenance;
+  const budget = club.budget + matchdayIncome(club, isHome, tier, homeStadiumLevel) - weeklyWages(players) - maintenance;
   return { ...club, budget };
 }

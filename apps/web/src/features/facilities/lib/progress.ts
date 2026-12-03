@@ -3,7 +3,9 @@ import { upgradeDurationDays } from "@futballion/facilities";
 const DAY_MS = 86_400_000;
 
 export function constructionProgress(level: number, deadline: string, now: Date) {
-  const remainingMs = Math.max(0, Date.parse(deadline) - now.getTime());
+  // Bozuk bitiş zamanı NaN üretmesin; inşaat bitmiş sayılır.
+  const end = Date.parse(deadline);
+  const remainingMs = Number.isFinite(end) ? Math.max(0, end - now.getTime()) : 0;
   const durationMs = upgradeDurationDays(level + 1) * DAY_MS;
   const percent = Math.floor(Math.max(0, 1 - remainingMs / durationMs) * 100);
   const seconds = Math.ceil(remainingMs / 1000);

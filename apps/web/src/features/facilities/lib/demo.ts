@@ -7,7 +7,7 @@ import {
 } from "@futballion/facilities";
 import type { FacilityType } from "@futballion/shared";
 
-export const MAX_LEVEL = 10;
+export { FACILITY_MAX_LEVEL as MAX_LEVEL } from "@futballion/shared";
 export { constructionProgress } from "./progress";
 
 export interface FacilitiesDemo {

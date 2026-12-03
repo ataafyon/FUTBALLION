@@ -147,4 +147,11 @@ describe("resolveAuction", () => {
     expect(resolveAuction(listed, ctx.now)).toEqual({ status: "open" });
     expect(resolveAuction(listed, new Date(auction.endsAt))).toEqual({ status: "sold", winner });
   });
+
+  it("bitiş zamanı okunamazsa satmak yerine hata verir", () => {
+    const broken = { ...auction, endsAt: "", bids: [bid("a", 105)] };
+    expect(Number.isNaN(timeLeftMs(broken, ctx.now))).toBe(true);
+    expect(() => resolveAuction(broken, ctx.now)).toThrow(RangeError);
+    expect(placeBid(broken, bid("b", 200), ctx).ok).toBe(false);
+  });
 });

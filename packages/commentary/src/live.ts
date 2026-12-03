@@ -79,6 +79,8 @@ function chooseLine(
 
 /** Cümleyi eylemin t anında göstermek ve okumak üzere üretir. */
 export function commentaryFor(action: ScriptAction, script: MatchScript, rng: CommentaryRng): string {
+  if (action.minute >= 91 && (action.kind === "extra_time" || action.kind.startsWith("shootout_"))) return action.commentary;
+  if (action.kind === "full_time" && script.actions.some((item) => item.kind === "extra_time")) return action.commentary;
   const index = script.actions.findIndex(({ id }) => id === action.id);
   const preceding = index < 0
     ? script.actions.filter(({ t }) => t <= action.t)

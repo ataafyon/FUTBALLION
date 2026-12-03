@@ -26,7 +26,7 @@ export async function loadTrainingCalendar(start: string): Promise<Calendar | nu
     supabase.from("member_fixtures").select("id, kickoff_at, home_club_id, away_club_id")
       .or(`home_club_id.eq.${clubId},away_club_id.eq.${clubId}`)
       .gte("kickoff_at", from).lt("kickoff_at", until).order("kickoff_at"),
-    supabase.from("players").select("id, first_name, last_name").eq("club_id", clubId).order("shirt_number")
+    supabase.from("players").select("id, first_name, last_name, position").eq("club_id", clubId).order("shirt_number")
       .overrideTypes<Calendar["players"], { merge: false }>(),
   ]);
   if (sessions.error || schedule.error || fixtures.error || players.error) throw new Error("Takvim bilgileri alınamadı.");

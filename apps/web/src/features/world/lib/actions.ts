@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { isUuid } from "../../../lib/uuid";
 import { recordFairplaySession } from "../../auth/lib/fairplay-session";
 import { getMembership } from "../../auth/lib/membership";
 import { normalizeInviteCode, type buildJoinPayload } from "./payload";
@@ -131,7 +132,7 @@ export async function loadWaitlist(): Promise<{
 
 export async function leaveWaitlist(_previous: WorldActionResult, form: FormData): Promise<WorldActionResult> {
   const worldId = form.get("worldId");
-  if (typeof worldId !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(worldId)) {
+  if (!isUuid(worldId)) {
     return { error: "Dünya bilgisi geçersiz." };
   }
   return runWorldAction(async (supabase) => {

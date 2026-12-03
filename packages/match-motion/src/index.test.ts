@@ -1,7 +1,7 @@
 import { simulateMatch } from "@futballion/engine";
 import { buildScript, DEMO_SCRIPT, type MatchScript, type PitchPoint } from "@futballion/match-script";
 import { describe, expect, it } from "vitest";
-import { positionsAt, prepareMotion } from "./index";
+import { assistantRefereesAt, isHeldSave, isStrike, positionsAt, prepareMotion, refereeAt } from "./index";
 
 const distance = (a: PitchPoint, b: PitchPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -222,6 +222,50 @@ const seededTeam = (side: "home" | "away") => ({
     .map(({ id, name, role }) => ({ id, name, position: role, rating: 50 })),
 });
 
+it("motorun sekiz farklı tohumda ürettiği sakatlıklarda oyunu durdurur ve oyuncuyu sahadan çıkarır", () => {
+  const home = seededTeam("home");
+  const away = seededTeam("away");
+  const matches = [];
+  for (let seed = 1; seed <= 128 && matches.length < 8; seed++) {
+    const result = simulateMatch(home, away, seed);
+    const injuries = result.events.filter(({ type }) => type === "injury");
+    if (injuries.length) matches.push({ seed, result, injuries });
+  }
+  expect(matches).toHaveLength(8);
+
+  for (const { seed, result, injuries } of matches) {
+    const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+    const scenes = script.actions.filter(({ kind }) => kind === "injury");
+    expect(scenes.map(({ minute, actor }) => [minute, actor]))
+      .toEqual(injuries.map(({ minute, playerId }) => [minute, playerId]));
+    expect(script.actions.at(-1)!.score).toEqual({ home: result.homeGoals, away: result.awayGoals });
+    for (const scene of scenes) {
+      const label = `${seed}/${scene.minute}/${scene.actor}`;
+      const start = positionsAt(script, scene.t);
+      const initial = start.players[scene.actor!]!;
+      const outside = ({ y }: PitchPoint) => initial.y <= 34 ? y < 0 : y > 68;
+      const next = script.actions[script.actions.indexOf(scene) + 1]!;
+      expect(scene.duration, label).toBeGreaterThanOrEqual(4000);
+      expect(scene.duration, label).toBeLessThanOrEqual(8000);
+      expect(next.t - scene.t, label).toBeCloseTo(20_000);
+      let exited = false;
+      for (let time = scene.t; time < script.durationMs; time += 100) {
+        const frame = positionsAt(script, time);
+        const player = frame.players[scene.actor!]!;
+        if (time < scene.t + scene.duration) expect(distance(player, initial), label).toBeLessThan(1e-8);
+        if (time < next.t) {
+          expect(frame.ball, label).toEqual(start.ball);
+          expect(frame.possessionOwner, label).toBeUndefined();
+        }
+        if (time >= scene.t + 20_000 || exited) expect(outside(player), label).toBe(true);
+        exited ||= outside(player);
+      }
+      expect(outside(positionsAt(script, scene.t + 20_000).players[scene.actor!]!), label).toBe(true);
+      expect(outside(positionsAt(script, script.durationMs).players[scene.actor!]!), label).toBe(true);
+    }
+  }
+}, 15_000);
+
 describe("gol sevinci ve tünel", () => {
   it.each([1, 2, 3, 4, 5, 6, 42, 158])("motorun ürettiği maçı ölçer (tohum %i)", (seed) => {
     const result = simulateMatch(seededTeam("home"), seededTeam("away"), seed);
@@ -281,5 +325,42 @@ describe("gol sevinci ve tünel", () => {
         }
       }
     }
+  });
+});
+
+describe("hakemler ve yardımcı kurallar", () => {
+  it("sarı kart sırasında hakem sarı kartı gösterir", () => {
+    const card = DEMO_SCRIPT.actions.find(({ kind }) => kind === "yellow_card")!;
+    expect(refereeAt(DEMO_SCRIPT, card.t + card.duration / 2)).toMatchObject({ card: "yellow", clip: "show_card" });
+    expect(refereeAt(DEMO_SCRIPT, card.t + card.duration + 1).card).toBeUndefined();
+  });
+
+  it("yardımcı hakemler kendi yarılarında ve kendi çizgilerinde kalır", () => {
+    for (const ms of [0, DEMO_SCRIPT.durationMs / 2, DEMO_SCRIPT.durationMs]) {
+      const [home, away] = assistantRefereesAt(DEMO_SCRIPT, ms);
+      expect(home.y).toBe(68.85);
+      expect(home.x).toBeLessThanOrEqual(52.5);
+      expect(away.y).toBe(-0.85);
+      expect(away.x).toBeGreaterThanOrEqual(52.5);
+    }
+  });
+
+  it("isHeldSave yalnızca top kalecide kalan şut kurtarışlarında doğrudur", () => {
+    const save = DEMO_SCRIPT.actions.find(({ kind }) => kind === "save")!;
+    const point = { x: 101, y: 34 };
+    const shot = { startZ: 1, arc: 0 };
+    expect(isHeldSave(undefined)).toBe(false);
+    expect(isHeldSave(save)).toBe(false);
+    expect(isHeldSave({ ...save, ball: { from: point, to: point, height: 1, shot } })).toBe(true);
+    expect(isHeldSave({ ...save, ball: { from: point, to: point, height: 1 } })).toBe(false);
+    expect(isHeldSave({ ...save, kind: "shot", ball: { from: point, to: point, height: 1, shot } })).toBe(false);
+  });
+
+  it("isStrike pas ve şutları sayar, faulü saymaz", () => {
+    expect(isStrike("pass")).toBe(true);
+    expect(isStrike("shot")).toBe(true);
+    expect(isStrike("header")).toBe(true);
+    expect(isStrike("foul")).toBe(false);
+    expect(isStrike("save")).toBe(false);
   });
 });

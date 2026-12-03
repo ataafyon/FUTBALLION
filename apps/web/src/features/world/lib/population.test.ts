@@ -52,12 +52,13 @@ describe("dünya doldurma", () => {
     }
   });
 
-  it("aynı başlangıç koşullarında aynı dünyayı üretir, takvimi İstanbul'da ertesi gün başlatır", () => {
+  it("aynı başlangıç koşullarında aynı dünyayı üretir, takvimi İstanbul'da 2 gün sonra başlatır", () => {
     const plan = planWorldPopulation("world", leagueIds, 126, now);
     expect(planWorldPopulation("world", leagueIds, 126, now)).toEqual(plan);
     expect(planWorldPopulation("world", leagueIds, 127, now)).not.toEqual(plan);
-    expect(plan.fixtures[0]?.kickoffAt).toBe("2026-11-30T07:00:00.000Z");
-    expect(plan.fixtures[8]?.kickoffAt).toBe("2026-12-02T07:00:00.000Z");
+    // 29 Kasım (İstanbul) kurulan dünyanın ilk maçları 2 gün sonra, 1 Aralık'ta.
+    expect(plan.fixtures[0]?.kickoffAt).toBe("2026-12-01T07:00:00.000Z");
+    expect(plan.fixtures[8]?.kickoffAt).toBe("2026-12-03T07:00:00.000Z");
     expect(plan.fixtures.at(-1)?.round).toBe(30);
   });
 

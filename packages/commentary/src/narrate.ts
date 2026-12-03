@@ -9,8 +9,8 @@ const WORDS_PER_SECOND = 2.6;
 
 type Score = ScriptAction["score"];
 
-function minuteLabel(minute: number): string {
-  return minute > 90 ? `90+${minute - 90}'` : `${minute}'`;
+function minuteLabel(minute: number, extraTime: boolean): string {
+  return minute > (extraTime ? 120 : 90) ? `90+${minute - 90}'` : `${minute}'`;
 }
 
 function words(text: string): number {
@@ -59,6 +59,8 @@ export function narrateScript<T extends MatchScript>(script: T, seed: number): T
   let before: Score = { home: 0, away: 0 };
   let goalStory: string[] = [];
   let lastScorer = "";
+  let shootout: Score | undefined;
+  let extraTime = false;
 
   const teamName = (side: Side | null) => side ? script[side].name : "";
   const leadFor = (score: Score, side: Side) => side === "home" ? score.home - score.away : score.away - score.home;
@@ -124,7 +126,7 @@ export function narrateScript<T extends MatchScript>(script: T, seed: number): T
     switch (action.kind) {
       case "goal": {
         const changed = action.score.home !== scoreBefore.home || action.score.away !== scoreBefore.away;
-        line = `GOOOL! ${minuteLabel(action.minute)}${player ? ` ${player}!` : ""}`
+        line = `GOOOL! ${minuteLabel(action.minute, extraTime)}${player ? ` ${player}!` : ""}`
           + (changed ? ` Skor ${action.score.home}-${action.score.away} oldu.` : "");
         const goals = action.actor ? count(stats.goals, action.actor) : 0;
         if (side && player) scorers.push({ side, name: player });
@@ -233,8 +235,28 @@ export function narrateScript<T extends MatchScript>(script: T, seed: number): T
         extras.push(`Şutlar: ${stats.teamShots.get("home") ?? 0}-${stats.teamShots.get("away") ?? 0}.`);
         break;
       }
+      case "extra_time":
+        extraTime = true;
+        line = "Normal süre berabere bitti. Uzatma başladı!";
+        break;
+      case "shootout_start":
+      case "shootout_kick":
+        line = action.commentary;
+        break;
+      case "shootout_result":
+        if (action.shootout) {
+          shootout = action.shootout;
+          const { playerName, scored, home, away } = action.shootout;
+          line = playerName + (scored ? " golü attı!" : " kaçırdı!") + " Penaltılarda " + home + "–" + away + ".";
+        }
+        break;
       case "full_time":
-        line = fullTimeSummary(action.score);
+        if (shootout) {
+          const winner = shootout.home > shootout.away ? script.home.name : script.away.name;
+          line = winner + ", penaltılarda kazandı! " + shootout.home + "–" + shootout.away + ".";
+        } else {
+          line = (extraTime ? "Uzatma sona erdi. " : "") + fullTimeSummary(action.score);
+        }
         break;
     }
 
@@ -261,7 +283,7 @@ export function narrateScript<T extends MatchScript>(script: T, seed: number): T
       : action.kind === "celebration" ? fitting[0] : fitting[Math.floor(rng() * fitting.length)];
     if (extra) line = `${line} ${extra}`;
 
-    if (line === previous) line = `${line} ${minuteLabel(action.minute)}`;
+    if (line === previous) line = `${line} ${minuteLabel(action.minute, extraTime)}`;
     previous = line;
     previousKind = action.kind;
     for (const team of ["home", "away"] as const) {
