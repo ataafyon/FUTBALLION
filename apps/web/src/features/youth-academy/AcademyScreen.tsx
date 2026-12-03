@@ -24,16 +24,18 @@ function Active({ training, offsetMs }: { training: AcademyTraining; offsetMs: n
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now() + offsetMs);
   const left = Date.parse(training.completesAt) - now;
+  const expired = left <= 0;
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now() + offsetMs), 30_000);
     return () => window.clearInterval(timer);
   }, [offsetMs]);
   useEffect(() => {
-    if (left > 0) return;
+    if (!expired) return;
     // Zamanlayıcı her dakika tamamlar; kadroya katılınca sayfa yenilenir.
+    // Kalan süre her 30 sn değiştiği için yalnızca "süre doldu" bilgisine bağlıdır.
     const timer = window.setInterval(() => router.refresh(), 60_000);
     return () => window.clearInterval(timer);
-  }, [left, router]);
+  }, [expired, router]);
 
   return (
     <section aria-label="Yetişen oyuncu" className="space-y-1 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">

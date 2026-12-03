@@ -1,7 +1,7 @@
 "use client";
 
 import { startNextLocalSeason, type LocalSeason } from "@futballion/matchday";
-import { ROUNDS_PER_SEASON } from "@futballion/shared";
+import { PROMOTION_RELEGATION_SPOTS, ROUNDS_PER_SEASON } from "@futballion/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { loadSeason, saveSeason } from "../season/lib/storage";
@@ -80,7 +80,7 @@ export function SeasonEndScreen() {
 
           <section className={panel}>
             <h2 id="final-table" className="font-display text-xl font-bold">Final tablosu</h2>
-            <p className="mt-2 text-sm">İlk üç takım yükselme hakkı kazanır. Son üç takım 3. Lig’de kalır.</p>
+            <p className="mt-2 text-sm">İlk {PROMOTION_RELEGATION_SPOTS} takım yükselme hakkı kazanır. Son {PROMOTION_RELEGATION_SPOTS} takım 3. Lig’de kalır.</p>
             <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-labelledby="final-table">
               <table className="w-full min-w-max text-left text-sm tabular-nums" aria-labelledby="final-table">
                 <thead>
@@ -97,7 +97,7 @@ export function SeasonEndScreen() {
                       <th scope="row" className="p-2 font-medium">
                         {row.club.name}
                         {row.club.isUser && <span className="ml-2 text-xs">(Sen)</span>}
-                        {summary.bottom.includes(row) && <span className="ml-2 text-xs">(Son üç)</span>}
+                        {summary.bottom.includes(row) && <span className="ml-2 text-xs">(Son {PROMOTION_RELEGATION_SPOTS})</span>}
                       </th>
                       {[row.played, row.won, row.drawn, row.lost, row.goalsFor, row.goalsAgainst, row.goalsFor - row.goalsAgainst, row.points].map((value, index) => (
                         <td key={index} className="p-2">{value}</td>

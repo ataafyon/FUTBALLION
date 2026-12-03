@@ -29,6 +29,35 @@ const withoutSetPiecePreparation = ({ durationMs, actions }: ReturnType<typeof b
   durationMs - actions.reduce((total, action) => total + (action.setPiecePositions ? action.windupMs ?? 0 : 0), 0);
 
 describe("buildScript", () => {
+  it("uzatmayı 120. dakikaya taşır ve penaltı sonucunu vuruştan sonra açar", () => {
+    const cup: MatchResult = {
+      homeTeamId: "yildiz", awayTeamId: "karakartal", homeGoals: 1, awayGoals: 1, extraTime: true,
+      events: [
+        { type: "goal", minute: 102, teamId: "yildiz", playerId: "home-10" },
+        { type: "goal", minute: 118, teamId: "karakartal", playerId: "away-10" },
+      ],
+      shootout: { home: 1, away: 0, kicks: [
+        { teamId: "yildiz", playerId: "home-10", scored: true },
+        { teamId: "karakartal", playerId: "away-10", scored: false },
+      ] },
+    };
+    const script = buildScript(cup, DEMO_SCRIPT, DEMO_SCRIPT.players, 13);
+    expect(validateScript(script)).toEqual([]);
+    expect(script.actions.find((action) => action.kind === "extra_time")?.minute).toBe(91);
+    expect(script.actions.filter((action) => action.kind === "goal").map(({ minute }) => minute)).toEqual([102, 118]);
+    const shootout = script.actions.filter(({ kind }) => kind.startsWith("shootout_"));
+    expect(shootout.map(({ kind }) => kind)).toEqual([
+      "shootout_start", "shootout_kick", "shootout_result", "shootout_kick", "shootout_result",
+    ]);
+    expect(shootout.filter(({ kind }) => kind === "shootout_kick").every(({ shootout }) => !shootout)).toBe(true);
+    expect(shootout.filter(({ shootout }) => shootout).map(({ shootout }) => [shootout?.scored, shootout?.home, shootout?.away]))
+      .toEqual([[true, 1, 0], [false, 1, 0]]);
+    expect(script.actions.at(-1)).toMatchObject({ kind: "full_time", minute: 120, score: { home: 1, away: 1 } });
+
+    const withoutShootout = buildScript({ ...cup, shootout: undefined }, DEMO_SCRIPT, DEMO_SCRIPT.players, 13);
+    expect(withoutShootout.actions.at(-1)?.minute).toBe(120);
+    expect(withoutShootout.actions.some(({ kind }) => kind === "shootout_start")).toBe(false);
+  });
   it("motorun ürettiği sonuçları doğrudan oynatır", () => {
     const lineup = (side: "home" | "away") => DEMO_SCRIPT.players
       .filter((player) => player.side === side)

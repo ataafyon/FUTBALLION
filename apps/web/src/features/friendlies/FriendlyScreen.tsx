@@ -57,6 +57,8 @@ export function FriendlyScreen({ state }: { state: FriendlyState | null }) {
     const timer = window.setTimeout(() => {
       void checkFriendlySlot(opponent, iso).then((problem) => {
         if (active) setSlot({ key, problem });
+      }).catch(() => {
+        if (active) setSlot({ key, problem: "Uygunluk kontrol edilemedi." });
       });
     }, 300);
     return () => { active = false; window.clearTimeout(timer); };

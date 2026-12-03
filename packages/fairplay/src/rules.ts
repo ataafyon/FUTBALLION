@@ -63,7 +63,7 @@ export function money(amount: number): string {
 }
 
 export function byScore(flags: FairplayFlag[]): FairplayFlag[] {
-  return flags.sort((a, b) => b.score - a.score || a.kind.localeCompare(b.kind));
+  return flags.sort((a, b) => b.score - a.score || a.kind.localeCompare(b.kind, "en"));
 }
 
 /** Oranı Türkçe ondalıkla, tek basamakla yazar: 4 → "4,0", 2.25 → "2,3". */

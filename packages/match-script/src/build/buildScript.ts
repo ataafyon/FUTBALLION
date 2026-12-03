@@ -1,3 +1,4 @@
+import { shootoutKicks } from "../knockout";
 import { approachMs, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, withinPitch } from "../formation";
 import { createRng } from "@futballion/engine";
 import { PITCH_BANDS, PITCH_LANES, type MatchEvent, type MatchResult, type Zone } from "@futballion/shared";
@@ -544,11 +545,17 @@ export function buildScript(
     carry(side, withinPitch({ x: position.x + 3 * Math.cos(angle), y: position.y + 3 * Math.sin(angle) }), false);
   }
 
-  const lastMinute = Math.max(90, events.at(-1)?.minute ?? 90);
+  const extraTime = result.extraTime || Boolean(result.shootout);
+  const kicks = shootoutKicks(result);
+  const lastMinute = Math.max(extraTime ? 120 : 90, events.at(-1)?.minute ?? 90);
   let eventIndex = 0;
   let restart: MatchEvent | undefined;
   kickoff("home");
   for (let minute = 1; minute <= lastMinute; minute++) {
+    if (extraTime && minute === 91) {
+      emit("extra_time", null, "Uzatma başladı!", 3);
+      kickoff("home");
+    }
     while (events[eventIndex]?.minute === minute) {
       const event = events[eventIndex++]!;
       const side = event.teamId === result.homeTeamId ? "home" : "away";
@@ -674,11 +681,21 @@ export function buildScript(
       emit("half_time", null, "İlk yarı sona erdi.", tunnelStepSeconds, undefined, undefined, CENTER);
       drafts.at(-1)!.restart = "half_time_exit";
     }
+    if (!drafts.length && (extraTime || minute !== lastMinute)) quietPlay(minute);
+    if (minute === lastMinute && kicks.length) {
+      emit("shootout_start", null, "Penaltı atışları başlıyor!", 3);
+      for (const { side, playerId, scored, home, away } of kicks) {
+        const taker = roster.get(playerId);
+        const playerName = taker?.name ?? result.playerNames?.[playerId] ?? "Oyuncu";
+        emit("shootout_kick", side, playerName + " vuruş için hazır.", 3, taker);
+        emit("shootout_result", side, scored ? "Gol!" : "Kaçtı!", 3, taker);
+        drafts.at(-1)!.shootout = { scored, home, away, playerName };
+      }
+    }
     if (minute === lastMinute) {
       const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration + (draft.pauseAfterMs ?? 0), 0);
       emit("full_time", null, "Maç sona erdi.", Math.max(19.8, (redExitDeadline - finalWhistle) / 1000));
     }
-    if (!drafts.length) quietPlay(minute);
 
     for (const { pauseAfterMs = 0, ...draft } of drafts) {
       const t = elapsed / speed;

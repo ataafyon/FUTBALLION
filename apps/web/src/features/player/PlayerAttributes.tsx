@@ -28,7 +28,7 @@ function AttributeRadar({ attributes }: { attributes: Attributes }) {
 
   return (
     <figure className="min-w-0 self-start rounded-xl bg-brand-charcoal p-3">
-      <svg viewBox="0 0 300 300" role="img" aria-label="17 oyuncu özelliğinin radar grafiği" className="mx-auto w-full max-w-sm">
+      <svg viewBox="0 0 300 300" role="img" aria-label={`${keys.length} oyuncu özelliğinin radar grafiği`} className="mx-auto w-full max-w-sm">
         {[25, 50, 75, ATTRIBUTE_MAX].map((value) => (
           <polygon key={value} points={polygon(ringPoints(value))} className="fill-none stroke-brand-green/70" />
         ))}
@@ -48,7 +48,7 @@ function AttributeRadar({ attributes }: { attributes: Attributes }) {
         ))}
       </svg>
       <figcaption className="text-center text-xs text-brand-silver">
-        Eksen numaraları listedeki özellikleri gösterir. Halkalar 25, 50, 75 ve 100 puandır.
+        Eksen numaraları listedeki özellikleri gösterir. Halkalar 25, 50, 75 ve {ATTRIBUTE_MAX} puandır.
       </figcaption>
     </figure>
   );
@@ -74,7 +74,7 @@ export function PlayerAttributes({ attributes }: { attributes: Attributes }) {
                   <span className="text-xs font-normal not-italic text-brand-silver">Ortalama {average}</span>
                 </h3>
                 <div className="my-2 h-2 overflow-hidden rounded-full bg-brand-deep" aria-hidden="true">
-                  <div className="h-full rounded-full bg-brand-lime" style={{ width: `${average}%` }} />
+                  <div className="h-full rounded-full bg-brand-lime" style={{ width: `${(average / ATTRIBUTE_MAX) * 100}%` }} />
                 </div>
                 <ul className="space-y-2">
                   {groupKeys.map((key) => (
@@ -85,7 +85,7 @@ export function PlayerAttributes({ attributes }: { attributes: Attributes }) {
                         <span className="font-mono">{shownAttribute(attributes[key])}</span>
                       </div>
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-brand-deep" aria-hidden="true">
-                        <div className="h-full rounded-full bg-brand-green" style={{ width: `${attributes[key]}%` }} />
+                        <div className="h-full rounded-full bg-brand-green" style={{ width: `${(attributes[key] / ATTRIBUTE_MAX) * 100}%` }} />
                       </div>
                     </li>
                   ))}

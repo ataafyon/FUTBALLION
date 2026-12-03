@@ -3,6 +3,24 @@ import type { MatchResult } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
 import { narrateScript } from "./narrate";
 
+it("uzatmayı, penaltılardaki ara skoru ve kazananı anlatır", () => {
+  const result: MatchResult = {
+    homeTeamId: "home", awayTeamId: "away", homeGoals: 0, awayGoals: 0, extraTime: true, events: [],
+    playerNames: { missing: "Kurgusal Kaleci" },
+    shootout: { home: 0, away: 1, kicks: [
+      { teamId: "home", playerId: "missing", scored: false },
+      { teamId: "away", playerId: "away-10", scored: true },
+    ] },
+  };
+  const script = narrateScript(buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, 12), 12);
+  expect(script.actions.find(({ kind }) => kind === "extra_time")?.commentary).toContain("Uzatma başladı");
+  expect(script.actions.filter(({ kind }) => kind === "shootout_result").map(({ commentary }) => commentary)).toEqual([
+    "Kurgusal Kaleci kaçırdı! Penaltılarda 0–0.",
+    DEMO_SCRIPT.players.find(({ id }) => id === "away-10")?.name + " golü attı! Penaltılarda 0–1.",
+  ]);
+  expect(script.actions.at(-1)?.commentary).toBe(DEMO_SCRIPT.away.name + ", penaltılarda kazandı! 0–1.");
+});
+
 describe("narrateScript", () => {
   const narrated = narrateScript(DEMO_SCRIPT, 42);
   const highlights = narrated.actions.filter(({ highlight }) => highlight);

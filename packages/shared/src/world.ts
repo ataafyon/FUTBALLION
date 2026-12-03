@@ -1,7 +1,7 @@
 import type { MatchResult } from "./match";
 
-/** 1 = 1. Lig (en üst), 3 = 3. Lig. */
-export type LeagueTier = 1 | 2 | 3;
+/** 1 = 1. Lig (en üst). Dünya tek ligle başlar; yönetici alt lig ekledikçe kademe sayısı artar. */
+export type LeagueTier = number;
 
 export interface World {
   id: string;
@@ -11,7 +11,7 @@ export interface World {
   createdAt: string;
   /** 1'den başlar. */
   seasonNumber: number;
-  /** 3 lig, kademe sırasıyla. */
+  /** Ligler, kademe sırasıyla. */
   leagueIds: string[];
 }
 

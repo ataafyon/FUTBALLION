@@ -31,7 +31,7 @@ function InterventionForm({ id, manager, locked, currentFormation }: {
       const error = await submitIntervention(id, manager.clubId, crypto.randomUUID(), { instructions, substitutions: swaps, formation });
       setMessage(error ?? "Müdahale kaydedildi.");
     } catch {
-      setMessage("Müdahale kaydedilemedi. Tekrar deneyin.");
+      setMessage("Müdahale kaydedilemedi. Tekrar dene.");
     } finally {
       setPending(false);
     }

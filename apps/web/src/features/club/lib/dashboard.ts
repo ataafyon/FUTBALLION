@@ -5,7 +5,7 @@ import { buildTable } from "../../standings/lib/table";
 /** Kulüp ana sayfası (#564) için sunucudan okunan ham satırlar. */
 export type DashboardClubRow = { id: string; name: string; short_name: string; crest: Crest };
 export type DashboardFixtureRow = {
-  id: string; round: number; kickoff_at: string;
+  id: string; round: number; kickoff_at: string; kind?: "league" | "cup" | "friendly";
   home_club_id: string; away_club_id: string; result: Pick<MatchResult, "homeGoals" | "awayGoals"> | null;
 };
 export type DashboardPlayerRow = { id: string; first_name: string; last_name: string; shirt_number: number };
@@ -15,7 +15,7 @@ export type DashboardTeam = { id: string; name: string; crest: Crest };
 
 export interface ClubDashboardData {
   club: DashboardTeam & { kit: KitColors };
-  nextMatch: { id: string; round: number; kickoffAt: string; home: DashboardTeam; away: DashboardTeam } | null;
+  nextMatch: { id: string; round: number; kickoffAt: string; kind?: DashboardFixtureRow["kind"]; home: DashboardTeam; away: DashboardTeam } | null;
   lineup: {
     formation: Formation;
     players: { id: string; name: string; shirtNumber: number; keeper: boolean; x: number; y: number }[];
@@ -41,12 +41,12 @@ export function buildClubDashboard({ clubId, kit, tier, clubs, fixtures, players
   if (!own) return null;
   const team = (id: string) => teams.get(id);
 
-  // Yalnızca lig maçları (dostluk maçları 0. haftadır ve sorguda elenir).
-  const league = fixtures.filter(({ round, home_club_id, away_club_id }) =>
-    round > 0 && teams.has(home_club_id) && teams.has(away_club_id));
-  const mine = league.filter(({ home_club_id, away_club_id }) => home_club_id === clubId || away_club_id === clubId);
+  const season = fixtures.filter(({ round, kind, home_club_id, away_club_id }) =>
+    round > 0 && kind !== "friendly" && teams.has(home_club_id) && teams.has(away_club_id));
+  const league = season.filter(({ kind }) => kind !== "cup");
+  const mine = season.filter(({ home_club_id, away_club_id }) => home_club_id === clubId || away_club_id === clubId);
   const byKickoff = (a: DashboardFixtureRow, b: DashboardFixtureRow) =>
-    a.kickoff_at.localeCompare(b.kickoff_at) || a.id.localeCompare(b.id);
+    Date.parse(a.kickoff_at) - Date.parse(b.kickoff_at) || a.id.localeCompare(b.id);
 
   const next = mine.filter(({ result }) => !result).sort(byKickoff)[0];
   const played = league.filter(({ result }) => result);
@@ -65,14 +65,14 @@ export function buildClubDashboard({ clubId, kit, tier, clubs, fixtures, players
   return {
     club: { ...own, kit },
     nextMatch: next ? {
-      id: next.id, round: next.round, kickoffAt: next.kickoff_at,
+      id: next.id, round: next.round, kind: next.kind, kickoffAt: next.kickoff_at,
       home: team(next.home_club_id)!, away: team(next.away_club_id)!,
     } : null,
     lineup: buildLineup(tactic, players),
     standings: shown.map(({ position, clubId: id, played: count, points }) => ({
       position, team: team(id)!, played: count, points, isUser: id === clubId,
     })),
-    recent: mine.filter(({ result }) => result).sort(byKickoff).reverse().slice(0, RECENT_MATCHES)
+    recent: mine.filter(({ result, kind }) => result && kind !== "cup").sort(byKickoff).reverse().slice(0, RECENT_MATCHES)
       .map(({ id, home_club_id, away_club_id, result }) => ({
         id, home: team(home_club_id)!, away: team(away_club_id)!,
         homeGoals: result!.homeGoals, awayGoals: result!.awayGoals,

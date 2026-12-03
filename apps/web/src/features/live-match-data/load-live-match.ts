@@ -2,8 +2,9 @@ import "server-only";
 
 import { getSupabaseAdminClient } from "../../lib/supabase/admin";
 import { getSupabaseServerClient } from "../../lib/supabase/server";
+import { isUuid } from "../../lib/uuid";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildLivePlayback, type Broadcast } from "./broadcast";
+import { buildLivePlayback, restoreFinishedExtraTime, type Broadcast } from "./broadcast";
 import { displaySeed, prepareMatchScript } from "./script";
 import { liveMatchOpensAt } from "./timing";
 import { calculateStandings } from "@futballion/league";
@@ -18,13 +19,13 @@ export function broadcastStartMs(kickoffAt: string, playedAt: string | null) {
 }
 
 export async function loadLiveMatch(id: string, includeReport: boolean) {
-  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) return null;
+  if (!isUuid(id)) return null;
   const supabase = await getSupabaseServerClient();
   if (!supabase) return null;
 
   // Adil oyun: üye görünümü seed'i hiç vermez, sonucu yayın bitince verir. Üyelik de burada doğrulanır.
   const { data: fixture, error } = await supabase.from("member_fixtures")
-    .select("id, kickoff_at, home_club_id, away_club_id, result, league_id, round, season")
+    .select("id, kickoff_at, home_club_id, away_club_id, result, league_id, round, season, kind")
     .eq("id", id).maybeSingle();
   if (error) throw error;
   if (!fixture) return null;
@@ -90,14 +91,17 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
   };
 
   let importance: ImportanceContext = {};
-  if (fixture.round > 0 && (broadcast || result)) {
+  if (fixture.kind === "league" && (broadcast || result)) {
     const [league, previous] = await Promise.all([
-      supabase.from("leagues").select("tier").eq("id", fixture.league_id).single(),
+      supabase.from("leagues").select("tier, world_id").eq("id", fixture.league_id).single(),
       supabase.from("member_fixtures").select("id, league_id, season, round, kickoff_at, home_club_id, away_club_id, result")
-        .eq("league_id", fixture.league_id).eq("season", fixture.season).gt("round", 0).lt("round", fixture.round),
+        .eq("league_id", fixture.league_id).eq("season", fixture.season).eq("kind", "league").lt("round", fixture.round),
     ]);
     if (league.error) throw league.error;
     if (previous.error) throw previous.error;
+    const lower = await supabase.from("leagues").select("id", { count: "exact", head: true })
+      .eq("world_id", league.data.world_id).eq("tier", league.data.tier + 1).eq("active", true);
+    if (lower.error) throw lower.error;
     const ids = [...new Set([...clubIds, ...previous.data.flatMap((row) => [row.home_club_id, row.away_club_id])])].sort();
     const rows = calculateStandings(ids, previous.data.map(toFixture));
     const [homeRow, awayRow] = clubIds.map((clubId) => rows.find((row) => row.clubId === clubId)!);
@@ -105,7 +109,7 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
     const relegationLine = rows.at(-4);
     const inRace = [homeRow, awayRow].some((row) =>
       (league.data.tier === 1 && leader && leader.points - row.points <= 6)
-      || (league.data.tier < 3 && relegationLine && Math.abs(relegationLine.points - row.points) <= 6),
+      || (Boolean(lower.count) && relegationLine && Math.abs(relegationLine.points - row.points) <= 6),
     );
     importance = {
       round: fixture.round, inTitleOrRelegationRace: inRace,
@@ -115,11 +119,12 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
 
   if (broadcast) {
     const playback = buildLivePlayback(broadcast, { matchId: id, ...teams });
-    if (includeReport && broadcast.finished && !result) {
+    if ((includeReport || fixture.kind === "cup") && broadcast.finished && !result) {
       const saved = await supabase.from("member_fixtures").select("result").eq("id", id).single();
       if (saved.error) throw saved.error;
       result = saved.data.result;
     }
+    if (broadcast.finished && result) restoreFinishedExtraTime(playback, result);
     playback.script.extendedHighlights = extendedHighlights(playback.script, importance, Date.parse(broadcast.now) - playback.startAt);
     return {
       kind: "open" as const, script: playback.script, isDemo: false, kickoffMs: playback.startAt, serverNowMs: Date.parse(broadcast.now),
@@ -144,7 +149,11 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
         ? [action.target] : [],
     ));
     prepared.script.players = prepared.script.players.filter((player) => !hiddenSubstitutes.has(player.id));
-    prepared.script.actions = prepared.script.actions.filter((action) => action.t + action.duration <= publishedThrough);
+    prepared.script.actions = prepared.script.actions.filter((action) => {
+      const revealAt = action.kind === "extra_time" || action.kind.startsWith("shootout_")
+        ? action.t : action.t + action.duration;
+      return revealAt <= publishedThrough;
+    });
     prepared.script.extendedHighlights = extendedHighlights(prepared.script, importance, publishedThrough);
   }
   return { kind: "open" as const, ...prepared, kickoffMs, serverNowMs, report, hasResult: complete };

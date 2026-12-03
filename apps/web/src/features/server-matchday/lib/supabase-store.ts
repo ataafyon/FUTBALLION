@@ -34,6 +34,13 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       if (fixtureId && error?.code === "PGRST202") return null;
       if (error) throw error;
       if (!data) return null;
+      // Kupa turları 1–4. haftalarla çakışır; maç türü yalnızca o haftalarda okunur.
+      let knockout = false;
+      if (data.round >= 1 && data.round <= 4) {
+        const kind = await client.from("fixtures").select("kind").eq("id", data.id).single();
+        if (kind.error) throw kind.error;
+        knockout = (kind.data as { kind: string }).kind === "cup";
+      }
       return {
         id: data.id, leagueId: data.league_id, season: data.season, round: data.round,
         kickoffAt: data.kickoff_at, homeClubId: data.home_club_id, awayClubId: data.away_club_id,
@@ -44,6 +51,7 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         awayChange: data.away_change ?? undefined,
         // Dostluk maçları fikstürde 0. haftadır (#474).
         friendly: data.round === 0,
+        knockout,
       };
     },
     async train(cutoff) {

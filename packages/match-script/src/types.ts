@@ -38,6 +38,10 @@ export type ActionKind =
   | "injury" // sakatlık (actor yerde kalır)
   | "substitution" // oyuncu değişikliği (actor çıkan, target giren)
   | "half_time"
+  | "extra_time"
+  | "shootout_start"
+  | "shootout_kick"
+  | "shootout_result"
   | "full_time";
 
 export interface TeamInfo {
@@ -98,6 +102,7 @@ export interface ScriptAction {
   minute: number;
   kind: ActionKind;
   highlight: boolean;
+  shootout?: { scored: boolean; home: number; away: number; playerName: string };
   side: Side | null;
   /** Eylemi yapan oyuncu (ScriptPlayer.id). */
   actor?: string;

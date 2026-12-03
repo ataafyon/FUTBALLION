@@ -3,6 +3,7 @@ import { completeFacilityUpgrades } from "../../../../features/server-matchday/l
 import { isAuthorizedCronRequest } from "../../../../features/server-matchday/lib/cron-auth";
 import { runMatchday } from "../../../../features/server-matchday/lib/run";
 import { createMatchdayStore } from "../../../../features/server-matchday/lib/supabase-store";
+import { createSeasonStore, runSeasonRollover } from "../../../../features/server-matchday/lib/season-cron";
 import { runTransferCron } from "../../../../features/server-matchday/lib/transfer-cron";
 import { runDueYouthTrainings } from "../../../../features/server-youth/lib/run";
 
@@ -32,6 +33,10 @@ export async function GET(request: Request) {
       return Response.json(youth ? { played, youth } : { played });
     } finally {
       await runTransferCron(client);
+      // Sezon geçişi maç gününü durdurmaz; hata kaydedilir, sonraki dakikada yeniden denenir.
+      await runSeasonRollover(createSeasonStore(client), new Date()).catch((error: unknown) => {
+        console.error("Sezon geçişi yapılamadı.", error);
+      });
     }
   } catch (error) {
     console.error("Maç günü işlemi tamamlanamadı.", error);

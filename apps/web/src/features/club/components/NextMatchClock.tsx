@@ -34,7 +34,7 @@ export function NextMatchClock({ id, kickoffAt, label, serverNowMs }: {
         <p className="font-display text-sm font-bold italic">{label}</p>
         <time dateTime={kickoffAt} className="flex flex-col items-center">
           {!today && <span className="font-display text-sm font-bold italic text-brand-silver">{dayFormat.format(kickoff)}</span>}
-          <span className="rounded-xl border border-white/15 bg-black/60 px-3 py-1 font-display text-3xl font-extrabold tabular-nums text-white shadow-lg sm:px-6 sm:text-5xl">
+          <span className="rounded-xl border border-brand-silver/15 bg-brand-charcoal/60 px-3 py-1 font-display text-3xl font-extrabold tabular-nums text-brand-silver shadow-lg sm:px-6 sm:text-5xl">
             {timeFormat.format(kickoff)}
           </span>
         </time>

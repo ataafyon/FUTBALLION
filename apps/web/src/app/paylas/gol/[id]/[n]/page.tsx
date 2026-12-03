@@ -2,6 +2,9 @@ import { notFound } from "next/navigation";
 import { SharedMatch, shareMetadata } from "../../../SharedMatch";
 import { goalOrdinal, loadSharedMatch } from "../../../shared-match";
 
+// HTTP 404 için yanıt, yayın denetimi tamamlanana kadar bekler.
+export const instant = false;
+
 type Props = { params: Promise<{ id: string; n: string }> };
 
 async function requireMatch({ params }: Props, withClip = false) {

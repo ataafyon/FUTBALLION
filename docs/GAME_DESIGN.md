@@ -6,7 +6,7 @@
 ## Özet
 Oyunda gerçek takım ve gerçek oyuncu yoktur. Her menajer **kendi kulübünü sıfırdan kurar**: kulüp adı, logo ve **tüm özellikleri 50/100 olan 25 oyuncu**. Böylece herkes tamamen eşit başlar. Fark; yönetim, taktik, antrenman, tesisler ve transferlerle oluşur.
 
-Menajerler bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Her takım iki günlük lig turunda bir maç oynar. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
+Menajerler bir **dünya**ya katılır. Dünya tek ligle (16 kulüp) başlar. Menajer sayısı arttıkça yönetici dünya ayarlarından alt lig ekler; eklenen lig 16 bot kulüple kurulur ve sezon arasında açılır. Tek lig varken düşme yoktur; birden fazla lig açıkken ilk 3 yükselir, son 3 düşer. Yeni menajer boş bot kulübü olan en alt açık lige girer. Yeni dünyanın ilk maçları dünya kurulduktan 2 gün sonra oynanır. Her açık lig her sezon 16 takımlı bir eleme kupası oynar; kura ligin 3. haftası oynandıktan sonra çekilir: son 16, çeyrek final, yarı final ve final lig arası günlerde, tarafsız sahada oynanır. Berabere biten maçta 30 dakika uzatma, yine berabereyse penaltı atışları yapılır. Kupa maçının bilet geliri lig maçının 2 katıdır ve iki takıma yarı yarıya bölünür. Şampiyon kupayı kulüp profiline ekler; ödüller her ligde aynıdır: şampiyon 150.000, finalist 90.000, yarı finalde elenen iki takım 50.000'er Aslan. Her takım iki günlük lig turunda bir maç oynar. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
 
 ## 0. Oyunun amacı: adil rekabet — Kesin (en önemli kural)
 Herkes **tamamen eşit** başlar ve **sadece verdiği kararlarla** (kadro, taktik, antrenman, tesis, transfer, bütçe) rekabet eder.
@@ -130,7 +130,7 @@ Yaş seçimi stratejiktir. Ayrıntılar [karar 0009'da](decisions/0009-enerji-ve
 - Enerji 40'ın altında risk artar ve 20'de yaklaşık iki katına çıkar. Yaş riski 17–21 için %10 azaltır, 30 ve üzeri için %15 artırır. 30 ve üzerindeki oyuncular %15 daha az kart görür.
 - Maçta sakatlık olabilir; sakat oyuncu belli sayıda maç oynayamaz.
 - **Fizik tedavi kliniği** seviyesi iyileşme süresini kısaltır.
-- Sarı ve kırmızı kart var. Öneri: kırmızı kart 1 maç ceza; 5 sarı kart 1 maç ceza.
+- Sarı ve kırmızı kart var. Direkt kırmızı kart 2 maç ceza; ikinci sarıdan gelen kırmızı 1 maç ceza; 5 sarı kart 1 maç ceza.
 
 ## 9. Taktik — Kesin: detaylı (adım adım)
 1. **Temel:** diziliş (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2…), ilk 11 ve yedekler.

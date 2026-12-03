@@ -2,7 +2,6 @@ import {
   CLUBS_PER_LEAGUE,
   FACILITY_MIN_LEVEL,
   FACILITY_TYPES,
-  LEAGUES_PER_WORLD,
   PLAYER_MAX_AGE,
   PLAYER_MIN_AGE,
   roleLine,
@@ -34,6 +33,10 @@ interface WorldBotsOptions {
   leagueIds: readonly string[];
   seed: number;
   startingBudget: number;
+  /** Dünyada zaten kullanılan kulüp adları (sonradan eklenen lig için). */
+  usedNames?: Iterable<string>;
+  /** Geçici kulüp kimliklerinin öneki; aynı dünyada eklenen her lig için farklı olmalı. */
+  idPrefix?: string;
 }
 
 const SHAPES: readonly CrestShape[] = ["shield", "round", "diamond", "hexagon", "classic"];
@@ -129,20 +132,20 @@ export function generateBotClub({
 }
 
 export function generateWorldBots({
-  worldId, leagueIds, seed, startingBudget,
+  worldId, leagueIds, seed, startingBudget, usedNames: existingNames = [], idPrefix = `${worldId}-bot`,
 }: WorldBotsOptions): { clubs: Club[]; players: Player[] } {
-  if (leagueIds.length !== LEAGUES_PER_WORLD) {
-    throw new Error(`Expected exactly ${LEAGUES_PER_WORLD} league IDs.`);
+  if (leagueIds.length === 0 || new Set(leagueIds).size !== leagueIds.length) {
+    throw new Error("Expected at least one distinct league ID.");
   }
 
   const rng = createRng(seed);
-  const usedNames = new Set<string>();
+  const usedNames = new Set<string>(existingNames);
   const clubs: Club[] = [];
   const players: Player[] = [];
   for (const leagueId of leagueIds) {
     for (let index = 0; index < CLUBS_PER_LEAGUE; index++) {
       const bot = generateBotClub({
-        id: `${worldId}-bot-${clubs.length + 1}`,
+        id: `${idPrefix}-${clubs.length + 1}`,
         worldId,
         leagueId,
         seed: Math.floor(rng() * 0x100000000),

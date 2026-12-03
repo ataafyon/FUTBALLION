@@ -41,6 +41,14 @@ describe("zoneFor", () => {
     expect(zoneFor(3, 16, 3)).toBe("promotion");
     expect(zoneFor(16, 16, 3)).toBe("none");
   });
+
+  it("tek lig varken düşme yok; en alt lig kaçıncı kademe olursa olsun düşmez", () => {
+    expect(zoneFor(1, 16, 1, 1)).toBe("champion");
+    expect(zoneFor(16, 16, 1, 1)).toBe("none");
+    expect(zoneFor(16, 16, 2, 2)).toBe("none");
+    expect(zoneFor(14, 16, 3, 5)).toBe("relegation");
+    expect(zoneFor(2, 16, 5, 5)).toBe("promotion");
+  });
 });
 
 describe("recentForm", () => {

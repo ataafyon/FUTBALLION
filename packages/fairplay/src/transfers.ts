@@ -18,7 +18,7 @@ export function suspiciousTransfers(
   transfers: readonly Transfer[],
   valuations: ReadonlyMap<string, number>,
 ): FairplayFlag[] {
-  const sorted = [...transfers].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
+  const sorted = [...transfers].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id, "en"));
   const flags: FairplayFlag[] = [];
 
   for (const transfer of sorted) {

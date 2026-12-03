@@ -18,7 +18,6 @@ const FORM_STYLE: Record<FormResult, { className: string; title: string }> = {
   M: { className: "border border-brand-silver/40 text-brand-silver/70", title: "Mağlubiyet" },
 };
 
-const TIER_NAME = { 1: "1. Lig", 2: "2. Lig", 3: "3. Lig" } as const;
 
 function FormBadges({ form }: { form: FormResult[] }) {
   if (form.length === 0) return <span className="text-brand-silver/50">–</span>;
@@ -30,7 +29,8 @@ function FormBadges({ form }: { form: FormResult[] }) {
           title={FORM_STYLE[r].title}
           className={`flex h-5 w-5 items-center justify-center rounded text-[0.625rem] font-bold ${FORM_STYLE[r].className}`}
         >
-          {r}
+          <span aria-hidden>{r}</span>
+          <span className="sr-only">{FORM_STYLE[r].title}</span>
         </span>
       ))}
     </span>
@@ -47,7 +47,7 @@ export function StandingsScreen({ clubs, table, tier, season, roundLabel }: Stan
         <div>
           <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Puan Durumu</h1>
           <p className="text-sm text-brand-silver">
-            {TIER_NAME[tier]} · Sezon {season} · {roundLabel}
+            {tier}. Lig · Sezon {season} · {roundLabel}
           </p>
         </div>
       </header>

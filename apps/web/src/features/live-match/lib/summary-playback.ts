@@ -10,6 +10,7 @@ export function summaryTimeline(script: MatchScript, mode: SummaryMode, {
   const clips = matchClips(script, mode).filter(({ end }) => end > from);
   const minute = (position: number) => {
     const { minute } = matchTimeAt(script, position);
+    if (script.actions.some((action) => action.kind === "extra_time")) return minute;
     return minute > 90 ? `90+${minute - 90}` : minute;
   };
 
