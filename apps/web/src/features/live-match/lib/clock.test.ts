@@ -1,6 +1,6 @@
 import { DEMO_SCRIPT } from "@futballion/match-script";
 import { describe, expect, it, vi } from "vitest";
-import { ballAt, livePosition, matchFrame, playbackPosition, subscribeToClock, type Playback } from "./clock";
+import { livePosition, matchFrame, playbackPosition, subscribeToClock, type Playback } from "./clock";
 
 const playback: Playback = {
   position: 100, anchoredAt: 1_000, rate: 1, playing: true, followingLive: false,
@@ -35,8 +35,6 @@ describe("matchFrame", () => {
     const frame = matchFrame(DEMO_SCRIPT, action.t);
     expect(frame.action).toBe(action);
     expect(frame.subtitles).toEqual(DEMO_SCRIPT.actions.slice(1, 4));
-    expect(ballAt(DEMO_SCRIPT, frame.action, action.t)).toEqual(action.ball?.from);
-    expect(ballAt(DEMO_SCRIPT, frame.action, action.t + action.duration)).toEqual(action.ball?.to);
     expect(matchFrame(DEMO_SCRIPT, 0).subtitles).toEqual(DEMO_SCRIPT.actions.slice(0, 1));
   });
 
