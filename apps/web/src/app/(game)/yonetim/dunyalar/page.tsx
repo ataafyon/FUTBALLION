@@ -32,6 +32,8 @@ type WorldRow = {
   leagues: { id: string; tier: number; name: string; active: boolean; clubs: { manager_id: string | null }[] }[];
 };
 
+export const metadata = { title: "Dünya ayarları" };
+
 export default async function WorldSettingsPage() {
   if (!(await getAdminClient())) notFound();
 
