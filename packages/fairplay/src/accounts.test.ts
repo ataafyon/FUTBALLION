@@ -7,6 +7,16 @@ const session = (accountId: string, worldId: string, overrides: Partial<AccountS
 });
 
 describe("suspiciousAccounts dünya ayrımı", () => {
+  it("hesapları giriş sırasından bağımsız olarak hep aynı sırada verir", () => {
+    const sessions = [
+      session("b", "w1", { deviceHash: "d" }),
+      session("a", "w1", { deviceHash: "d" }),
+    ];
+    const flags = suspiciousAccounts(sessions);
+    expect(flags.map(({ clubIds }) => clubIds)).toEqual([["w1-a", "w1-b"]]);
+    expect(suspiciousAccounts([...sessions].reverse())).toEqual(flags);
+  });
+
   it("bir dünyadaki cihaz uyarısı, başka dünyadaki ağ uyarısını gizlemez", () => {
     const flags = suspiciousAccounts([
       session("a", "w1", { deviceHash: "d", ipHash: "net1" }),
