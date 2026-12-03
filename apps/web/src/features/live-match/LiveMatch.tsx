@@ -14,6 +14,8 @@ import { matchFrame } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
 import { MatchPitch } from "./MatchPitch";
 import { scoreboardText } from "../match-3d/stadium/scoreboard/text";
+import { ShareMatchButton } from "../match-report/components/ShareMatchButton";
+import { matchUuid } from "../match-report/lib/share-path";
 import { useMatchClock } from "./useMatchClock";
 
 import { useViewingMode, ViewingModeControl } from "./ViewingModeControl";
@@ -25,15 +27,17 @@ const Scene3D = dynamic(() => import("./MatchScene3D"), {
 const button = "rounded-lg border border-brand-green bg-brand-deep px-2.5 py-1.5 text-sm font-bold enabled:hover:border-brand-lime focus-visible:outline-2 focus-visible:outline-brand-lime disabled:opacity-50";
 const selected = "border-brand-lime text-brand-lime";
 
-export function LiveMatch({ script: source, startAt, kickoffAt = startAt, serverNow, reportHref, liveIsGrowing = false }: {
+export function LiveMatch({ script: source, startAt, kickoffAt = startAt, serverNow, reportHref, liveIsGrowing = false, clip = false }: {
   script: ZonedScript;
   startAt?: number;
   kickoffAt?: number;
   serverNow?: number;
   reportHref?: string;
   liveIsGrowing?: boolean;
+  clip?: boolean;
 }) {
-  const [viewingMode, setViewingMode] = useViewingMode();
+  const [preferredMode, setViewingMode] = useViewingMode();
+  const viewingMode = clip ? "full" : preferredMode;
   const script = useMemo(() => {
     const base = source.matchId === "demo" ? placeDemoLineups(source) : source;
     if (viewingMode !== "full" || !base.extendedHighlights?.length) return base;
@@ -43,12 +47,14 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
   }, [source, viewingMode]);
   const [cameraPreference, setCameraPreference] = useCameraPreference();
   const { mode, autoGoal, goalEnd, behindPlayer, goalReplays = true } = cameraPreference;
-  const clock = useMatchClock(script, { startAt, serverNow, goalReplays, liveIsGrowing, mode: viewingMode, extendedHighlights: source.extendedHighlights });
+  const clock = useMatchClock(script, { startAt, serverNow, goalReplays: !clip && goalReplays, liveIsGrowing, mode: viewingMode, extendedHighlights: source.extendedHighlights });
   const elapsedMs = clock.waiting ? -1 : clock.position;
   const pausedPosition = clock.playing && !clock.waiting ? undefined : elapsedMs;
   const replaying = !!clock.replayGoal;
   const frame = matchFrame(script, elapsedMs);
   const display = scoreboardText(frame);
+  const shareable = !clip && startAt !== undefined && matchUuid.test(script.matchId);
+  const goals = shareable ? script.actions.filter((action) => action.kind === "goal") : [];
   const quality = useQualityPreference();
   const using3D = quality.preference !== "2d";
   const [showPhoneHint, setShowPhoneHint] = useState(true);
@@ -136,14 +142,14 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
         {reportHref && clock.limit >= script.durationMs && (
           <Link href={reportHref} prefetch={false} className={button}>Maç raporu</Link>
         )}
-        <ViewingModeControl mode={viewingMode} onChange={setViewingMode} />
+        {!clip && <ViewingModeControl mode={viewingMode} onChange={setViewingMode} />}
         <details className="relative z-40">
           <summary className={button + " cursor-pointer"}>Yayın ayarları</summary>
           <div className="absolute bottom-full right-0 mb-2 grid w-64 max-w-[80vw] gap-2 rounded-lg border border-brand-green bg-brand-charcoal p-2">
             <QualitySettings preference={quality.preference} onChange={quality.setPreference} />
-            <button type="button" className={button} aria-pressed={viewingMode === "goals" || goalReplays} disabled={viewingMode === "goals"} onClick={() => setCameraPreference({ goalReplays: !goalReplays })}>
+            {!clip && <button type="button" className={button} aria-pressed={viewingMode === "goals" || goalReplays} disabled={viewingMode === "goals"} onClick={() => setCameraPreference({ goalReplays: !goalReplays })}>
               Gol tekrarları: {viewingMode === "goals" || goalReplays ? "Açık" : "Kapalı"}
-            </button>
+            </button>}
             {using3D && <CameraModeSelector mode={mode} onChange={(mode) => setCameraPreference({ mode })} />}
             {using3D && mode === "cinematic" && (
               <label className="flex items-center gap-2 font-display">
@@ -180,7 +186,17 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
         </details>
         <FullscreenButton className="relative z-40" />
       </div>
-      <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
+      {goals.some((goal) => goal.t + goal.duration <= clock.limit) && (
+        <ul aria-label="Goller" className="divide-y divide-brand-green rounded-lg bg-brand-deep/40 px-2 text-sm">
+          {goals.map((goal, index) => goal.t + goal.duration <= clock.limit && (
+            <li key={goal.id} className="flex flex-wrap items-center justify-between gap-2 py-1">
+              <span>{goal.minute} dk {script.players.find((player) => player.id === goal.actor)?.name ?? "Gol"}</span>
+              <ShareMatchButton matchId={script.matchId} goal={index + 1} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {!clip && <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />}
     </section>
   );
 }
