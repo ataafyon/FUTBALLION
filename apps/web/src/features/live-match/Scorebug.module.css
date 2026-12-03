@@ -1,0 +1,27 @@
+/* Gol bandı: kısa giriş, 3 sn sonunda çıkış. Hareket azaltma tercihinde animasyon yok. */
+@keyframes goal-band {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0.75rem);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 0.25rem);
+  }
+}
+
+.goalBand {
+  transform: translateX(-50%);
+  animation: goal-band 3s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goalBand {
+    animation: none;
+  }
+}

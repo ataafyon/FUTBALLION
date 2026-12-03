@@ -18,7 +18,7 @@ import { colorsFor, createCharacter } from "../match-3d/character/factory";
 import { stadiumQuality, type RenderQuality, type QualityPreference } from "../match-3d/quality/quality";
 import { stadiumConfigFor, type StadiumConfig } from "../match-3d/stadium/config";
 import { StadiumSettings, useStadiumSettings } from "../match-3d/stadium/StadiumSettings";
-import { CENTER, MIDFIELD } from "../match-3d/scene/geometry";
+import { CENTER, MIDFIELD, pitchOrigin } from "../match-3d/scene/geometry";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { frameStadium } from "../match-3d/scene/stadium-framing";
 import { PitchScene } from "../match-3d/scene/PitchScene";
@@ -26,6 +26,7 @@ import { showNetImpact } from "../match-3d/stadium/goal/GoalNet";
 import type { CrowdDensity } from "../match-3d/stadium/stands/layout";
 import { crowdCues, crowdReactionAt } from "../match-3d/stadium/stands/reaction";
 import { createFrameQuality, sampleFrame } from "./lib/frame-quality";
+import { DEFAULT_LABEL_MODE, LABEL_HEIGHT, LABEL_WIDTH, LABEL_ROW, labelText, nearestHolder, placeLabel, selectLabels, type LabelMode } from "./lib/labels";
 import { BALL_RADIUS, ballRelease, ballShadowAt, officialAnimation, playerAnimationFrame, playerFacing, playerLift, prepareGoalStaging, stagedBallAt, stagedBallSpin, stagedGoalAt } from "./lib/staging";
 
 type PlaybackProps = {
@@ -34,6 +35,7 @@ type PlaybackProps = {
   readCameraFrame?: () => ReplayFrame;
   pausedPosition?: number;
   cameraPreference: CameraPreference;
+  labelMode?: LabelMode;
 };
 
 type Props = PlaybackProps & {
@@ -213,7 +215,8 @@ function ballTextures(panelColor: string) {
   return { map, spot: new CanvasTexture(spot) };
 }
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, readCameraFrame, pausedPosition, cameraPreference, panelColor, quality }: PlaybackProps & {
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, readCameraFrame, pausedPosition, cameraPreference, labelMode = DEFAULT_LABEL_MODE, panelColor, quality, labelTags }: PlaybackProps & {
+  labelTags: RefObject<(HTMLDivElement | null)[]>;
   panelColor: string;
   quality: RenderQuality;
 }) {
@@ -276,6 +279,10 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, read
     return benchActor(seat, kits[side].color, script[side].secondaryColor);
   })], [script, kits]);
   const placements = useRef<CharacterPlacement[]>([]);
+  // Top sahibi halkası ve oyuncu etiketleri (GÖR-24). React'e her karede yazılmaz; doğrudan güncellenir.
+  const shownLabels = useRef<string[]>([]);
+  const labelPoint = useMemo(() => new Vector3(), []);
+  const ringRef = useRef<Mesh>(null);
   const frame = useRef<{
     script?: MatchScript;
     position: number;
@@ -288,11 +295,12 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, read
     ball?: ReturnType<typeof stagedBallAt>;
     direction: { x: number; y: number };
     context: CameraContext;
+    labelMode?: LabelMode;
   }>({ position: NaN, direction: { x: 0, y: 0 }, context: {} });
 
   useLayoutEffect(() => {
     invalidate();
-  }, [invalidate, script, pausedPosition, cameraPreference]);
+  }, [invalidate, script, pausedPosition, cameraPreference, labelMode]);
 
   useFrame(({ camera, size, gl, invalidate }, delta) => {
     const playback = pausedPosition === undefined ? readCameraFrame?.() : undefined;
@@ -301,10 +309,11 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, read
     const cameraMode = replayGoal ? "cinematic" : mode;
     const current = frame.current;
     const newScript = current.script !== script;
-    const changed = newScript || position !== current.position || officials.current?.figures[0]?.mesh.visible === false;
+    const changed = newScript || position !== current.position || current.labelMode !== labelMode || officials.current?.figures[0]?.mesh.visible === false;
     if (changed) {
       current.script = script;
       current.position = position;
+      current.labelMode = labelMode;
       const action = actionAt(script, position);
       if (newScript || action !== current.action) {
         current.action = action;
@@ -385,6 +394,22 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, read
         };
       });
       placements.current.length = actors.length;
+
+      // Kimin etiketi görünecek: aktör ve top sahibi; önemli anlarda şutçu ve kaleci.
+      const holder = nearestHolder(ball, motion.players);
+      const activeAction = action && time < action.t + action.duration ? action : undefined;
+      shownLabels.current = selectLabels(script, activeAction, holder, labelMode);
+      const ring = ringRef.current;
+      const highlighted = holder ?? activeAction?.actor;
+      const holderLocation = highlighted ? motion.players[highlighted] : undefined;
+      if (ring) {
+        ring.visible = Boolean(holderLocation);
+        if (holderLocation) {
+          ring.position.set(holderLocation.x, 0.03, holderLocation.y);
+          const side = script.players.find(({ id }) => id === highlighted)?.side;
+          (ring.material as MeshBasicMaterial).color.set(side ? kits[side].color : panelColor);
+        }
+      }
     }
     if (!current.ball) return;
     const aspect = Math.max(1, size.width) / Math.max(1, size.height);
@@ -422,6 +447,27 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, read
       nextCamera.updateProjectionMatrix();
       nextCamera.updateMatrixWorld();
     }
+    if (labelMode !== "off") {
+      const boxes: { x: number; y: number }[] = [];
+      script.players.forEach((player, index) => {
+        const tag = labelTags.current[index];
+        if (!tag) return;
+        const placement = placements.current[index];
+        if (!placement || !shownLabels.current.includes(player.id)) {
+          tag.style.visibility = "hidden";
+          return;
+        }
+        labelPoint.set(placement.x + pitchOrigin[0], placement.y + LABEL_HEIGHT, placement.z + pitchOrigin[2]).project(nextCamera);
+        if (labelPoint.z < -1 || labelPoint.z > 1 || Math.abs(labelPoint.x) > 1 || Math.abs(labelPoint.y) > 1) {
+          tag.style.visibility = "hidden";
+          return;
+        }
+        const box = placeLabel({ x: (labelPoint.x + 1) * size.width / 2, y: (1 - labelPoint.y) * size.height / 2 }, size, boxes);
+        boxes.push(box);
+        tag.style.transform = "translate(" + box.x + "px, " + box.y + "px)";
+        tag.style.visibility = "visible";
+      });
+    }
     if (camera !== nextCamera) set({ camera: nextCamera });
     gl.domElement.dataset.cameraCut = current.camera.cut ?? "";
     gl.domElement.dataset.stadiumDrawCalls = String(gl.info.render.calls);
@@ -446,6 +492,11 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, read
         <planeGeometry args={[0.95, 0.95]} />
         <meshBasicMaterial ref={shadowMaterial} map={textures.spot} transparent depthWrite={false} />
       </mesh>
+      {/* Top sahibinin ayağının altında takım renginde ince halka. */}
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={1}>
+        <ringGeometry args={[0.55, 0.75, lowQuality ? 16 : 32]} />
+        <meshBasicMaterial transparent opacity={0.9} depthWrite={false} />
+      </mesh>
     </>
   );
 });
@@ -454,7 +505,8 @@ const densityLabels = {
   empty: "Boş", sparse: "Az", medium: "Orta", high: "Yüksek", full: "Tam dolu",
 } satisfies Record<CrowdDensity, string>;
 
-export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, stadium, showRenderStats, ...props }: Props) {
+export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, stadium, showRenderStats, labelMode = DEFAULT_LABEL_MODE, ...props }: Props) {
+  const labelTags = useRef<(HTMLDivElement | null)[]>([]);
   const [density, setDensity] = useState<CrowdDensity>("high");
   const { matchId, home, away } = props.script;
   const config = useMemo(() => stadium ?? stadiumConfigFor({ matchId, kickoffAt }, home), [stadium, matchId, kickoffAt, home]);
@@ -476,13 +528,24 @@ export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, sc
             <>
               <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined}
                 quality={quality} showRenderStats={showRenderStats} />
-              <PlayersAndBall {...props} panelColor={colors.charcoal} quality={quality} />
+              <PlayersAndBall {...props} labelMode={labelMode} labelTags={labelTags} panelColor={colors.charcoal} quality={quality} />
             </>
           )}
         </PitchScene>
       </StadiumSettings.Provider>
+      {labelMode !== "off" && (
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {props.script.players.map((player, index) => (
+            <div key={player.id} ref={(tag) => { labelTags.current[index] = tag; }} data-player-label={player.id}
+              style={{ visibility: "hidden", width: LABEL_WIDTH, height: LABEL_ROW - 2 }}
+              className="absolute left-0 top-0 truncate rounded bg-brand-charcoal/85 px-1 text-center font-display text-[11px] font-bold leading-4 text-brand-silver">
+              {labelText(player)}
+            </div>
+          ))}
+        </div>
+      )}
       {!stadium && <select aria-label="Seyirci yoğunluğu" value={density}
-        className="absolute bottom-2 right-2 min-h-11 rounded bg-brand-charcoal/90 px-2 font-display text-sm text-brand-silver"
+        className="absolute bottom-2 right-2 z-20 min-h-11 rounded bg-brand-charcoal/90 px-2 font-display text-sm text-brand-silver"
         onChange={(event) => setDensity(event.currentTarget.value as CrowdDensity)}>
         {Object.entries(densityLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>}
