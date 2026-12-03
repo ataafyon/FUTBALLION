@@ -1,101 +1,101 @@
-import { AUCTION_DURATION_HOURS, SQUAD_MIN_IN_SEASON, type Player } from "@futballion/shared";
-import { blockedAmount, placeBid, resolveAuction, timeLeftMs, type Auction } from "@futballion/transfer";
-import { generateBotClub } from "@futballion/worldgen";
+import { ratingFromAttributes } from "@futballion/engine";
+import { defaultRoleForPosition, POSITIONS, ROLES, roleLine, type Player } from "@futballion/shared";
 
-export interface Listing {
-  auction: Auction;
-  player: Player;
+export type PlayerRow = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  position: string;
+  role?: string | null;
+  age: number;
+  shirt_number: number;
+  attributes: Player["attributes"];
+};
+
+type BidRow = { club_id: string; amount: number };
+export type AuctionRow = {
+  id: string;
+  player_id: string;
+  player: PlayerRow | null;
+  seller_club_id: string;
+  start_price: number;
+  ends_at: string;
+  status: "open" | "sold" | "unsold";
+  leading: BidRow[];
+  own?: { amount: number }[];
+};
+
+function toPlayer(row: PlayerRow) {
+  const position = POSITIONS.find((value) => value === row.position);
+  if (!position) throw new Error("Oyuncunun mevkisi geçersiz.");
+  // Pazarda oyuncunun asıl rolü görünür (Stoper, Sol bek…); eski kayıtlarda mevkinin varsayılan rolü.
+  const role = ROLES.find((value) => value === row.role && roleLine(value) === position) ?? defaultRoleForPosition(position);
+  return {
+    id: row.id,
+    name: `${row.first_name} ${row.last_name}`,
+    position,
+    role,
+    age: row.age,
+    shirtNumber: row.shirt_number,
+    rating: ratingFromAttributes(position, row.attributes),
+  };
 }
 
-const HOUR = 3_600_000;
-const DEMO_BUDGET = 1_000_000;
+export function toMarket(club: { id: string; budget: number }, auctions: AuctionRow[], squad: PlayerRow[], serverNow: number) {
+  const open = auctions.filter(({ status }) => status === "open");
+  const listed = new Set(open.map(({ player_id }) => player_id));
+  const blocked = open.reduce((sum, { leading: [bid] }) => sum + (bid?.club_id === club.id ? bid.amount : 0), 0);
 
-export function demoMarket(now: Date): Listing[] {
-  return Array.from({ length: 12 }, (_, index) => {
-    const { players } = generateBotClub({
-      id: `transfer-bot-${index}`, worldId: "demo", leagueId: "demo-lig",
-      seed: index + 39, startingBudget: DEMO_BUDGET,
-    });
-    const player = players[[0, 3, 11, 19][index % 4] + Math.floor(index / 4)];
-    return {
-      player,
-      auction: {
-        id: player.id, playerId: player.id, sellerClubId: player.clubId,
-        startPrice: 35_000 + ((index * 7) % 12) * 10_000,
-        endsAt: new Date(now.getTime() + (index + 1) * 2 * HOUR).toISOString(),
-        bids: [],
-      },
-    };
-  });
+  const listings = auctions.flatMap((row) => row.player ? [{
+    id: row.id,
+    player: toPlayer(row.player),
+    mine: row.seller_club_id === club.id,
+    startPrice: row.start_price,
+    endsAt: Date.parse(row.ends_at),
+    status: row.status,
+    highest: row.leading[0]?.amount,
+    myBid: row.own?.[0]?.amount,
+    ahead: row.leading[0]?.club_id === club.id,
+  }] : []);
+
+  return {
+    budget: club.budget,
+    blocked,
+    available: club.budget - blocked,
+    serverNow,
+    players: squad.filter(({ id }) => !listed.has(id)).map(toPlayer),
+    market: listings.filter(({ status, mine }) => status === "open" && !mine),
+    own: listings.filter(({ status, mine }) => status === "open" && mine),
+    bids: listings.filter(({ status, myBid }) => status === "open" && myBid !== undefined),
+    recent: listings.filter(({ status }) => status !== "open"),
+  };
 }
 
-export function highestPrice(auction: Auction) {
-  return auction.bids.reduce((price, bid) => Math.max(price, bid.amount), 0);
+export type TransferMarket = ReturnType<typeof toMarket>;
+export type Listing = TransferMarket["market"][number];
+
+const aslan = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
+export function formatAslan(amount: number) {
+  return `${aslan.format(amount)} AS`;
 }
 
-export function openListings(listings: Listing[], now: Date) {
-  return listings.filter(({ auction }) => timeLeftMs(auction, now) > 0);
+export function timeRemaining(endsAt: number, now: number) {
+  const seconds = Math.ceil((endsAt - now) / 1000);
+  if (seconds <= 0) return "Süre doldu";
+  return `${Math.floor(seconds / 3600)} sa ${Math.floor(seconds / 60) % 60} dk ${seconds % 60} sn`;
 }
 
 export function filterListings(listings: Listing[], filters: {
   position: string; minAge: string; maxAge: string; minPrice: string; maxPrice: string; sort: string;
 }) {
-  return listings.filter(({ player, auction }) => {
-    const price = highestPrice(auction) || auction.startPrice;
-    return (!filters.position || player.position === filters.position)
+  return listings.filter(({ player, highest, startPrice }) => {
+    const price = highest ?? startPrice;
+    return (!filters.position || player.position === filters.position || player.role === filters.position)
       && (!filters.minAge || player.age >= Number(filters.minAge))
       && (!filters.maxAge || player.age <= Number(filters.maxAge))
       && (!filters.minPrice || price >= Number(filters.minPrice))
       && (!filters.maxPrice || price <= Number(filters.maxPrice));
   }).sort((a, b) => filters.sort === "price"
-    ? (highestPrice(a.auction) || a.auction.startPrice) - (highestPrice(b.auction) || b.auction.startPrice)
-    : Date.parse(a.auction.endsAt) - Date.parse(b.auction.endsAt));
-}
-
-export function account(clubId: string, players: Player[], listings: Listing[], now: Date) {
-  let budget = DEMO_BUDGET;
-  let roster = [...players];
-  const open = openListings(listings, now).map(({ auction }) => auction);
-  for (const { auction, player } of listings) {
-    const result = resolveAuction(auction, now);
-    if (result.status !== "sold") continue;
-    if (auction.sellerClubId === clubId) {
-      budget += result.winner.amount;
-      roster = roster.filter(({ id }) => id !== player.id);
-    }
-    if (result.winner.clubId === clubId) {
-      budget -= result.winner.amount;
-      roster.push({ ...player, clubId });
-    }
-  }
-  const blocked = blockedAmount(clubId, open);
-  const listed = new Set(open.filter((auction) => auction.sellerClubId === clubId).map((auction) => auction.playerId));
-  return { budget, roster, open, blocked, saleOptions: roster.filter(({ id }) => !listed.has(id)) };
-}
-
-export function submitBid(listing: Listing, clubId: string, amount: number, current: ReturnType<typeof account>, now: Date) {
-  const otherAuctions = current.open.filter(({ id }) => id !== listing.auction.id);
-  return placeBid(listing.auction, { clubId, amount, at: now.toISOString() }, {
-    now,
-    bidderBudget: current.budget - blockedAmount(clubId, otherAuctions),
-    bidderSquadSize: current.roster.length + otherAuctions.filter((auction) => blockedAmount(clubId, [auction]) > 0).length,
-  });
-}
-
-export function createListing(current: ReturnType<typeof account>, playerId: string, startPrice: number, now: Date) {
-  const player = current.saleOptions.find(({ id }) => id === playerId);
-  if (!player) return { error: "Satışa uygun bir oyuncu seçin." };
-  if (current.saleOptions.length <= SQUAD_MIN_IN_SEASON) {
-    return { error: `Kadroda en az ${SQUAD_MIN_IN_SEASON} oyuncu kalmalıdır.` };
-  }
-  if (!Number.isSafeInteger(startPrice) || startPrice <= 0) {
-    return { error: "Başlangıç fiyatı pozitif bir tam sayı olmalıdır." };
-  }
-  return { listing: {
-    player,
-    auction: {
-      id: `${player.id}-${now.getTime()}`, playerId, sellerClubId: player.clubId,
-      startPrice, endsAt: new Date(now.getTime() + AUCTION_DURATION_HOURS * HOUR).toISOString(), bids: [],
-    },
-  } };
+    ? (a.highest ?? a.startPrice) - (b.highest ?? b.startPrice)
+    : a.endsAt - b.endsAt);
 }

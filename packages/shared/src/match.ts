@@ -24,6 +24,13 @@ export interface MatchEvent {
   setPiece?: SetPieceType;
 }
 
+export interface PenaltyShootout {
+  home: number;
+  away: number;
+  /** Sırayla atılan penaltılar. */
+  kicks: { teamId: string; playerId: string; scored: boolean }[];
+}
+
 export interface MatchResult {
   homeTeamId: string;
   awayTeamId: string;
@@ -31,8 +38,13 @@ export interface MatchResult {
   awayGoals: number;
   events: MatchEvent[];
   playerMinutes?: Record<string, number>;
+  playerEnergy?: Record<string, number>;
   playerNames?: Record<string, string>;
   substitutes?: Record<string, { name: string; number?: number }>;
+  /** Eleme maçında 90 dakika berabere bittiyse 30 dakika uzatma oynandı. */
+  extraTime?: boolean;
+  /** Uzatma da berabere bittiyse penaltı atışları (homeGoals/awayGoals bunları içermez). */
+  shootout?: PenaltyShootout;
   lineups?: Partial<Record<"home" | "away", {
     formation: import("./tactic").Formation;
     playerIds: readonly (string | null)[];

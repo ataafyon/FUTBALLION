@@ -4,6 +4,6 @@ import { defineConfig } from "vitest/config";
 // varsayılan 5 sn sınırı aşılabiliyor. Oyunda performans sorunu değil (sunucu 2 günde bir 24 maç oynatır).
 export default defineConfig({
   test: {
-    testTimeout: 20_000,
+    testTimeout: 120_000,
   },
 });

@@ -105,3 +105,28 @@ export function labelHeights(points: readonly PitchPoint[]): number[] {
     return height;
   });
 }
+
+export const LABEL_WIDTH = 100;
+export const LABEL_ROW = 18;
+
+/** Etiketi sahada tutar ve dolu satırları atlar. */
+export function placeLabel(anchor: PitchPoint, viewport: { width: number; height: number }, occupied: readonly PitchPoint[]): PitchPoint {
+  const x = Math.round(Math.max(0, Math.min(viewport.width - LABEL_WIDTH, anchor.x - LABEL_WIDTH / 2)));
+  const bottom = Math.max(0, Math.floor(viewport.height) - LABEL_ROW);
+  const preferred = Math.round(Math.max(0, Math.min(bottom, anchor.y - LABEL_ROW)));
+  const free = (left: number, top: number) => occupied.every((other) =>
+    Math.abs(other.x - left) >= LABEL_WIDTH || Math.abs(other.y - top) >= LABEL_ROW);
+  if (free(x, preferred)) return { x, y: preferred };
+  for (let offset = 1; offset <= occupied.length; offset++) {
+    const above = preferred - offset * LABEL_ROW;
+    const below = preferred + offset * LABEL_ROW;
+    if (above >= 0 && free(x, above)) return { x, y: above };
+    if (below <= bottom && free(x, below)) return { x, y: below };
+  }
+  for (let left = 0; left <= viewport.width - LABEL_WIDTH; left += LABEL_WIDTH) {
+    for (let top = 0; top <= bottom; top += LABEL_ROW) {
+      if (free(left, top)) return { x: left, y: top };
+    }
+  }
+  return { x, y: preferred };
+}

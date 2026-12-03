@@ -65,6 +65,17 @@ describe("rateLimit", () => {
     ], now).ok).toBe(false);
   });
 
+  it("görünmez karakter eklenmiş aynı mesajı da tekrar sayar", () => {
+    expect(rateLimit([
+      { text: "selam", sentAt: now - 60_000 },
+      { text: "selam​", sentAt: now },
+    ], now)).toEqual({ ok: false, message: "Aynı mesajı art arda gönderemezsin." });
+    expect(rateLimit([
+      { text: "⁠gol ", sentAt: now - 60_000 },
+      { text: "gol﻿", sentAt: now },
+    ], now).ok).toBe(false);
+  });
+
   it("araya farklı bir mesaj girdiğinde tekrar göndermeye izin verir", () => {
     expect(rateLimit([...history.slice(0, 2), { text: "Bir", sentAt: now }], now).ok).toBe(true);
   });
@@ -76,6 +87,11 @@ describe("mentions", () => {
       "Işık",
       "Elif_7",
     ]);
+  });
+
+  it("İngilizce I ile yazılmış adları küçük i ile de bulur", () => {
+    expect(mentions("@ibrahim selam", ["Ibrahim"])).toEqual(["Ibrahim"]);
+    expect(mentions("@IBRAHIM ve @Işık", ["Işık", "Ibrahim"])).toEqual(["Ibrahim", "Işık"]);
   });
 
   it("e-postaları ve daha uzun etiketlerin başlangıcını eşleştirmez", () => {
@@ -95,5 +111,10 @@ describe("mentions", () => {
 describe("masum kelimeler", () => {
   it("şık kelimesini küfür saymaz", () => {
     expect(filterProfanity("Çok şık bir gol")).toBe("Çok şık bir gol");
+  });
+
+  it("sık ve şik kelimelerini küfür saymaz, gerçek küfrü yine gizler", () => {
+    expect(filterProfanity("Sık sık gol attık, SIK maç, şik pas")).toBe("Sık sık gol attık, SIK maç, şik pas");
+    expect(filterProfanity("sik git")).toBe("*** git");
   });
 });

@@ -1,7 +1,7 @@
 import { createRng } from "@futballion/engine";
 import { conditionRecoveryBonus, injuryRecoveryMultiplier, type FacilitiesState } from "@futballion/facilities";
 import { updateMoraleAfterMatch, type MatchMoraleContext } from "@futballion/morale";
-import { ATTRIBUTE_GROUPS, FACILITY_MIN_LEVEL, type AttributeGroup, type MatchResult } from "@futballion/shared";
+import { ATTRIBUTE_GROUPS, FACILITY_MIN_LEVEL, type AttributeGroup, type MatchEvent, type MatchResult } from "@futballion/shared";
 import { applyTraining, type TrainingOptions } from "@futballion/training";
 import { playRound, type LocalSeason } from "./index";
 import { buildMatchTeam } from "./lineup";
@@ -15,8 +15,23 @@ export interface WeeklyCycleOptions {
 const focuses = Object.keys(ATTRIBUTE_GROUPS) as AttributeGroup[];
 const defaultTraining = { focus: "physical", intensity: "medium" } as const;
 
+/**
+ * Maçta dakika kaydı (playerMinutes) yoksa oyuncunun sahada kaldığı süreyi olaylardan çıkarır.
+ * İlk 11: 0'dan çıkış dakikasına. Yedek: oyuna girdiği dakikadan çıkışına ya da 90'a.
+ */
+export function fallbackMinutes(playerId: string, started: boolean, events: readonly MatchEvent[]): number {
+  const start = started ? 0 : events.find((event) => event.type === "substitution" && event.replacementId === playerId)?.minute;
+  if (start === undefined) return 0;
+  const exits = events.filter((event) => event.playerId === playerId && event.minute >= start &&
+    (event.type === "substitution" || event.type === "red" || event.type === "injury"));
+  const end = exits.length > 0 ? Math.min(...exits.map((event) => event.minute)) : 90;
+  return Math.max(0, end - start);
+}
+
 export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraining, facilities, seed }: WeeklyCycleOptions): LocalSeason {
-  const played = playRound(season, season.nextRound);
+  const played = playRound(season, season.nextRound, (id) => conditionRecoveryBonus(
+    season.clubs.find((club) => club.id === id)?.isUser ? facilities?.fitnessCenter.level ?? FACILITY_MIN_LEVEL : FACILITY_MIN_LEVEL,
+  ));
   if (played === season) return season;
 
   const rng = createRng(seed);
@@ -45,13 +60,12 @@ export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraini
     };
     const clubFacilities = club.isUser ? facilities : undefined;
     const trainingGroundLevel = clubFacilities?.trainingGround.level ?? FACILITY_MIN_LEVEL;
-    const recovery = conditionRecoveryBonus(clubFacilities?.fitnessCenter.level ?? FACILITY_MIN_LEVEL);
     const injuryMultiplier = injuryRecoveryMultiplier(clubFacilities?.physioClinic.level ?? FACILITY_MIN_LEVEL);
 
     players[club.id] = squad.map((player) => {
       const playerEvents = events.filter((event) => event.playerId === player.id);
       const departure = playerEvents.find((event) => event.type === "red" || event.type === "injury");
-      const minutes = starters.has(player.id) ? departure?.minute ?? 90 : 0;
+      const minutes = match.playerMinutes?.[player.id] ?? fallbackMinutes(player.id, starters.has(player.id), events);
       const goals = playerEvents.filter((event) => event.type === "goal").length;
       const morale = updateMoraleAfterMatch(player, { played: minutes > 0, minutes, teamResult, goals, captainLeadership: 0 });
       const { attributes, condition, injuryRisk } = applyTraining(player, {
@@ -64,7 +78,7 @@ export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraini
         injury = { matchesRemaining: Math.max(1, Math.round(injury.matchesRemaining * injuryMultiplier)) };
       }
       if (!injury && trainingInjury) injury = { matchesRemaining: 1 };
-      return { ...player, attributes, condition: Math.min(100, condition + recovery), injury, morale };
+      return { ...player, attributes, condition, injury, morale };
     });
   }
   return { ...played, players };

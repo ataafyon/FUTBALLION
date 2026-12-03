@@ -5,6 +5,13 @@ const kickoff = Date.parse("2026-11-28T21:00:00+03:00");
 const duration = 90 * 60_000;
 
 describe("getMatchTiming", () => {
+  it("altı dakika önce kapalıdır ve tam beş dakika kala açılır", () => {
+    expect(getMatchTiming(kickoff, duration, kickoff - 6 * 60_000).phase).toBe("closed");
+    expect(getMatchTiming(kickoff, duration, kickoff - 5 * 60_000 - 1).phase).toBe("closed");
+    expect(getMatchTiming(kickoff, duration, kickoff - 5 * 60_000).phase).toBe("scheduled");
+    expect(getMatchTiming(kickoff, duration, kickoff - 4 * 60_000).phase).toBe("scheduled");
+  });
+
   it("İstanbul saatiyle 21.00 öncesinde geri sayım gösterir", () => {
     expect(getMatchTiming(kickoff, duration, Date.parse("2026-11-28T17:59:59Z"))).toEqual({
       phase: "scheduled", playbackMs: 0, countdownMs: 1000,
@@ -30,10 +37,9 @@ describe("getMatchTiming", () => {
 });
 
 describe("liveMatchHref", () => {
-  it("yalnızca oynanan maç için güvenli bir yol üretir", () => {
-    expect(liveMatchHref("a/b", kickoff, duration, kickoff - 1)).toBeNull();
-    expect(liveMatchHref("a/b", kickoff, duration, kickoff)).toBe("/mac/a%2Fb/canli");
-    expect(liveMatchHref("a/b", kickoff, duration, kickoff + duration - 1)).toBe("/mac/a%2Fb/canli");
-    expect(liveMatchHref("a/b", kickoff, duration, kickoff + duration)).toBeNull();
+  it("açılma anından itibaren ve sonuç varsa bağlantı üretir", () => {
+    expect(liveMatchHref("a/b", kickoff, kickoff - 5 * 60_000 - 1)).toBeNull();
+    expect(liveMatchHref("a/b", kickoff, kickoff - 5 * 60_000)).toBe("/mac/a%2Fb/canli");
+    expect(liveMatchHref("a/b", kickoff, kickoff + duration, true)).toBe("/mac/a%2Fb/canli");
   });
 });

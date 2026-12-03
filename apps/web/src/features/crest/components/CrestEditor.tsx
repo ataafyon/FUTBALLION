@@ -3,6 +3,7 @@
 import type { Crest, DesignedCrest } from "@futballion/shared";
 import { useState, type ReactNode } from "react";
 import {
+  COLOR_LABELS,
   CREST_COLORS,
   CREST_PATTERNS,
   CREST_SHAPES,
@@ -47,13 +48,13 @@ function OptionButton({
 function ColorRow({ label, value, onChange }: { label: string; value: string; onChange: (c: string) => void }) {
   return (
     <fieldset>
-      <legend className="bolum-basligi mb-2 text-base text-white">{label}</legend>
+      <legend className="bolum-basligi mb-2 text-base text-brand-silver">{label}</legend>
       <div className="flex flex-wrap gap-1.5">
         {CREST_COLORS.map((c) => (
           <button
             key={c}
             type="button"
-            aria-label={`${label}: ${c}`}
+            aria-label={`${label}: ${COLOR_LABELS[c]}`}
             aria-pressed={value === c}
             onClick={() => onChange(c)}
             className={`size-7 rounded-md border-2 ${value === c ? "border-brand-lime" : "border-brand-green/30"}`}
@@ -116,14 +117,14 @@ export function CrestEditor({
           aria-pressed={mode === "designed"}
           onClick={() => onChange({ ...design, text })}
           className={`rounded-lg px-4 py-2 font-display text-sm font-extrabold italic ${
-            mode === "designed" ? "bg-brand-green text-white" : "border border-brand-green/50 text-brand-silver"
+            mode === "designed" ? "bg-brand-green text-brand-silver" : "border border-brand-green/50 text-brand-silver"
           }`}
         >
           Tasarla
         </button>
         <label
           className={`cursor-pointer rounded-lg px-4 py-2 font-display text-sm font-extrabold italic focus-within:outline focus-within:outline-brand-lime ${
-            mode === "uploaded" ? "bg-brand-green text-white" : "border border-brand-green/50 text-brand-silver"
+            mode === "uploaded" ? "bg-brand-green text-brand-silver" : "border border-brand-green/50 text-brand-silver"
           }`}
         >
           Resim yükle
@@ -149,13 +150,13 @@ export function CrestEditor({
           <button
             type="button"
             onClick={() => updateDesign(randomCrest(Math.random, text))}
-            className="rounded-lg border border-brand-lime/60 bg-black/50 px-4 py-2 font-display text-sm font-extrabold italic text-brand-lime shadow-[0_0_12px_-2px_var(--color-brand-lime)] hover:bg-brand-lime/10"
+            className="rounded-lg border border-brand-lime/60 bg-brand-charcoal/50 px-4 py-2 font-display text-sm font-extrabold italic text-brand-lime shadow-[0_0_12px_-2px_var(--color-brand-lime)] hover:bg-brand-lime/10"
           >
             🎲 Rastgele
           </button>
 
           <div>
-            <p className="bolum-basligi mb-2 text-base text-white">Şekil</p>
+            <p className="bolum-basligi mb-2 text-base text-brand-silver">Şekil</p>
             <div className="grid grid-cols-5 gap-1.5">
               {CREST_SHAPES.map((shape) => (
                 <OptionButton key={shape} active={design.shape === shape} label={SHAPE_LABELS[shape]} onClick={() => updateDesign({ shape })}>
@@ -166,7 +167,7 @@ export function CrestEditor({
           </div>
 
           <div>
-            <p className="bolum-basligi mb-2 text-base text-white">Desen</p>
+            <p className="bolum-basligi mb-2 text-base text-brand-silver">Desen</p>
             <div className="grid grid-cols-6 gap-1.5">
               {CREST_PATTERNS.map((pattern) => (
                 <OptionButton
@@ -182,7 +183,7 @@ export function CrestEditor({
           </div>
 
           <div>
-            <p className="bolum-basligi mb-2 text-base text-white">Simge</p>
+            <p className="bolum-basligi mb-2 text-base text-brand-silver">Simge</p>
             <div className="grid grid-cols-5 gap-1.5">
               {CREST_SYMBOLS.map((symbol) => (
                 <OptionButton key={symbol} active={design.symbol === symbol} label={SYMBOL_LABELS[symbol]} onClick={() => updateDesign({ symbol })}>
@@ -199,7 +200,7 @@ export function CrestEditor({
       )}
 
       {busy && <p className="text-sm text-brand-silver">Resim hazırlanıyor…</p>}
-      {uploadError && <p className="text-sm text-red-400">{uploadError}</p>}
+      {uploadError && <p role="alert" className="text-sm text-brand-silver">{uploadError}</p>}
       <p className="text-xs text-brand-silver/60">
         Gerçek bir kulübün logosunu veya uygunsuz bir resim kullanmak yasaktır; bildirilen logolar kaldırılır.
       </p>

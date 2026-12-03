@@ -82,7 +82,7 @@ it("korneri ve kaçan penaltıyı motorun verdiği bölgelerden oynatır", () =>
   ] as const;
   const { script } = prepareMatchScript("maç", 169, { ...result, events: [...events] }, teams, []);
   expect(script.actions.find((action) => action.kind === "corner")).toMatchObject({
-    actor: "kornerci", ball: { from: { x: 96.25, y: 61.2 }, to: { x: 96.25, y: 34 } },
+    actor: "kornerci", ball: { from: { x: 104.65, y: 67.65 }, to: { x: 96.25, y: 34 } },
   });
   expect(script.actions.find((action) => action.kind === "penalty")).toMatchObject({
     actor: "penaltıcı", ball: { from: { x: 11, y: 34 } },
@@ -100,6 +100,7 @@ it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer"
   const lengths: number[] = [];
   const widths: number[] = [];
   const keeperDepths: number[] = [];
+  const restarts = { corners: 0, walls: 0, penalties: 0, goalKicks: 0 };
   let closePairs = 0;
   const stopped = new Set(["goal", "celebration", "half_time", "full_time", "miss", "penalty_missed",
     "foul", "yellow_card", "red_card", "injury", "offside", "substitution"]);
@@ -114,6 +115,67 @@ it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer"
       home: script.players.filter(({ side }) => side === "home"),
       away: script.players.filter(({ side }) => side === "away"),
     };
+    const engineCorners = simulated.events.filter((event, index, events) => {
+      const previous = events[index - 1];
+      return event.type === "corner" || (event.setPiece === "corner"
+        && !(previous?.type === "corner" && previous.minute === event.minute && previous.teamId === event.teamId));
+    }).map(({ teamId, minute }) => [teamId === HOME_TEAM.id ? "home" : "away", minute]);
+    expect(script.actions.filter((action, i) => action.kind === "corner" && script.actions[i - 1]?.kind !== "save")
+      .map(({ side, minute }) => [side, minute])).toEqual(engineCorners);
+
+    for (const [i, action] of script.actions.entries()) {
+      if (!action.ball || !action.side || !action.setPiecePositions) continue;
+      const { from } = action.ball;
+      const { players, ball } = positionsAt(script, action.t + (action.windupMs ?? 0));
+      const defending = action.side === "home" ? "away" : "home";
+      const inBox = (x: number, y: number, side: "home" | "away") =>
+        (side === "home" ? x : 105 - x) <= 16.5 && Math.abs(y - 34) <= 20.16;
+      const active = script.players.filter(({ id }) => id in action.setPiecePositions!);
+      expect(ball).toMatchObject(from);
+      if (action.kind === "corner") {
+        restarts.corners++;
+        expect(Math.hypot(from.x - (defending === "home" ? 0 : 105), Math.min(from.y, 68 - from.y))).toBeLessThanOrEqual(0.5);
+        expect(action.windupMs).toBeGreaterThanOrEqual(3000);
+        if (script.actions[i + 1]?.kind === "header") expect(script.actions[i + 1].ball?.from).toEqual(action.ball.to);
+        const attackers = active.filter(({ side, id }) => side === action.side && inBox(players[id].x, players[id].y, defending));
+        expect(attackers.length).toBeGreaterThanOrEqual(4);
+        expect(attackers.length).toBeLessThanOrEqual(6);
+        const defenders = active.filter(({ side }) => side === defending);
+        expect(defenders.filter(({ id }) => inBox(players[id].x, players[id].y, defending)).length)
+          .toBeGreaterThan(defenders.length / 2);
+      }
+      if (action.kind === "penalty" || action.kind === "corner") {
+        const keeper = active.find(({ side, role }) => side === defending && role === "GK");
+        if (keeper) expect(players[keeper.id].x).toBeCloseTo(defending === "home" ? 0 : 105, 1);
+      }
+      if (action.kind === "penalty") {
+        restarts.penalties++;
+        expect(from).toEqual({ x: defending === "home" ? 11 : 94, y: 34 });
+        for (const { id, side, role } of active) {
+          if (id === action.actor || (side === defending && role === "GK")) continue;
+          const { x, y } = players[id];
+          expect(inBox(x, y, defending)).toBe(false);
+          expect(defending === "home" ? x - from.x : from.x - x).toBeGreaterThan(0);
+          expect(Math.hypot(x - from.x, y - from.y)).toBeGreaterThanOrEqual(9.15);
+        }
+      }
+      if (action.kind === "free_kick" && script.actions[i - 1]?.kind === "miss") {
+        restarts.goalKicks++;
+        expect(action.side === "home" ? from.x : 105 - from.x).toBeLessThanOrEqual(5.5);
+        expect(Math.abs(from.y - 34)).toBeLessThanOrEqual(9.16);
+        expect(active.some(({ id, side }) => side === defending && inBox(players[id].x, players[id].y, action.side!))).toBe(false);
+      }
+      if (action.kind === "shot") {
+        restarts.walls++;
+        expect(from).toEqual({ x: defending === "home" ? 26.25 : 78.75, y: 34 });
+        const wall = active.filter(({ id, side, role }) => side === defending && role !== "GK"
+          && Math.hypot(players[id].x - from.x, players[id].y - from.y) >= 8.6
+          && Math.hypot(players[id].x - from.x, players[id].y - from.y) <= 9.7
+          && Math.abs(players[id].y - 34) <= 1);
+        expect(wall.length).toBeGreaterThanOrEqual(3);
+        expect(wall.length).toBeLessThanOrEqual(5);
+      }
+    }
     const removed = new Set<string>();
     let index = 0;
     for (let ms = 0; ms <= script.durationMs; ms += 100) {
@@ -136,7 +198,8 @@ it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer"
       for (const squad of [activeHome, activeAway]) {
         const side = squad[0]?.side;
         const keeper = squad.find(({ role }) => role === "GK");
-        if (keeper) keeperDepths.push(side === "home" ? players[keeper.id].x : 105 - players[keeper.id].x);
+        // Devre arası ve maç sonundaki tünel yürüyüşü açık oyun sayılmaz.
+        if (keeper && live && !action.restart) keeperDepths.push(side === "home" ? players[keeper.id].x : 105 - players[keeper.id].x);
         if (!live) continue;
         const outfield = squad.filter(({ role }) => role !== "GK").map(({ id }) => players[id]).filter(({ y }) => y >= 0 && y <= 68);
         const xs = outfield.map(({ x }) => x);
@@ -157,8 +220,9 @@ it("sekiz gerçek maçta blok boyunu, savunma genişliğini ve kaleciyi ölçer"
   expect(percentile(lengths, 0.95)).toBeLessThanOrEqual(55);
   expect(percentile(widths, 0.5)).toBeLessThanOrEqual(45);
   expect(percentile(keeperDepths, 0.5)).toBeLessThanOrEqual(6);
-  expect(keeperDepths.at(-1)).toBeLessThanOrEqual(16.5);
+  expect(keeperDepths.reduce((deepest, depth) => Math.max(deepest, depth), 0)).toBeLessThanOrEqual(16.5);
   expect(closePairs).toBe(0);
+  for (const count of Object.values(restarts)) expect(count).toBeGreaterThan(0);
 }, 30_000);
 
 describe("görsel tohum", () => {

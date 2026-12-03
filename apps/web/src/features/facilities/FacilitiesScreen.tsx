@@ -1,17 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { canStartUpgrade, facilityEffect, upgradeCost, upgradeDurationDays } from "@futballion/facilities";
 import { FACILITY_LABELS, FACILITY_TYPES, type FacilityType } from "@futballion/shared";
-import {
-  completeDemoUpgrades,
-  constructionProgress,
-  createDemo,
-  MAX_LEVEL,
-  startDemoUpgrade,
-  type FacilitiesDemo,
-} from "./lib/demo";
-import { loadDemo, saveDemo } from "./lib/storage";
+import { FACILITY_MAX_LEVEL as MAX_LEVEL } from "@futballion/shared";
+import { constructionProgress } from "./lib/progress";
+import { currentFacilities } from "./lib/current";
+import { startFacilityUpgrade } from "./lib/actions";
+import type { RemoteFacilities } from "./lib/load-remote";
 import { CampusView } from "./campus/CampusView";
 
 const money = new Intl.NumberFormat("tr-TR");
@@ -42,93 +39,100 @@ const facilities: Record<FacilityType, { description: string; icon: string }> = 
   },
 };
 
-export function FacilitiesScreen() {
-  const demo = useRef<FacilitiesDemo | null>(null);
-  const [view, setView] = useState<{ demo: FacilitiesDemo; now: Date } | null>(null);
+export function FacilitiesScreen({ remote, upgradeAction = startFacilityUpgrade }: {
+  remote: RemoteFacilities | null;
+  upgradeAction?: (type: FacilityType) => ReturnType<typeof startFacilityUpgrade>;
+}) {
+  const [clock, setClock] = useState<{ base: number; elapsed: number }>();
   const [selected, setSelected] = useState<FacilityType | null>(null);
+  const [error, setError] = useState<string>();
+  const [pending, startTransition] = useTransition();
+  const base = remote?.serverNowMs;
+  const hasConstruction = remote && Object.values(remote.facilities)
+    .some(({ upgradeCompletesAt }) => upgradeCompletesAt !== null);
+
+  useEffect(() => {
+    if (base === undefined || !hasConstruction) return;
+    const startedAt = performance.now();
+    const timer = window.setInterval(() => setClock({ base, elapsed: performance.now() - startedAt }), 1000);
+    return () => window.clearInterval(timer);
+  }, [base, hasConstruction]);
 
   function select(type: FacilityType) {
     setSelected(type);
     document.getElementById(`tesis-${type}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  useEffect(() => {
-    function refresh() {
-      const now = new Date();
-      const saved = loadDemo() ?? demo.current ?? createDemo();
-      const current = completeDemoUpgrades(saved, now);
-      if (current !== saved) saveDemo(current);
-      demo.current = current;
-      setView({ demo: current, now });
-    }
-
-    refresh();
-    const timer = window.setInterval(refresh, 1000);
-    window.addEventListener("storage", refresh);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("storage", refresh);
-    };
-  }, []);
-
   function upgrade(type: FacilityType) {
-    const saved = loadDemo() ?? demo.current;
-    if (!saved) return;
-    const now = new Date();
-    const current = startDemoUpgrade(saved, type, now);
-    if (current !== saved) saveDemo(current);
-    demo.current = current;
-    setView({ demo: current, now });
+    setError(undefined);
+    startTransition(async () => {
+      try {
+        const result = await upgradeAction(type);
+        if (!result.ok) setError(result.error);
+      } catch {
+        setError("İnşaat başlatılamadı.");
+      }
+    });
   }
+
+  const now = remote ? new Date(remote.serverNowMs + (clock?.base === base ? clock?.elapsed ?? 0 : 0)) : null;
+  const state = remote && now ? currentFacilities(remote.facilities, now) : null;
+  const available = remote ? remote.budget - remote.blocked : 0;
 
   return (
     <section className="mx-auto max-w-7xl space-y-6 text-brand-silver">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-3xl font-extrabold italic">Tesisler</h1>
-        {view && (
-          <div className="rounded-xl border border-brand-green bg-brand-deep px-4 py-2">
-            <p className="text-sm">Demo bütçesi</p>
-            <p className="font-display text-lg font-bold text-brand-lime">{money.format(view.demo.budget)} oyun parası</p>
-          </div>
+        {remote && (
+          <dl className="flex flex-wrap gap-4 rounded-xl border border-brand-green bg-brand-deep px-4 py-2 text-sm">
+            <div><dt>Bütçe</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(remote.budget)} AS</dd></div>
+            <div><dt>Bloke</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(remote.blocked)} AS</dd></div>
+            <div><dt>Kullanılabilir</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(available)} AS</dd></div>
+          </dl>
         )}
       </header>
-      {view && (
-        <div className="overflow-hidden rounded-2xl border border-brand-green bg-brand-deep/40 p-2 sm:p-4">
-          <CampusView facilities={view.demo.facilities} selected={selected} onSelect={select} />
-          <p className="px-2 pb-1 text-center text-xs text-brand-silver/70">
-            Bir binaya dokun, o tesisin kartına git. Tesis geliştikçe kampüsteki binası büyür.
-          </p>
+      {state && (
+        <div className="overflow-hidden rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+          <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Kampüs</h2>
+          <CampusView facilities={state} selected={selected} onSelect={select} />
         </div>
       )}
-      {view ? (
+      <FacilityError error={error} />
+      {state && now ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {FACILITY_TYPES.map((type) => (
-            <FacilityCard key={type} type={type} demo={view.demo} now={view.now} onUpgrade={upgrade} selected={selected === type} />
+            <FacilityCard key={type} type={type} state={state} available={available} now={now} pending={pending} onUpgrade={upgrade} selected={selected === type} />
           ))}
         </div>
-      ) : <p role="status">Tesisler yükleniyor…</p>}
+      ) : <p><Link href="/dunya" className="text-brand-lime underline">Tesisler için bir dünyaya katıl.</Link></p>}
     </section>
   );
 }
 
-function FacilityCard({ type, demo, now, onUpgrade, selected }: {
+export function FacilityError({ error }: { error?: string }) {
+  return error ? <p role="alert">{error}</p> : null;
+}
+
+function FacilityCard({ type, state, available, now, onUpgrade, selected, pending }: {
   type: FacilityType;
   selected: boolean;
-  demo: FacilitiesDemo;
+  state: RemoteFacilities["facilities"];
+  available: number;
+  pending: boolean;
   now: Date;
   onUpgrade: (type: FacilityType) => void;
 }) {
   const { description, icon } = facilities[type];
-  const { level, upgradeCompletesAt } = demo.facilities[type];
+  const { level, upgradeCompletesAt } = state[type];
   const name = FACILITY_LABELS[type];
   const atMax = level === MAX_LEVEL;
   const effect = facilityEffect(type, level);
   const nextEffect = atMax ? null : facilityEffect(type, level + 1);
-  const eligibility = canStartUpgrade(demo.facilities, type, demo.budget, now);
+  const eligibility = canStartUpgrade(state, type, available, now);
   const construction = upgradeCompletesAt ? constructionProgress(level, upgradeCompletesAt, now) : null;
 
   return (
-    <article id={`tesis-${type}`} className={`flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-2xl border bg-brand-deep p-5 ${selected ? "border-brand-lime ring-2 ring-brand-lime/60" : "border-brand-green"}`}>
+    <article id={`tesis-${type}`} className={`flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-2xl border bg-brand-charcoal/75 p-4 shadow-xl backdrop-blur-sm ${selected ? "border-brand-lime ring-2 ring-brand-lime/60" : "border-brand-green/40 ring-1 ring-brand-green/20"}`}>
       <div className="flex items-center gap-3">
         <span className="shrink-0 rounded-xl border border-brand-green bg-brand-charcoal p-2.5">
           <svg aria-hidden="true" className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -136,11 +140,11 @@ function FacilityCard({ type, demo, now, onUpgrade, selected }: {
             <path d={icon} />
           </svg>
         </span>
-        <h2 className="font-display text-xl font-bold italic">{name}</h2>
+        <h2 className="flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">{name}</h2>
       </div>
       <p className="text-sm">{description}</p>
       <div>
-        <p className="mb-2 text-sm font-semibold">Seviye {level} / {MAX_LEVEL}</p>
+        <p className="mb-2 text-sm font-semibold">Seviye <strong className="font-display text-lg font-extrabold tabular-nums">{level}</strong> / {MAX_LEVEL}</p>
         <div role="meter" aria-label={`${name} seviyesi`} aria-valuemin={1} aria-valuemax={MAX_LEVEL}
           aria-valuenow={level} className="grid grid-cols-10 gap-1">
           {Array.from({ length: MAX_LEVEL }, (_, index) => (
@@ -157,7 +161,7 @@ function FacilityCard({ type, demo, now, onUpgrade, selected }: {
         </div>
         {!atMax && (
           <div className="grid grid-cols-2 gap-2">
-            <div><dt>Maliyet</dt><dd>{money.format(upgradeCost(type, level + 1))} oyun parası</dd></div>
+            <div><dt>Maliyet</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(upgradeCost(type, level + 1))} AS</dd></div>
             <div><dt>Süre</dt><dd>{upgradeDurationDays(level + 1)} gün</dd></div>
           </div>
         )}
@@ -172,11 +176,10 @@ function FacilityCard({ type, demo, now, onUpgrade, selected }: {
             </div>
           </div>
         ) : !eligibility.ok && <p className="text-sm">{eligibility.reason}</p>}
-        <button type="button" aria-label={`${name} tesisini geliştir`} disabled={!eligibility.ok}
+        <button type="button" aria-label={`${name} tesisini geliştir`} disabled={pending || !eligibility.ok}
           onClick={() => onUpgrade(type)}
           className="w-full rounded-lg border border-brand-green bg-brand-charcoal px-4 py-2 font-semibold
-            enabled:hover:bg-brand-lime enabled:hover:text-brand-charcoal focus-visible:outline-brand-lime
-            disabled:cursor-not-allowed disabled:opacity-60">
+            enabled:hover:bg-brand-green/30 focus-visible:outline-brand-lime disabled:cursor-not-allowed disabled:opacity-60">
           Geliştir
         </button>
       </div>

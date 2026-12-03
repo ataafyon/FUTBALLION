@@ -1,6 +1,6 @@
 import { AnimationClip, Euler, Quaternion, QuaternionKeyframeTrack, VectorKeyframeTrack } from "three";
 import { clips, kick, neutral, poseFor, type Pose } from "./animation-keyframes";
-import type { BoneName } from "./dims";
+import { IDLE_ELBOW, type BoneName } from "./dims";
 
 type Position = readonly [number, number, number];
 type Frame = readonly [number, Partial<Pose>, Position?, number?, number?];
@@ -65,7 +65,9 @@ const headFrames: Frame[] = clips.header.frames.map(([phase, pose]) =>
 
 export const characterClips = {
   ...authored,
-  idle: makeClip("idle", 1.6, [[0, {}], [0.5, { torsoLean: 0.025 }], [1, {}]]),
+  idle: makeClip("idle", 1.6, [[0, { elbowL: IDLE_ELBOW, elbowR: IDLE_ELBOW }],
+    [0.5, { torsoLean: 0.025, elbowL: IDLE_ELBOW, elbowR: IDLE_ELBOW }],
+    [1, { elbowL: IDLE_ELBOW, elbowR: IDLE_ELBOW }]]),
   walk: gait("walk", 1.05, 0.35, 0.04, 0.28),
   jog: gait("jog", 0.78, 0.52, 0.12, 0.54),
   run: gait("run", 0.62, 0.65, 0.21, 0.75),
@@ -109,6 +111,7 @@ export const characterClips = {
   punch: poseClip("punch", 0.7, { shoulderR: 2.95, shoulderL: 1.22, elbowR: 0.1 }, [0, 0.28, 0]),
   goal_kick: makeClip("goal_kick", 0.95, kick(0.54, 1.07, -0.26).frames),
   distribute: poseClip("distribute", 0.72, { shoulderR: 2.68, elbowR: 0.24, torsoLean: 0.32 }),
+  handshake: poseClip("handshake", 0.8, { shoulderR: 0.9, elbowR: 0.8, torsoLean: 0.12 }),
   team_celebration: poseClip("team_celebration", 1.1, { shoulderL: 1.58, shoulderR: 2.66, elbowL: 1.08 }),
   fall: makeClip("fall", 0.8, [[0, {}], [0.45, crouch], [1, poseFor("foul", 1, 0), [0, 0.31, -0.18], 1.25]]),
   get_up: makeClip("get_up", 0.9, [[0, poseFor("foul", 1, 0), [0, 0.31, -0.18], 1.25], [0.5, crouch], [1, {}]]),

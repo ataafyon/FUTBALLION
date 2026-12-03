@@ -6,6 +6,18 @@ GitHub Actions maç günü uç noktasını beş dakikada bir çağıracak şekil
 
 Migration sonrası yetki denetimini test veritabanında [devre arası SQL testiyle](../apps/web/src/features/server-matchday/lib/halftime-access.test.sql) yapın.
 
+Her yetkili çağrı, maç işlemi öncesinde hizmet rolüyle `complete_facility_upgrades()` fonksiyonunu çalıştırır. Süresi dolan inşaatlar kulübün tesis kaydına işlenir. Hatalar sunucu günlüğüne yazılır ve maç işlemi devam eder. Zamanlayıcı gecikirse maç ve antrenman, bitiş saati geçmiş inşaatların yeni seviyesini hesaplamaya dahil eder.
+
+Her çağrı, maç işleminin ardından hizmet rolüyle süresi dolan açık artırmaları sonuçlandırır. Transfer hataları sunucu günlüğüne yazılır ve maç yanıtını değiştirmez. Türkiye saatiyle 22.00–00.00 arasında dünya başına günde bir bot ilanı turu yürütülür. Her turda mevcut açık ilanlar hesaba katılır ve fazla oyuncusu olan bot kulüplerden toplam en fazla üç ilan açılır.
+
+PM onayıyla uygulanacak #469 migration’ı: `20261202000000_transfer_sunucusu.sql`. Uygulamadan sonra [transfer SQL regresyonunu](../packages/fairplay/transfer-rpc-regression.sql) test veritabanında çalıştırın.
+
+## Maç günü ekonomisi (#472)
+
+Yayın tamamlanıp sonuç yazılınca lig maçının gelir ve giderleri kulüp defterine ve bütçeye aynı işlemde bir kez işlenir. Dostluk maçında mevcut bilet paylaşımı uygulanır. Sezon ödülü çevrimiçi sezon numarası ilerletildiğinde kaydedilir.
+
+PM onayıyla `20261202160000_lig_ekonomisi.sql` migration’ı uygulanır. Ek cron çağrısı gerekmez.
+
 ## Kurulum
 
 1. Uygulamanın yayınlandığı ortamda sunucu ortam değişkeni olarak `CRON_SECRET` tanımlayın. Güçlü ve rastgele bir değer kullanın. Ortam değişikliğinin etkin olması için gerekiyorsa uygulamayı yeniden yayınlayın.

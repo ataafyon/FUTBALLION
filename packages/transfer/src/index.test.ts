@@ -40,7 +40,13 @@ describe("placeBid", () => {
 
   it("rejects bids below the listing price", () => {
     expect(placeBid(auction, bid("a", 99), ctx)).toEqual({
-      ok: false, reason: "En düşük teklif tutarı 100.",
+      ok: false, reason: "En düşük teklif tutarı 100 AS.",
+    });
+  });
+
+  it("writes large minimums with a thousands separator and the game currency", () => {
+    expect(placeBid({ ...auction, startPrice: 36_750 }, bid("a", 36_000), ctx)).toEqual({
+      ok: false, reason: "En düşük teklif tutarı 36.750 AS.",
     });
   });
 
@@ -49,7 +55,7 @@ describe("placeBid", () => {
     const listed = { ...auction, bids: [leading] };
     for (const amount of [100, 104]) {
       expect(placeBid(listed, bid("b", amount), ctx)).toEqual({
-        ok: false, reason: "En düşük teklif tutarı 105.",
+        ok: false, reason: "En düşük teklif tutarı 105 AS.",
       });
     }
     const offer = bid("b", 105);
@@ -140,5 +146,12 @@ describe("resolveAuction", () => {
     const listed = { ...auction, bids: [winner, bid("b", 100), bid("c", 105)] };
     expect(resolveAuction(listed, ctx.now)).toEqual({ status: "open" });
     expect(resolveAuction(listed, new Date(auction.endsAt))).toEqual({ status: "sold", winner });
+  });
+
+  it("bitiş zamanı okunamazsa satmak yerine hata verir", () => {
+    const broken = { ...auction, endsAt: "", bids: [bid("a", 105)] };
+    expect(Number.isNaN(timeLeftMs(broken, ctx.now))).toBe(true);
+    expect(() => resolveAuction(broken, ctx.now)).toThrow(RangeError);
+    expect(placeBid(broken, bid("b", 200), ctx).ok).toBe(false);
   });
 });

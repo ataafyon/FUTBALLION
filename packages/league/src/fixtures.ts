@@ -26,10 +26,10 @@ export function generateFixtures({
   seed,
 }: FixtureOptions): Fixture[] {
   if (clubIds.length < 4 || clubIds.length % 2 !== 0) {
-    throw new Error("Expected an even number of club IDs (at least four).");
+    throw new Error("Kulüp sayısı en az dört ve çift olmalı.");
   }
   if (new Set(clubIds).size !== clubIds.length) {
-    throw new Error("Duplicate club IDs are not allowed.");
+    throw new Error("Aynı kulüp birden fazla kez verilemez.");
   }
 
   const matchesPerRound = clubIds.length / 2;

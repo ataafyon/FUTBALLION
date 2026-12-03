@@ -126,12 +126,14 @@ export type Database = {
       };
       leagues: {
         Row: {
+          active: boolean;
           id: string;
           name: string;
           tier: number;
           world_id: string;
         };
         Insert: {
+          active?: boolean;
           id?: string;
           name: string;
           tier: number;
@@ -272,6 +274,39 @@ export type Database = {
           },
         ];
       };
+      /** #473 Gençlik akademisi yetiştirmeleri; yazma yalnızca RPC ile. */
+      youth_trainings: {
+        Row: {
+          attribute_value: number;
+          club_id: string;
+          completes_at: string;
+          finished_at: string | null;
+          id: string;
+          level_at_start: number;
+          player_id: string | null;
+          role: string;
+          starts_at: string;
+          status: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [
+          {
+            foreignKeyName: "youth_trainings_club_id_fkey";
+            columns: ["club_id"];
+            isOneToOne: false;
+            referencedRelation: "clubs";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "youth_trainings_player_id_fkey";
+            columns: ["player_id"];
+            isOneToOne: false;
+            referencedRelation: "players";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       /** Üyelerin göreceği fikstür: seed yok, sonuç maç yayını bitince (başlama + 90 dk) görünür. */
@@ -285,11 +320,29 @@ export type Database = {
           result: MatchResult | null;
           round: number;
           season: number;
+          /** league: lig, friendly: dostluk (0. hafta), cup: kupa (1–4. tur). */
+          kind?: "league" | "friendly" | "cup";
         };
         Relationships: [];
       };
     };
     Functions: {
+      add_world_league: {
+        Args: { p_world: string };
+        Returns: string;
+      };
+      next_season_leagues: {
+        Args: { p_world: string; p_season: number };
+        Returns: { club_id: string; league_id: string }[];
+      };
+      ensure_season_cups: {
+        Args: { p_world: string };
+        Returns: number;
+      };
+      start_next_season: {
+        Args: { p_world: string; p_season: number; p_fixtures: unknown };
+        Returns: number;
+      };
       create_world: {
         Args: { p_name: string };
         Returns: string;
@@ -304,6 +357,10 @@ export type Database = {
       };
       join_world: {
         Args: { p_club: JoinClub; p_invite_code: string; p_players: JoinPlayer[] };
+        Returns: string;
+      };
+      start_youth_training: {
+        Args: { p_club: string; p_role: string };
         Returns: string;
       };
     };

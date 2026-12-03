@@ -48,6 +48,12 @@ describe("ScoutingReportCard", () => {
     expect(rounds).toEqual([2, 3, 4, 5, 6]);
   });
 
+  it("sonuç harfini ekran okuyucuya tam kelimeyle okutur", () => {
+    expect(html).toContain('<span aria-hidden="true">G</span><span class="sr-only">Galibiyet</span>');
+    expect(html).toContain('<span class="sr-only">Beraberlik</span>');
+    expect(html).toContain('<span class="sr-only">Mağlubiyet</span>');
+  });
+
   it("diziliş sıklıklarını gösterir", () => {
     const list = html.slice(html.indexOf('data-testid="dizilisler"'));
     expect(list.indexOf("4-3-3")).toBeLessThan(list.indexOf("4-4-2"));

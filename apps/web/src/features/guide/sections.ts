@@ -5,6 +5,7 @@ import {
   CLUBS_PER_LEAGUE,
   FACILITY_LABELS,
   FACILITY_MIN_LEVEL,
+  HALF_TIME_BREAK_MS,
   LEAGUES_PER_WORLD,
   MATCH_INTERVAL_DAYS,
   MATCH_WINDOWS,
@@ -24,6 +25,8 @@ function clock(minutes: number): string {
 /** Maç pencereleri (GAME_DESIGN §5): "10:00–12:00 ve 15:00–17:00". */
 export const MATCH_WINDOWS_TEXT = MATCH_WINDOWS.map(([start, end]) => `${clock(start)}–${clock(end)}`).join(" ve ");
 
+const HALF_TIME_BREAK_MINUTES = HALF_TIME_BREAK_MS / 60_000;
+
 export const guideSections = [
   {
     id: "esit-baslangic",
@@ -35,13 +38,13 @@ export const guideSections = [
     id: "dunya-ve-ligler",
     title: "Dünya ve ligler",
     icon: "M3 5h18v14H3zM12 5v14M3 9h4v6H3m18-6h-4v6h4m-6-3a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
-    description: `Her dünyada ${LEAGUES_PER_WORLD} lig, her ligde ${CLUBS_PER_LEAGUE} kulüp var. Sezon ${ROUNDS_PER_SEASON} hafta sürer. Üst ligi olan kademelerde ilk ${PROMOTION_RELEGATION_SPOTS} takım yükselir, alt ligi olan kademelerde son ${PROMOTION_RELEGATION_SPOTS} takım düşer. En üst ligi lider bitiren kulüp dünya şampiyonu olur. Dünyaya yalnızca sezon başında katılınır; sezon başladıysa bekleme listesine girersin ve bir sonraki sezon 3. Lig'de başlarsın.`,
+    description: `Her dünya ${LEAGUES_PER_WORLD} ligle başlar, her ligde ${CLUBS_PER_LEAGUE} kulüp var. Menajer sayısı arttıkça alt ligler eklenir; yeni lig sezon arasında açılır. Sezon ${ROUNDS_PER_SEASON} hafta sürer. Üst ligi olan kademelerde ilk ${PROMOTION_RELEGATION_SPOTS} takım yükselir, alt ligi olan kademelerde son ${PROMOTION_RELEGATION_SPOTS} takım düşer; tek lig varken düşme olmaz. En üst ligi lider bitiren kulüp dünya şampiyonu olur. Menajer olmayan kulüpleri botlar yönetir. Dünyaya yalnızca sezon başında, boş kulübü olan en alt lige katılınır; sezon başladıysa bekleme listesine girersin.`,
   },
   {
     id: "mac-saatleri",
     title: "Maç saatleri",
     icon: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2",
-    description: `Her takım ${MATCH_INTERVAL_DAYS} günlük turda bir maç oynar. Maçlar Türkiye saatiyle ${MATCH_WINDOWS_TEXT} arasında başlar; maçının saatini fikstürde görürsün. Kadro ve taktik maçın başlama saatinde kilitlenir, seçimlerini bu saatten önce kaydet. Maç başladıktan sonra verdiğin talimatlar ve oyuncu değişiklikleri bir sonraki maç parçasında uygulanır.`,
+    description: `Her takım ${MATCH_INTERVAL_DAYS} günlük turda bir maç oynar. Maçlar Türkiye saatiyle ${MATCH_WINDOWS_TEXT} arasında başlar; maçının saatini fikstürde görürsün. Kadro ve taktik maçın başlama saatinde kilitlenir, seçimlerini bu saatten önce kaydet. Maç iki yarı oynanır. ${HALF_TIME_BREAK_MINUTES} dakikalık devre arasında takım talimatlarını ve oyuncu değişikliklerini kaydedebilirsin; bunlar ikinci yarı başlarken uygulanır.`,
   },
   {
     id: "taktikler",
@@ -59,13 +62,13 @@ export const guideSections = [
     id: "tesisler",
     title: "Tesisler",
     icon: "M3 21h18M5 21V10h14v11M3 10l9-6 9 6M9 21v-6h6v6",
-    description: `Her tesis ${FACILITY_MIN_LEVEL}. seviyeden başlar. ${FACILITY_LABELS.stadium} büyüdükçe bilet gelirin artar. ${FACILITY_LABELS.trainingGround} oyuncularının daha hızlı gelişmesini, fizik tedavi kliniği ise sakat oyuncuların daha çabuk iyileşmesini sağlar. Tesis geliştirmek bütçe ve inşaat süresi gerektirir.`,
+    description: `Her tesis ${FACILITY_MIN_LEVEL}. seviyeden başlar. ${FACILITY_LABELS.stadium} büyüdükçe bilet gelirin artar. ${FACILITY_LABELS.trainingGround} oyuncularının daha hızlı gelişmesini sağlar. ${FACILITY_LABELS.physioClinic} sakat oyuncuların daha çabuk iyileşmesini sağlar ve antrenmanda sakatlanma riskini azaltır. ${FACILITY_LABELS.fitnessCenter} maçtan sonra kondisyonun daha hızlı toparlanmasını sağlar. Tesis geliştirmek bütçe ve inşaat süresi gerektirir.`,
   },
   {
     id: "acik-artirma",
     title: "Açık artırma",
     icon: "M4 17 14 7m-2-4 6 6m-8-4 6 6m0-8 4 4M3 21h12m-4-7 5 5",
-    description: `Oyuncunu satışa çıkarırken başlangıç fiyatını sen belirlersin. Açık artırma ${AUCTION_DURATION_HOURS} saat sürer ve en yüksek teklifi veren kulüp kazanır. Teklifin en yüksek olduğu sürece tutar bütçende bloke edilir. Son ${AUCTION_EXTENSION_MINUTES} dakikada yeni teklif gelirse süre ${AUCTION_EXTENSION_MINUTES} dakika uzar.`,
+    description: `Oyuncunu satışa çıkarırken başlangıç fiyatını sen belirlersin. Açık artırma ${AUCTION_DURATION_HOURS} saat sürer ve en yüksek teklifi veren kulüp kazanır. Yeni teklif, en yüksek tekliften en az %5 fazla olmalıdır. Teklifin en yüksek olduğu sürece tutar bütçende bloke edilir. Son ${AUCTION_EXTENSION_MINUTES} dakikada yeni teklif gelirse süre ${AUCTION_EXTENSION_MINUTES} dakika uzar.`,
   },
   {
     id: "rozetler",

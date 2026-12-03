@@ -1,6 +1,12 @@
 import type { BalanceReport } from "./index";
 
 const decimal = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Sıfıra yuvarlanan küçük negatifler "-0,00" değil "0,00" yazılır. */
+function formatDecimal(value: number): string {
+  const text = decimal.format(value);
+  return text === "-0,00" ? "0,00" : text;
+}
 const percent = new Intl.NumberFormat("tr-TR", { style: "percent", maximumFractionDigits: 2 });
 const integer = new Intl.NumberFormat("tr-TR");
 
@@ -9,7 +15,7 @@ export function formatReport(report: BalanceReport): string {
   const tacticRow = (label: string, tactic: typeof tactics.balanced) =>
     `| ${label} | ${integer.format(tactic.played)} | ${integer.format(tactic.wins)} | ${tactic.played ? percent.format(tactic.winRate) : "—"} |`;
   const ageRow = (label: string, group: typeof development.young) =>
-    `| ${label} | ${integer.format(group.players)} | ${group.players ? decimal.format(group.meanChange) : "—"} |`;
+    `| ${label} | ${integer.format(group.players)} | ${group.players ? formatDecimal(group.meanChange) : "—"} |`;
 
   return [
     "FUTBALLION Denge Laboratuvarı",
@@ -18,20 +24,20 @@ export function formatReport(report: BalanceReport): string {
     "",
     "| Maç başına | Ortalama |",
     "| --- | ---: |",
-    `| Gol | ${decimal.format(perMatch.goals)} |`,
-    `| Sarı kart | ${decimal.format(perMatch.yellowCards)} |`,
-    `| Kırmızı kart | ${decimal.format(perMatch.redCards)} |`,
-    `| Maç sakatlığı | ${decimal.format(perMatch.injuries)} |`,
+    `| Gol | ${formatDecimal(perMatch.goals)} |`,
+    `| Sarı kart | ${formatDecimal(perMatch.yellowCards)} |`,
+    `| Kırmızı kart | ${formatDecimal(perMatch.redCards)} |`,
+    `| Maç sakatlığı | ${formatDecimal(perMatch.injuries)} |`,
     "",
     "| Ev sahibi avantajı | Değer |",
     "| --- | ---: |",
     `| Ev sahibi galibiyeti | ${percent.format(homeAdvantage.homeWinRate)} |`,
     `| Deplasman galibiyeti | ${percent.format(homeAdvantage.awayWinRate)} |`,
     `| Beraberlik | ${percent.format(homeAdvantage.drawRate)} |`,
-    `| Galibiyet farkı (yüzde puan) | ${decimal.format(homeAdvantage.winRateDifference * 100)} |`,
-    `| Maç başına gol farkı | ${decimal.format(homeAdvantage.goalsPerMatchDifference)} |`,
+    `| Galibiyet farkı (yüzde puan) | ${formatDecimal(homeAdvantage.winRateDifference * 100)} |`,
+    `| Maç başına gol farkı | ${formatDecimal(homeAdvantage.goalsPerMatchDifference)} |`,
     "",
-    `Sezon sonu puanı · En düşük ${points.min} · Ortalama ${decimal.format(points.mean)} · En yüksek ${points.max}`,
+    `Sezon sonu puanı · En düşük ${points.min} · Ortalama ${formatDecimal(points.mean)} · En yüksek ${points.max}`,
     "| Puan | Takım-sezon sayısı |",
     "| ---: | ---: |",
     ...Object.entries(points.histogram).map(([value, count]) => `| ${value} | ${integer.format(count)} |`),
@@ -42,7 +48,8 @@ export function formatReport(report: BalanceReport): string {
     tacticRow("Dengeli", tactics.balanced),
     tacticRow("Savunma", tactics.defensive),
     "",
-    "Her tur sonrası uygun oyuncular orta yoğunlukta fizik antrenmanı yapar (tesis seviyesi 1).",
+    "Her tur sonrası uygun oyuncular 90 dakika orta yoğunlukta fizik antrenmanı yapar (tesis seviyesi 1).",
+    "Yaş grupları sezon başındaki yaşa göre, özellik değişimi sezon geçişindeki gerileme dahil hesaplanır.",
     "| Yaş grubu | Oyuncu | Ortalama ağırlıklı özellik değişimi |",
     "| --- | ---: | ---: |",
     ageRow("17–21", development.young),

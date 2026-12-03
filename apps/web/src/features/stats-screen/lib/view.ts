@@ -67,14 +67,21 @@ export function scorerRows(season: LocalSeason, limit = SCORER_LIMIT): ScorerVie
   return rows;
 }
 
-/** Kart sıralaması: önce kırmızı, sonra sarı. */
+/** Kart sıralaması: önce kırmızı, sonra sarı. Kartları eşit olanlar aynı sırayı paylaşır. */
 export function cardRows(season: LocalSeason): CardViewRow[] {
   const { clubs, names } = lookups(season);
+  let rank = 0;
+  let last = "";
   return cardTable(season.fixtures).flatMap((row, index) => {
     const club = clubs.get(row.clubId);
     if (!club) return [];
+    const cards = `${row.redCards}:${row.yellowCards}`;
+    if (cards !== last) {
+      rank = index + 1;
+      last = cards;
+    }
     return [{
-      rank: index + 1,
+      rank,
       playerId: row.playerId,
       name: names.get(row.playerId) ?? "Bilinmeyen oyuncu",
       club,

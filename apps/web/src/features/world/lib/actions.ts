@@ -5,7 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { isUuid } from "../../../lib/uuid";
 import { recordFairplaySession } from "../../auth/lib/fairplay-session";
+import { getMembership } from "../../auth/lib/membership";
 import { normalizeInviteCode, type buildJoinPayload } from "./payload";
 import { populateWorld } from "./populate";
 import { waitlistSeasonText, type WaitlistEntry } from "./waitlist";
@@ -63,14 +65,19 @@ export async function createWorld(_previous: WorldActionResult, form: FormData):
   if (typeof name !== "string" || Array.from(name.trim()).length < 3 || Array.from(name.trim()).length > 40) {
     return { error: "Dünya adı 3–40 karakter olmalı." };
   }
-  let admin: ReturnType<typeof getSupabaseAdminClient>;
-  try {
-    admin = getSupabaseAdminClient();
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "Sunucu bağlantısı hazır değil." };
-  }
+  return runWorldAction(async (supabase, managerId) => {
+    const profile = await getMembership(supabase, managerId);
+    if (profile?.is_admin !== true || profile.approval_status !== "approved") {
+      return { error: "Dünya kurma yalnızca yöneticilere açık." };
+    }
 
-  return runWorldAction(async (supabase) => {
+    let admin: ReturnType<typeof getSupabaseAdminClient>;
+    try {
+      admin = getSupabaseAdminClient();
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "Sunucu bağlantısı hazır değil." };
+    }
+
     const { data: worldId, error } = await supabase.rpc("create_world", { p_name: name.trim() });
     if (error) return rpcError(error);
     if (typeof worldId !== "string") return { error: "Dünya oluşturulamadı. Tekrar dene." };
@@ -125,7 +132,7 @@ export async function loadWaitlist(): Promise<{
 
 export async function leaveWaitlist(_previous: WorldActionResult, form: FormData): Promise<WorldActionResult> {
   const worldId = form.get("worldId");
-  if (typeof worldId !== "string" || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(worldId)) {
+  if (!isUuid(worldId)) {
     return { error: "Dünya bilgisi geçersiz." };
   }
   return runWorldAction(async (supabase) => {

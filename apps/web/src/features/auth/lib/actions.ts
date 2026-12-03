@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { supabaseEnv } from "@/lib/supabase/env";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { authErrorMessage } from "./errors";
+import { authErrorMessage, signInErrorMessage } from "./errors";
 import { getMembership } from "./membership";
 import {
   loginEmail, normalizeUsername, usernameToEmail, validateSignIn, validateSignUp,
@@ -13,7 +13,7 @@ import {
 export interface AuthResult {
   error?: string;
   fields?: FieldErrors;
-  destination?: "/kulup" | "/kulup-kur" | "/onay-bekleniyor";
+  destination?: "/kulup" | "/kulup-kur" | "/onay-bekleniyor" | "/yonetim/uyeler";
 }
 
 const unavailable = "Sunucu bağlantısı henüz hazır değil.";
@@ -25,7 +25,8 @@ export async function signIn(username: string, password: string): Promise<AuthRe
   if (!supabase) return { error: unavailable };
 
   const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail(username), password });
-  if (error || !data.user) return { error: "Kullanıcı adı veya şifre hatalı." };
+  if (error) return { error: signInErrorMessage(error) };
+  if (!data.user) return { error: "Kullanıcı adı veya şifre hatalı." };
   const membership = await getMembership(supabase, data.user.id);
   if (membership?.approval_status !== "approved") {
     await supabase.auth.signOut({ scope: "local" });
@@ -34,6 +35,9 @@ export async function signIn(username: string, password: string): Promise<AuthRe
       ? "Üyelik başvurun onaylanmadı."
       : "Üyeliğin henüz onaylanmadı." };
   }
+
+  // Yönetici hesabı oyun oynamaz (kulübü yoktur); doğrudan üyelik başvurularına gider.
+  if (membership.is_admin) return { destination: "/yonetim/uyeler" };
 
   const { data: club, error: clubError } = await supabase.from("clubs")
     .select("id").eq("manager_id", data.user.id).limit(1).maybeSingle();
@@ -50,6 +54,9 @@ export async function signUp(values: SignUpValues): Promise<AuthResult> {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const username = normalizeUsername(values.username);
+  // Eski üyelere verilen kullanıcı adları e-postayla eşleşmez; GoTrue bunu genel hata olarak döndürür.
+  const { data: available } = await supabase.rpc("username_available", { p_username: username });
+  if (available === false) return { fields: { username: "Bu kullanıcı adı kullanılıyor." } };
   const { data, error } = await supabase.auth.signUp({
     email: usernameToEmail(username),
     password: values.password,

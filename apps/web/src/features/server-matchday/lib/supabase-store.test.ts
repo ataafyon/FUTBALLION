@@ -17,14 +17,28 @@ describe("maç günü için seed okuma", () => {
       home_club_id: "home", away_club_id: "away", seed: 4_294_967_295, result: null,
     };
     const rpc = vi.fn(() => rpcResponse(row));
-    const store = createMatchdayStore({ rpc } as unknown as SupabaseClient);
+    const single = vi.fn(async () => ({ data: { kind: "league" }, error: null }));
+    const eq = vi.fn(() => ({ single }));
+    const from = vi.fn(() => ({ select: () => ({ eq }) }));
+    const store = createMatchdayStore({ rpc, from } as unknown as SupabaseClient);
 
     await expect(store.nextDue(cutoff)).resolves.toEqual({
       id: "match", leagueId: "league", season: 1, round: 2, kickoffAt: cutoff,
       homeClubId: "home", awayClubId: "away", seed: row.seed, result: null,
-      previous: undefined, homeChange: undefined, awayChange: undefined,
+      previous: undefined, homeChange: undefined, awayChange: undefined, friendly: false, knockout: false,
     });
     expect(rpc).toHaveBeenCalledWith("next_due_matchday_segment", { cutoff });
+    expect(eq).toHaveBeenCalledWith("id", "match");
+  });
+
+  it("kupa turundaki maçı tarafsız sahada eleme maçı olarak işaretler", async () => {
+    const row = {
+      id: "kupa", league_id: "league", season: 1, round: 1, kickoff_at: cutoff,
+      home_club_id: "home", away_club_id: "away", seed: 7, result: null,
+    };
+    const from = () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { kind: "cup" }, error: null }) }) }) });
+    const store = createMatchdayStore({ rpc: () => rpcResponse(row), from } as unknown as SupabaseClient);
+    await expect(store.nextDue(cutoff)).resolves.toMatchObject({ id: "kupa", friendly: false, knockout: true });
   });
 
   it("oynanacak maç yoksa null döndürür", async () => {

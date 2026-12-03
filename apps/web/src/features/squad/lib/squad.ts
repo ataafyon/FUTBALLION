@@ -17,7 +17,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
   shirtNumber: "Forma no",
   name: "İsim",
   age: "Yaş",
-  condition: "Kondisyon",
+  condition: "Enerji",
 };
 
 type PlayerRole = Pick<Player, "position"> & Partial<Pick<Player, "role">>;
@@ -30,6 +30,11 @@ export function countByRole(players: readonly { role: Role }[]): Record<Role, nu
   const counts = Object.fromEntries(ROLES.map((role) => [role, 0])) as Record<Role, number>;
   for (const player of players) counts[player.role]++;
   return counts;
+}
+
+/** Oyuncu ayrıntı sayfasının adresi. */
+export function playerPageHref(id: string): string {
+  return `/oyuncu/${encodeURIComponent(id)}`;
 }
 
 export function fullName(p: Pick<Player, "firstName" | "lastName">): string {

@@ -60,7 +60,10 @@ function chooseLine(
     scoreboard ? `${score}.` : undefined,
   ];
 
-  const candidates = (phrases: readonly string[]) => phrases.flatMap((phrase) => {
+  // Ad ortada geçen veya ikinci oyuncu isteyen cümleler, o ad yoksa kullanılmaz.
+  const usable = (phrase: string) => (player || !/.\$/u.test(phrase))
+    && (target || !phrase.includes("%") || action.kind === "substitution");
+  const candidates = (phrases: readonly string[]) => phrases.filter(usable).flatMap((phrase) => {
     const line = phrase
       .replace(/\$ /g, () => player ? `${player} ` : "")
       .replace(/%/g, () => target || "yedek oyuncu")
@@ -76,6 +79,8 @@ function chooseLine(
 
 /** Cümleyi eylemin t anında göstermek ve okumak üzere üretir. */
 export function commentaryFor(action: ScriptAction, script: MatchScript, rng: CommentaryRng): string {
+  if (action.minute >= 91 && (action.kind === "extra_time" || action.kind.startsWith("shootout_"))) return action.commentary;
+  if (action.kind === "full_time" && script.actions.some((item) => item.kind === "extra_time")) return action.commentary;
   const index = script.actions.findIndex(({ id }) => id === action.id);
   const preceding = index < 0
     ? script.actions.filter(({ t }) => t <= action.t)

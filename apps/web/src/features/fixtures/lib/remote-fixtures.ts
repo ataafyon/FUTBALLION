@@ -13,7 +13,9 @@ export type FixtureClub = {
   isUser: boolean;
 };
 
-export function toFixture(row: FixtureRow): Fixture {
+export type ScheduleFixture = Fixture & { kind?: FixtureRow["kind"] };
+
+export function toFixture(row: FixtureRow): ScheduleFixture {
   return {
     id: row.id,
     leagueId: row.league_id,
@@ -24,6 +26,7 @@ export function toFixture(row: FixtureRow): Fixture {
     awayClubId: row.away_club_id,
     seed: 0, // istemci maçın seed'ini asla bilmez (adil oyun)
     result: row.result,
+    ...(row.kind && { kind: row.kind }),
   };
 }
 
@@ -39,8 +42,9 @@ export function toFixtureClub(row: ClubRow, userClubId: string): FixtureClub {
 
 export function toRemoteSchedule(season: number, rows: readonly FixtureRow[], clubs: readonly ClubRow[], userClubId: string) {
   const fixtures = rows.map(toFixture);
-  const rounds = [...new Set(fixtures.map((fixture) => fixture.round))].sort((a, b) => a - b);
-  const nextRound = fixtures.reduce<number | null>((next, fixture) => {
+  const league = fixtures.filter(({ kind }) => !kind || kind === "league");
+  const rounds = [...new Set(league.map((fixture) => fixture.round))].sort((a, b) => a - b);
+  const nextRound = league.reduce<number | null>((next, fixture) => {
     if (fixture.result) return next;
     return next === null ? fixture.round : Math.min(next, fixture.round);
   }, null);
@@ -48,4 +52,4 @@ export function toRemoteSchedule(season: number, rows: readonly FixtureRow[], cl
   return { season, fixtures, rounds, nextRound, clubs: clubs.map((club) => toFixtureClub(club, userClubId)) };
 }
 
-export type RemoteSchedule = ReturnType<typeof toRemoteSchedule>;
+export type RemoteSchedule = ReturnType<typeof toRemoteSchedule> & { serverNowMs?: number };

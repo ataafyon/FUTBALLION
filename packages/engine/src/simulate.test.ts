@@ -97,7 +97,7 @@ describe("simulateMatch", () => {
 });
 
 describe("kartlar ve sakatlıklar", () => {
-  const sampleSize = 5000;
+  const sampleSize = process.env.FUTBALLION_LONG_BALANCE === "1" ? 5000 : 2500;
   const home = makeTeam("A", 70);
   const away = makeTeam("B", 70);
 
@@ -156,7 +156,7 @@ describe("kartlar ve sakatlıklar", () => {
           removals[type]++;
           expect(playerId).toBeDefined();
           expect(matchesOut).toBeGreaterThanOrEqual(1);
-          expect(matchesOut).toBeLessThanOrEqual(type === "red" ? 1 : 3);
+          expect(matchesOut).toBeLessThanOrEqual(type === "red" ? 2 : 3);
           if (playerId) removed.add(playerId);
         }
       }
@@ -165,6 +165,22 @@ describe("kartlar ve sakatlıklar", () => {
     expect(removals.injury).toBeGreaterThan(0);
     expect(home.lineup).toHaveLength(11);
     expect(away.lineup).toHaveLength(11);
+  });
+
+  it("direkt kırmızı 2 maç, ikinci sarıdan gelen kırmızı 1 maç ceza getirir", () => {
+    const seen = { direct: 0, secondYellow: 0 };
+    for (let seed = 0; seed < 2000; seed++) {
+      const events = simulateMatch(home, away, seed).events;
+      events.forEach((event, index) => {
+        if (event.type !== "red") return;
+        const previous = events[index - 1];
+        const secondYellow = previous?.type === "yellow" && previous.playerId === event.playerId && previous.minute === event.minute;
+        expect(event.matchesOut).toBe(secondYellow ? 1 : 2);
+        seen[secondYellow ? "secondYellow" : "direct"]++;
+      });
+    }
+    expect(seen.direct).toBeGreaterThan(0);
+    expect(seen.secondYellow).toBeGreaterThan(0);
   });
 
   it("aynı tohumla karşılaştırıldığında kırmızı karttan sonra takım daha az gol atar", () => {

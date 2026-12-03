@@ -38,8 +38,8 @@ function normalizeProfanity(word: string): string {
 
 const profanity = new Set<string>(PROFANITY_WORDS.map(normalizeProfanity));
 
-// Harf sadeleştirince küfre benzeyen masum kelimeler (ör. "şık" → "sik").
-const INNOCENT_WORDS = new Set(["şık", "şıkça", "şıklık"]);
+// Harf sadeleştirince küfre benzeyen masum kelimeler (ör. "şık", "sık" → "sik").
+const INNOCENT_WORDS = new Set(["şık", "şıkça", "şıklık", "şik", "sık"]);
 
 export function filterProfanity(text: string): string {
   return text.replace(/[\p{L}\p{M}\p{N}_]+/gu, (word) =>
@@ -47,6 +47,11 @@ export function filterProfanity(text: string): string {
       ? "***"
       : word,
   );
+}
+
+/** Tekrar kontrolü için: görünmez karakterler ve baştaki/sondaki boşluk yok sayılır. */
+function repeatKey(text: string): string {
+  return text.normalize("NFC").replace(INVISIBLE, "").trim();
 }
 
 /**
@@ -58,7 +63,7 @@ export function rateLimit(history: readonly ChatHistoryEntry[], now: number): Me
   if (!candidate) return { ok: true };
 
   const previous = history.at(-2);
-  if (previous?.text.trim().normalize("NFC") === candidate.text.trim().normalize("NFC")) {
+  if (previous && repeatKey(previous.text) === repeatKey(candidate.text)) {
     return { ok: false, message: "Aynı mesajı art arda gönderemezsin." };
   }
 
@@ -71,8 +76,9 @@ export function rateLimit(history: readonly ChatHistoryEntry[], now: number): Me
   return { ok: true };
 }
 
+// "Ibrahim" Türkçe küçük harfte "ıbrahim" olur; etiketlemede ı ile i aynı sayılır.
 function normalizeName(name: string): string {
-  return name.normalize("NFC").toLocaleLowerCase("tr").normalize("NFC");
+  return name.normalize("NFC").toLocaleLowerCase("tr").normalize("NFC").replace(/ı/g, "i");
 }
 
 /** Bilinen adları mesajdaki ilk geçiş sırasıyla, birer kez döndürür. */

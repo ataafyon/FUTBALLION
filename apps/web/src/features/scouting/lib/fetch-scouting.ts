@@ -26,7 +26,7 @@ export async function fetchScoutingReport(
 
   const [fixtures, clubs] = await Promise.all([
     supabase.from("member_fixtures").select("*")
-      .eq("league_id", club.league_id).eq("season", club.worlds.season_number)
+      .eq("league_id", club.league_id).eq("season", club.worlds.season_number).eq("kind", "league")
       .order("round").order("kickoff_at").order("id"),
     supabase.from("clubs").select("id, name, short_name, crest").eq("league_id", club.league_id),
   ]);

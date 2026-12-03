@@ -1,6 +1,9 @@
 import { STARTING_ATTRIBUTES } from "@futballion/shared";
 import { describe, expect, it } from "vitest";
-import { applyTraining, defaultSessionStart, overlapsMatch, SEGMENTED_BROADCAST_MINUTES, type TrainingOptions } from "./index";
+import {
+  applyTraining, defaultSessionStart, DEFAULT_BROADCAST_MINUTES, matchWindow, overlapsMatch,
+  SEGMENTED_BROADCAST_MINUTES, WARMUP_MINUTES, type TrainingOptions,
+} from "./index";
 
 const minute = 60_000;
 const day = 1440 * minute;
@@ -25,7 +28,7 @@ describe("Saatli antrenman", () => {
     }
   });
 
-  it("sezonluk gelişimi %5 içinde tutar ve ikinci seansın bedelini artırır", () => {
+  it("sezonluk gelişimi %5 içinde tutar ve ikinci seansın getirisini azaltır", () => {
     const initial = { attributes: STARTING_ATTRIBUTES, age: 19, condition: 100 };
     const options: TrainingOptions = { intensity: "medium", focus: "attack", trainingGroundLevel: 1, minutesPlayed: 0, seed: 1 };
     const progression = (count: number, session?: TrainingOptions["session"]) => {
@@ -42,7 +45,26 @@ describe("Saatli antrenman", () => {
     const second = applyTraining(initial, { ...options, session: { duration: 90, second: true } });
     expect(second.attributes.finishing).toBeGreaterThan(50);
     expect(second.attributes.finishing).toBeLessThan(first.attributes.finishing);
-    expect(second.condition).toBeLessThan(first.condition);
-    expect(second.injuryRisk).toBeGreaterThan(first.injuryRisk);
+    expect(second.condition).toBe(first.condition);
+    expect(second.injuryRisk).toBe(first.injuryRisk);
+  });
+});
+
+describe("matchWindow", () => {
+  const kickoff = Date.UTC(2026, 11, 2, 15, 0);
+  const minute = 60_000;
+
+  it("ısınmayla başlar, varsayılan yayın süresiyle biter", () => {
+    expect(WARMUP_MINUTES).toBe(30);
+    expect(matchWindow(kickoff)).toEqual({
+      start: kickoff - WARMUP_MINUTES * minute,
+      end: kickoff + DEFAULT_BROADCAST_MINUTES * minute,
+    });
+  });
+
+  it("parçalı yayında bitişi uzatır, başlangıcı değiştirmez", () => {
+    const window = matchWindow(kickoff, SEGMENTED_BROADCAST_MINUTES);
+    expect(window.start).toBe(matchWindow(kickoff).start);
+    expect(window.end).toBe(kickoff + SEGMENTED_BROADCAST_MINUTES * minute);
   });
 });

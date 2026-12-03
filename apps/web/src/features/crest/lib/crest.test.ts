@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRng } from "@futballion/engine";
-import { CREST_COLORS, CREST_PATTERNS, CREST_SHAPES, CREST_SYMBOLS, randomCrest } from "./options";
+import { COLOR_LABELS, CREST_COLORS, CREST_PATTERNS, CREST_SHAPES, CREST_SYMBOLS, randomCrest } from "./options";
 import { CREST_UPLOAD_MAX_BYTES, validateCrestFile } from "./upload";
 
 describe("rastgele arma", () => {
@@ -34,5 +34,14 @@ describe("logo yükleme kuralları", () => {
   it("1 MB'tan büyük dosya reddedilir", () => {
     expect(validateCrestFile({ type: "image/png", size: CREST_UPLOAD_MAX_BYTES })).toBeNull();
     expect(validateCrestFile({ type: "image/png", size: CREST_UPLOAD_MAX_BYTES + 1 })).toMatch(/1 MB/);
+  });
+});
+
+describe("arma renk adları", () => {
+  it("her rengin benzersiz bir Türkçe adı vardır", () => {
+    const labels = CREST_COLORS.map((color) => COLOR_LABELS[color]);
+    expect(labels.every((label) => label && !label.startsWith("#"))).toBe(true);
+    expect(new Set(labels).size).toBe(CREST_COLORS.length);
+    expect(Object.keys(COLOR_LABELS)).toHaveLength(CREST_COLORS.length);
   });
 });

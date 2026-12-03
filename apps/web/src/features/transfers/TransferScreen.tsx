@@ -1,194 +1,176 @@
 "use client";
 
-import { ratingFromAttributes } from "@futballion/engine";
-import { POSITION_LABELS, POSITIONS } from "@futballion/shared";
-import { blockedAmount, minimumNextBid, timeLeftMs } from "@futballion/transfer";
+import { POSITION_LABELS, POSITIONS, ROLE_LABELS, ROLES, roleLine } from "@futballion/shared";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { loadClub, type SavedClub } from "@/features/team-builder/lib/storage";
-import { account, createListing, demoMarket, filterListings, highestPrice, openListings, submitBid, type Listing } from "./lib/market";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { bidOnListing, cancelListing, listPlayer, type TransferFeedback } from "./lib/actions";
+import { filterListings, formatAslan, timeRemaining, type Listing, type TransferMarket } from "./lib/market";
 
-const field = "w-full rounded-lg border border-brand-green bg-brand-charcoal p-2 text-brand-silver focus-visible:outline-brand-lime";
-const button = "rounded-lg border border-brand-green px-4 py-2 font-semibold hover:bg-brand-green/30";
-const primary = "rounded-lg bg-brand-lime px-4 py-2 font-bold text-brand-charcoal";
-const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
-const filters = [["minAge", "En az yaş"], ["maxAge", "En çok yaş"], ["minPrice", "En düşük fiyat"], ["maxPrice", "En yüksek fiyat"]] as const;
-const initialFilters = { position: "", minAge: "", maxAge: "", minPrice: "", maxPrice: "", sort: "end" };
+const field = "rounded border border-brand-green bg-brand-charcoal px-2 py-1 text-brand-silver";
+const button = "rounded bg-brand-green px-3 py-1 font-semibold disabled:opacity-50";
 
-function countdown(ms: number) {
-  const seconds = Math.ceil(ms / 1000);
-  return `${Math.floor(seconds / 3600)} sa ${Math.floor(seconds / 60) % 60} dk ${seconds % 60} sn`;
+export function ActionFeedback({ feedback }: { feedback: TransferFeedback }) {
+  if (!feedback) return null;
+  return "error" in feedback ? <p role="alert">{feedback.error}</p> : <p role="status">{feedback.message}</p>;
 }
 
-function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+function TransferForm({ action, children, label, disabled = false, primary = false }: {
+  action: (previous: TransferFeedback, form: FormData) => Promise<TransferFeedback>;
+  children: ReactNode;
+  label: string;
+  disabled?: boolean;
+  primary?: boolean;
+}) {
+  const [feedback, submit, pending] = useActionState(action, null);
   return (
-    <dialog ref={ref} aria-labelledby="transfer-dialog-title" onClose={close}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-brand-green bg-brand-deep p-5 text-brand-silver backdrop:bg-brand-charcoal/80">
-      <h2 id="transfer-dialog-title" className="mb-4 font-display text-xl font-bold">{title}</h2>
-      {children}
-    </dialog>
+    <form action={submit}>
+      <fieldset disabled={pending || disabled} className="flex flex-wrap items-center gap-2">
+        {children}
+        <button className={primary ? "rounded-lg bg-brand-lime px-4 py-2 font-bold text-brand-charcoal disabled:opacity-50" : button} type="submit">{label}</button>
+      </fieldset>
+      <ActionFeedback feedback={feedback} />
+    </form>
   );
 }
 
-export function TransferScreen() {
-  const [market, setMarket] = useState<{ club: SavedClub | null; key: string; listings: Listing[] }>();
-  const [now, setNow] = useState<Date>();
-  const [query, setQuery] = useState(initialFilters);
-  const [dialog, setDialog] = useState<{ kind: "sale" } | { kind: "bid"; id: string }>();
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-
-  useEffect(() => {
-    const club = loadClub();
-    const key = `futballion.transfer.v1.${club?.createdAt ?? "ziyaretci"}`;
-    const timestamp = new Date();
-    let listings: Listing[] | undefined;
-    try {
-      const raw = window.localStorage.getItem(key);
-      if (raw) {
-        const stored: unknown = JSON.parse(raw);
-        if (Array.isArray(stored)) listings = stored;
-      }
-      if (!listings) {
-        listings = demoMarket(timestamp);
-        window.localStorage.setItem(key, JSON.stringify(listings));
-      }
-    } catch {
-      // Depolama kullanılamadığında pazar oturum boyunca bellekte kalır.
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı kaydını yükle
-    setMarket({ club, key, listings: listings ?? demoMarket(timestamp) });
-    setNow(timestamp);
-    const interval = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(interval);
-  }, []);
-
-  if (!market || !now) return <p role="status">Transfer pazarı yükleniyor…</p>;
-  const { club, listings, key } = market;
-  const current = club ? account(club.id, club.players, listings, now) : null;
-  const visible = filterListings(openListings(listings, now), query);
-  const target = dialog?.kind === "bid" ? listings.find(({ auction }) => auction.id === dialog.id) : undefined;
-  const close = () => { setDialog(undefined); setError(""); };
-
-  function save(next: Listing[], message: string) {
-    setMarket({ club, key, listings: next });
-    try {
-      window.localStorage.setItem(key, JSON.stringify(next));
-      setNotice(message);
-    } catch {
-      setNotice(`${message} Tarayıcı kaydı yapılamadı. Değişiklik bu oturumda geçerli.`);
-    }
-    close();
-  }
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!club) return;
-    const data = new FormData(event.currentTarget);
-    const amount = Number(data.get("amount"));
-    const timestamp = new Date();
-    const fresh = account(club.id, club.players, listings, timestamp);
-    if (target) {
-      const result = submitBid(target, club.id, amount, fresh, timestamp);
-      if (!result.ok) return setError(result.reason);
-      save(listings.map((listing) => listing === target ? { ...listing, auction: result.auction } : listing), "Teklifiniz kaydedildi.");
-    } else {
-      const result = createListing(fresh, String(data.get("playerId")), amount, timestamp);
-      if (!result.listing) return setError(result.error);
-      save([...listings, result.listing], "Oyuncunuz satışa çıkarıldı.");
-    }
-  }
-
+function OfferTable({ title, listings, mode, now }: {
+  title: string;
+  listings: Listing[];
+  mode: "market" | "own" | "bids" | "recent";
+  now: number;
+}) {
+  const recent = mode === "recent";
   return (
-    <section className="mx-auto max-w-6xl space-y-5 text-brand-silver">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold italic">Transfer pazarı</h1>
-          <p className="mt-1 text-sm">Deneme pazarı</p>
-        </div>
-        {club
-          ? <button className={dialog ? button : primary} onClick={() => setDialog({ kind: "sale" })}>Satışa çıkar</button>
-          : <Link className={button} href="/kulup-kur">Teklif vermek için kulüp kur</Link>}
-      </header>
-
-      {current && <p className="rounded-lg bg-brand-deep px-4 py-3 text-sm">
-        Bütçe {money.format(current.budget)} · Bloke {money.format(current.blocked)} · Kullanılabilir {money.format(current.budget - current.blocked)}
-      </p>}
-      <p role="status" className={notice ? "text-sm" : "sr-only"}>{notice}</p>
-
-      <div className="grid grid-cols-2 gap-3 rounded-xl border border-brand-green/50 p-4 lg:grid-cols-6">
-        <label className="text-sm">Mevki
-          <select className={field} value={query.position} onChange={(event) => setQuery({ ...query, position: event.target.value })}>
-            <option value="">Tümü</option>
-            {POSITIONS.map((position) => <option key={position} value={position}>{POSITION_LABELS[position]}</option>)}
-          </select>
-        </label>
-        {filters.map(([key, label]) => <label key={key} className="text-sm">{label}
-          <input className={field} type="number" min="0" value={query[key]} onChange={(event) => setQuery({ ...query, [key]: event.target.value })} />
-        </label>)}
-        <label className="text-sm">Sıralama
-          <select className={field} value={query.sort} onChange={(event) => setQuery({ ...query, sort: event.target.value })}>
-            <option value="end">Bitişe en yakın</option>
-            <option value="price">En düşük fiyat</option>
-          </select>
-        </label>
-      </div>
-
-      {visible.length === 0 ? <p className="py-6 text-center">Bu ölçütlere uyan açık artırma yok.</p> :
-        <div className="overflow-x-auto rounded-xl border border-brand-green/50">
-          <table className="w-full whitespace-nowrap text-left text-sm [&_td]:p-3 [&_th]:p-3">
+    <section className="space-y-2 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+      <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">{title}</h2>
+      {listings.length === 0 ? <p>Kayıt yok.</p> : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left [&_td]:p-2 [&_th]:p-2" aria-label={title}>
             <thead className="bg-brand-deep">
-              <tr><th>Oyuncu</th><th>Mevki</th><th>Yaş</th><th>Genel güç</th><th>En yüksek teklif</th><th>Kalan süre</th><th>İşlem</th></tr>
+              <tr>
+                <th>Oyuncu</th><th>Rol</th><th>Yaş</th><th>Genel güç</th><th>Forma</th>
+                <th>En yüksek teklif</th><th>{recent ? "Sonuç" : "Kalan süre"}</th>
+                {!recent && <th>{mode === "bids" ? "Teklifim" : "İşlem"}</th>}
+              </tr>
             </thead>
             <tbody>
-              {visible.map(({ auction, player }) => {
-                const price = highestPrice(auction);
-                return (
-                  <tr key={auction.id} className="border-t border-brand-green/40">
-                    <th scope="row">{player.firstName} {player.lastName}</th>
-                    <td>{POSITION_LABELS[player.position]}</td>
-                    <td>{player.age}</td>
-                    <td>{ratingFromAttributes(player.position, player.attributes)}</td>
-                    <td>{price ? money.format(price) : <>Teklif yok <span className="block text-xs">Başlangıç {money.format(auction.startPrice)}</span></>}</td>
-                    <td className="tabular-nums">{countdown(timeLeftMs(auction, now))}</td>
-                    <td>{club && (auction.sellerClubId === club.id ? "Satışta" :
-                      <button className={button} onClick={() => setDialog({ kind: "bid", id: auction.id })}
-                        aria-label={`${player.firstName} ${player.lastName} için teklif ver`}>Teklif ver</button>)}</td>
-                  </tr>
-                );
-              })}
+              {listings.map(({ id, player, startPrice, highest, endsAt, status, myBid, ahead }) => (
+                <tr key={id} className="border-t border-brand-green/50">
+                  <td>{player.name}</td><td>{ROLE_LABELS[player.role]}</td><td className="font-display text-lg font-extrabold tabular-nums">{player.age}</td>
+                  <td className="font-display text-lg font-extrabold tabular-nums">{player.rating}</td><td><span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-brand-green bg-brand-deep font-display text-lg font-extrabold tabular-nums text-brand-silver">{player.shirtNumber}</span></td>
+                  <td>{highest === undefined ? <>Teklif yok <small className="block">Başlangıç {formatAslan(startPrice)}</small></> : <strong className="font-display text-lg font-extrabold tabular-nums">{formatAslan(highest)}</strong>}</td>
+                  <td className="whitespace-nowrap">{recent ? (status === "sold" ? "Satıldı" : "Satılmadı") : timeRemaining(endsAt, now)}</td>
+                  {mode === "market" && <td>
+                    <TransferForm action={bidOnListing} label="Teklif ver" disabled={endsAt <= now}>
+                      <input type="hidden" name="auction" value={id} />
+                      <input className={`${field} w-28`} aria-label={`${player.name} için teklif (AS)`} name="amount" type="number" min="1" step="1" required />
+                    </TransferForm>
+                  </td>}
+                  {mode === "own" && <td>{highest === undefined && (
+                    <TransferForm action={cancelListing} label="İlanı kaldır">
+                      <input type="hidden" name="auction" value={id} />
+                    </TransferForm>
+                  )}</td>}
+                  {mode === "bids" && <td>{myBid !== undefined && formatAslan(myBid)} · {ahead ? "Öndeyim" : "Geçildim"}</td>}
+                </tr>
+              ))}
             </tbody>
           </table>
-        </div>}
-
-      {dialog && current && club &&
-        <Dialog close={close} title={target ? `${target.player.firstName} ${target.player.lastName} için teklif ver` : "Oyuncu satışa çıkar"}>
-          <form className="space-y-4" onSubmit={submit} noValidate>
-            {target ? <div className="space-y-1 text-sm">
-              <p>En az teklif {money.format(minimumNextBid(target.auction))}</p>
-              <p>Bütçe {money.format(current.budget)} · Bloke {money.format(current.blocked)}</p>
-              <p>Bu teklif için kullanılabilir {money.format(current.budget - blockedAmount(club.id, current.open.filter(({ id }) => id !== target.auction.id)))}</p>
-            </div> : <label className="block text-sm">Oyuncu
-              <select className={field} name="playerId" defaultValue="">
-                <option value="" disabled>Oyuncu seçin</option>
-                {current.saleOptions.map((player) => <option key={player.id} value={player.id}>{player.firstName} {player.lastName}</option>)}
-              </select>
-            </label>}
-            <label className="block text-sm">{target ? "Teklif tutarı (₺)" : "Başlangıç fiyatı (₺)"}
-              <input className={field} name="amount" type="number" min="1" step="1" required
-                defaultValue={target ? minimumNextBid(target.auction) : undefined} />
-            </label>
-            {error && <p role="alert" className="rounded-lg bg-brand-charcoal p-2 text-sm">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" className={button} onClick={close}>Vazgeç</button>
-              <button className={primary} type="submit">{target ? "Teklifi gönder" : "Satışa çıkar"}</button>
-            </div>
-          </form>
-        </Dialog>}
+        </div>
+      )}
     </section>
+  );
+}
+
+const numericFilters = [
+  ["minAge", "En az yaş"], ["maxAge", "En çok yaş"],
+  ["minPrice", "En düşük fiyat (AS)"], ["maxPrice", "En yüksek fiyat (AS)"],
+] as const;
+const initialFilters = { position: "", sort: "end", minAge: "", maxAge: "", minPrice: "", maxPrice: "" };
+
+function OnlineMarket({ market }: { market: TransferMarket }) {
+  const router = useRouter();
+  const { serverNow } = market;
+  const [filters, setFilters] = useState(initialFilters);
+  const [clock, setClock] = useState({ sample: serverNow, now: serverNow });
+
+  useEffect(() => {
+    const receivedAt = performance.now();
+    const timer = window.setInterval(() => {
+      setClock({ sample: serverNow, now: serverNow + performance.now() - receivedAt });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [serverNow]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => router.refresh(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [router]);
+
+  const now = clock.sample === serverNow ? clock.now : serverNow;
+
+  return (
+    <>
+      <dl className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-brand-green bg-brand-deep p-4">
+        <div><dt>Bütçe</dt><dd>{formatAslan(market.budget)}</dd></div>
+        <div><dt>Bloke</dt><dd>{formatAslan(market.blocked)}</dd></div>
+        <div><dt>Kullanılabilir</dt><dd className="font-bold text-brand-lime">{formatAslan(market.available)}</dd></div>
+      </dl>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend>Pazar filtreleri</legend>
+        <select aria-label="Rol" className={field} value={filters.position}
+          onChange={(event) => setFilters({ ...filters, position: event.target.value })}>
+          <option value="">Tüm roller</option>
+          {POSITIONS.map((position) => (
+            <optgroup key={position} label={POSITION_LABELS[position]}>
+              {position !== "GK" && <option value={position}>Tüm {POSITION_LABELS[position].toLocaleLowerCase("tr-TR")}</option>}
+              {ROLES.filter((role) => roleLine(role) === position).map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        {numericFilters.map(([key, label]) => (
+          <input key={key} aria-label={label} placeholder={label} className={`${field} w-36`} type="number" min="0"
+            value={filters[key]} onChange={(event) => setFilters({ ...filters, [key]: event.target.value })} />
+        ))}
+        <select aria-label="Sıralama" className={field} value={filters.sort}
+          onChange={(event) => setFilters({ ...filters, sort: event.target.value })}>
+          <option value="end">Bitiş zamanı</option>
+          <option value="price">En düşük fiyat</option>
+        </select>
+      </fieldset>
+      <OfferTable title="Pazar" listings={filterListings(market.market, filters)} mode="market" now={now} />
+      <OfferTable title="İlanlarım" listings={market.own} mode="own" now={now} />
+      <section className="space-y-2 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Satışa çıkar</h2>
+        {market.players.length > 0 ? (
+          <TransferForm action={listPlayer} label="İlan aç" primary>
+            <select name="player" aria-label="Oyuncu" className={field} defaultValue="" required>
+              <option value="" disabled>Oyuncu seç</option>
+              {market.players.map(({ id, name, shirtNumber }) => <option key={id} value={id}>{shirtNumber} · {name}</option>)}
+            </select>
+            <label className="flex flex-wrap items-center gap-2">Başlangıç fiyatı (AS)
+              <input className={`${field} w-32`} name="amount" type="number" min="1" step="1" required />
+            </label>
+          </TransferForm>
+        ) : <p>Satışa çıkarılabilecek oyuncu yok.</p>}
+      </section>
+      <OfferTable title="Tekliflerim" listings={market.bids} mode="bids" now={now} />
+      <OfferTable title="Son transferler" listings={market.recent} mode="recent" now={now} />
+    </>
+  );
+}
+
+export function TransferScreen({ market }: { market: TransferMarket | null }) {
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 text-brand-silver">
+      <h1 className="font-display text-3xl font-extrabold italic">Transfer pazarı</h1>
+      {market ? <OnlineMarket market={market} /> : (
+        <div className="space-y-2 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+          <p>Transfer pazarı için bir dünyaya katıl.</p>
+          <Link href="/dunya" className="text-brand-lime underline">Dünyaya git</Link>
+        </div>
+      )}
+    </div>
   );
 }

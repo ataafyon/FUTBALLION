@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { AWAY_TEAM, HOME_TEAM } from "../../demo-match/sample-teams";
 import { prepareMatchScript } from "../../live-match-data/script";
 import {
-  DEFAULT_LABEL_MODE, LABEL_HEIGHT, importantLabels, labelHeights, labelText, nearestHolder, parseLabelMode, selectLabels,
+  DEFAULT_LABEL_MODE, LABEL_HEIGHT, LABEL_ROW, LABEL_WIDTH, importantLabels, labelHeights, labelText, nearestHolder, parseLabelMode, placeLabel, selectLabels,
 } from "./labels";
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -91,4 +91,24 @@ describe("oyuncu etiketleri (GÖR-24)", () => {
     expect(new Set(close).size).toBe(3);
     expect(close[0]).toBe(LABEL_HEIGHT);
   });
+});
+
+it("aynı noktaya düşen etiketleri ayrı ekran satırlarına yerleştirir", () => {
+  const anchor = { x: 20, y: 110 };
+  const viewport = { width: 320, height: 240 };
+  const first = placeLabel(anchor, viewport, []);
+  expect(first.x).toBe(0);
+  expect(placeLabel(anchor, viewport, [first])).toEqual({ x: 0, y: first.y - LABEL_ROW });
+});
+
+it("dar ekranda aynı noktaya yığılan 22 etiketi ayırır", () => {
+  const anchor = { x: 15, y: 90 };
+  const viewport = { width: 320, height: 180 };
+  const occupied: { x: number; y: number }[] = [];
+  for (let index = 0; index < 22; index++) {
+    const box = placeLabel(anchor, viewport, occupied);
+    expect(occupied.every((other) =>
+      Math.abs(other.x - box.x) >= LABEL_WIDTH || Math.abs(other.y - box.y) >= LABEL_ROW)).toBe(true);
+    occupied.push(box);
+  }
 });

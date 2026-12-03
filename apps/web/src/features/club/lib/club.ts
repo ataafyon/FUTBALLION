@@ -15,6 +15,14 @@ export function summarizeSquad(players: readonly Player[]) {
   return { count: players.length, averageAge: players.length ? averageAge(players) : null, roles };
 }
 
+export type SquadSummary = ReturnType<typeof summarizeSquad>;
+
+export type NextClubMatch = {
+  fixture: Pick<Fixture, "round" | "kickoffAt">;
+  atHome: boolean;
+  opponent: { name: string; crest: Crest };
+};
+
 export function findNextMatch(season: LocalSeason | null, clubId: string) {
   if (!season) return null;
 

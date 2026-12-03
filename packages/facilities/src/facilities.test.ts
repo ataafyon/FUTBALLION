@@ -5,6 +5,9 @@ import {
   conditionRecoveryBonus,
   facilityEffect,
   fanShopIncome,
+  formatTrainingHours,
+  youthAttributeValue,
+  youthTrainingHours,
   injuryRecoveryMultiplier,
   maintenanceCost,
   stadiumCapacity,
@@ -78,6 +81,11 @@ describe("tesis inşaatı", () => {
     expect(building.stadium.level).toBe(1);
   });
 
+  it("bitiş zamanı bozuk inşaatı bitmiş sayar", () => {
+    const broken = { ...initial, stadium: { level: 1, upgradeCompletesAt: "geçersiz" } };
+    expect(completeUpgrades(broken, now).stadium).toEqual({ level: 2, upgradeCompletesAt: null });
+  });
+
   it("süresi dolan inşaatı hesaba katarak bir sonraki yükseltmeyi başlatır", () => {
     const building = startUpgrade(initial, "stadium", now);
     expect(canStartUpgrade(building, "stadium", upgradeCost("stadium", 2), finish).ok).toBe(false);
@@ -103,8 +111,21 @@ describe("tesis etkileri", () => {
     expect(facilityEffect("stadium", 8)).toEqual({ label: "Kapasite", value: "12.000 kişi" });
     expect(facilityEffect("trainingGround", 2).value).toBe("1,05 kat");
     expect(facilityEffect("physioClinic", 2).value).toBe("0,96 kat");
-    expect(facilityEffect("fitnessCenter", 2).value).toBe("+1 puan");
-    expect(facilityEffect("fanShop", 2).value).toBe("4.000 oyun parası");
-    expect(facilityEffect("youthAcademy", 2).value).toBe("Kurallar henüz belirlenmedi");
+    expect(facilityEffect("fitnessCenter", 2).value).toBe("+1 puan / 48 saat");
+    expect(facilityEffect("fanShop", 2).value).toBe("4.000 AS");
+    expect(facilityEffect("youthAcademy", 1).value).toBe("10 gün, güç 40");
+    expect(facilityEffect("youthAcademy", 2).value).toBe("9 gün 5 saat, güç 41");
+  });
+
+  it("gençlik akademisi: seviye 1 → 240 saat/40, seviye 10 → 72 saat/50", () => {
+    const table = Array.from({ length: 10 }, (_, index) => [youthTrainingHours(index + 1), youthAttributeValue(index + 1)]);
+    expect(table).toEqual([
+      [240, 40], [221, 41], [203, 42], [184, 43], [165, 44],
+      [147, 46], [128, 47], [109, 48], [91, 49], [72, 50],
+    ]);
+    expect(formatTrainingHours(72)).toBe("3 gün");
+    expect(formatTrainingHours(221.5)).toBe("9 gün 6 saat");
+    expect(formatTrainingHours(-3)).toBe("0 saat");
+    expect(() => youthTrainingHours(11)).toThrow(RangeError);
   });
 });

@@ -26,6 +26,7 @@ export type ActionKind =
   | "miss" // top dışarı / direk
   | "goal" // gol (actor = golü atan)
   | "celebration" // gol sevinci
+  | "goal_return" // gol sonrası topu santraya gönderme
   | "foul" // faul (actor yapan, target yapılan)
   | "yellow_card" // sarı kart (actor = kartı gören)
   | "red_card"
@@ -37,6 +38,10 @@ export type ActionKind =
   | "injury" // sakatlık (actor yerde kalır)
   | "substitution" // oyuncu değişikliği (actor çıkan, target giren)
   | "half_time"
+  | "extra_time"
+  | "shootout_start"
+  | "shootout_kick"
+  | "shootout_result"
   | "full_time";
 
 export interface TeamInfo {
@@ -85,14 +90,19 @@ export interface ScriptAction {
   duration: number;
   /** Vuruş hazırlığı, milisaniye. Top bu süreden sonra yola çıkar. */
   windupMs?: number;
+  /** Top hedefe eylem tamamlanmadan ulaşırsa uçuş süresi. */
+  flightMs?: number;
   /** Santra veya devre arası hazırlığının aşaması. */
   restart?: "goal" | "half_time" | "half_time_exit";
   /** Santrada aktif oyuncuların yerleri. */
   kickoffPositions?: Record<string, PitchPoint>;
+  /** Duran topun vuruş anına kadar oyuncuların yerleşeceği noktalar. */
+  setPiecePositions?: Record<string, PitchPoint>;
   /** Ekranda gösterilen maç dakikası (1–90+). */
   minute: number;
   kind: ActionKind;
   highlight: boolean;
+  shootout?: { scored: boolean; home: number; away: number; playerName: string };
   side: Side | null;
   /** Eylemi yapan oyuncu (ScriptPlayer.id). */
   actor?: string;

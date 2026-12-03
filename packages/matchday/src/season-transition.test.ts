@@ -1,7 +1,9 @@
-import { ROUNDS_PER_SEASON } from "@futballion/shared";
+import { ATTRIBUTE_GROUPS, ROUNDS_PER_SEASON, STARTING_ATTRIBUTES } from "@futballion/shared";
 import { generateBotClub } from "@futballion/worldgen";
 import { describe, expect, it } from "vitest";
 import { createLocalSeason, playRound, startNextLocalSeason } from "./index";
+
+import { declineWithAge } from "./season-transition";
 
 const { club: userClub, players: userPlayers } = generateBotClub({
   id: "user", worldId: "demo", leagueId: "demo", seed: 12, startingBudget: 0,
@@ -9,6 +11,22 @@ const { club: userClub, players: userPlayers } = generateBotClub({
 const opening = createLocalSeason({ userClub, userPlayers, seed: 42, startDate: "2026-12-01" });
 
 describe("yerel sezon geçişi", () => {
+  it.each([30, 31, 32, 33, 34])("%i yaşta gerileme ilgili özelliklerle sınırlı ve belirlenimli", (age) => {
+    const player = { ...userPlayers[0]!, age, attributes: STARTING_ATTRIBUTES };
+    const result = declineWithAge(player, 371);
+    expect(result).toEqual(declineWithAge(player, 371));
+    for (const [group, { attributes }] of Object.entries(ATTRIBUTE_GROUPS)) {
+      for (const key of attributes) {
+        const drop = 50 - result.attributes[key];
+        if (age < 31 || (age < 33 && group !== "physical")) expect(drop).toBe(0);
+        else {
+          expect(drop).toBeGreaterThanOrEqual(1);
+          expect(drop).toBeLessThanOrEqual(group === "physical" ? 3 : 2);
+        }
+      }
+    }
+  });
+
   it("sezon bitmeden veya eksik sonuç varken yeni sezon açmaz", () => {
     expect(startNextLocalSeason(opening, 100)).toBe(opening);
     const missingResults = { ...opening, nextRound: ROUNDS_PER_SEASON + 1 };
@@ -24,7 +42,7 @@ describe("yerel sezon geçişi", () => {
     expect(next).toMatchObject({ season: 2, nextRound: 1, leagueId: finished.leagueId, seed: 100 });
     expect(next.clubs).toEqual(finished.clubs);
     for (const [id, squad] of Object.entries(finished.players)) {
-      expect(next.players[id]).toEqual(squad.map((player) => ({ ...player, age: player.age + 1 })));
+      expect(next.players[id]).toEqual(squad.map((player) => declineWithAge({ ...player, age: player.age + 1 }, 100)));
     }
     expect(next.fixtures).toHaveLength(240);
     const oldIds = new Set(finished.fixtures.map((fixture) => fixture.id));
