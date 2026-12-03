@@ -94,12 +94,16 @@ function WaitingMatch({ script, kickoffMs, serverNowMs, isDemo, hasResult }: Pro
   useEffect(() => {
     if (!waitingForResult) return;
     const first = window.setTimeout(() => router.refresh(), 0);
-    const timer = window.setInterval(() => router.refresh(), 15_000);
+    const timer = window.setInterval(() => router.refresh(), isDemo ? 15_000 : 1000);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(timer);
     };
-  }, [router, waitingForResult]);
+  }, [router, waitingForResult, isDemo]);
+
+  if (!isDemo && waitingForResult) {
+    return <MatchPlayer script={script} startAt={kickoffMs} serverNow={serverNowMs} liveIsGrowing />;
+  }
 
   const playbackMs = playingReplay ? replay.playbackMs : match.playbackMs;
   const frame = matchFrame(script, match.phase === "scheduled" || !hasResult ? -1 : playbackMs, 5);
