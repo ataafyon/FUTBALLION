@@ -165,7 +165,7 @@ Her kulüp tüm tesislere **seviye 1** ile başlar. Herkes eşittir.
 
 Geliştirme kuralları (öneri, dengelenecek):
 - Seviyeler **1–10**. Her seviye bir öncekinden pahalıdır.
-- Geliştirme hem **para** hem **inşaat süresi** ister. Öneri: seviye 2 için 1 gün, seviye 10 için 10 gün.
+- Geliştirme hem **para** hem **inşaat süresi** ister. Seviye başına 1 gün: seviye 2 için 1 gün, seviye 10 için 9 gün.
 - Aynı anda tek inşaat yapılabilir.
 - Stadyum inşaatı sırasında kapasite düşmez (basitlik için).
 - Tesislerin bakım gideri olur; yüksek seviye = yüksek gider.

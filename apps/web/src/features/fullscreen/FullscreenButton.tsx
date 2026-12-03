@@ -106,14 +106,14 @@ export function FullscreenButton({ className = "" }: { className?: string }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="fullscreen-guide-title"
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-4 sm:items-center"
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-brand-charcoal/80 p-4 sm:items-center"
           onClick={() => setGuideOpen(false)}
         >
           <div
             className="w-full max-w-sm rounded-2xl border border-brand-green bg-brand-deep p-5 text-brand-silver shadow-[0_0_40px_-10px_var(--color-brand-lime)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 id="fullscreen-guide-title" className="font-display text-xl font-extrabold italic text-white">
+            <h2 id="fullscreen-guide-title" className="font-display text-xl font-extrabold italic text-brand-silver">
               Tam ekran için
             </h2>
             <p className="mt-2 text-sm text-brand-silver/80">

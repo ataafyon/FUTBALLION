@@ -1,8 +1,9 @@
 import "server-only";
 
 import type { SegmentIntervention } from "@futballion/engine";
-import { FACILITY_MIN_LEVEL, type Club, type Tactic } from "@futballion/shared";
+import { type Club, type Tactic } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { currentFacilities } from "../../facilities/lib/current";
 import { runCompletedTraining, runLegacyTraining } from "../../server-training/lib/run";
 import { toTacticPlayer } from "../../tactics/lib/remote-tactic";
 import type { Checkpoint, MatchdayStore } from "./run";
@@ -74,10 +75,10 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         startingEleven: saved.starting_eleven, substitutes: saved.substitutes,
         ...(saved.substitution_plan !== undefined && { substitutionPlan: saved.substitution_plan }),
       } : undefined;
-      const facilities = club.data.facilities as Partial<Club["facilities"]> | null;
+      const facilities = currentFacilities(club.data.facilities as Partial<Club["facilities"]> | null, new Date());
       const facilityLevels = {
-        physioClinic: facilities?.physioClinic?.level ?? FACILITY_MIN_LEVEL,
-        fitnessCenter: facilities?.fitnessCenter?.level ?? FACILITY_MIN_LEVEL,
+        physioClinic: facilities.physioClinic.level,
+        fitnessCenter: facilities.fitnessCenter.level,
       };
       const soldPlayerIds = new Set<string>();
       if (tactic) {

@@ -43,19 +43,15 @@ export function planWorldPopulation(worldId: string, leagueIds: readonly string[
   const startDate = tomorrow.toISOString().slice(0, 10);
 
   const { clubs, players } = generateWorldBots({ worldId, leagueIds, seed, startingBudget: ECONOMY_BALANCE.startingBudget });
-  // Bazı iki kelimeli adlar, İdman Yurdu ekiyle veritabanının 24 karakter sınırını aşar.
-  const namedClubs = clubs.map((club) => club.name.length > 24
-    ? { ...club, name: club.name.replace(/ İdman Yurdu$/, " SK") }
-    : club);
   const fixtures = leagueIds.flatMap((leagueId, index) => generateFixtures({
     leagueId,
-    clubIds: namedClubs.filter((club) => club.leagueId === leagueId).map((club) => club.id),
+    clubIds: clubs.filter((club) => club.leagueId === leagueId).map((club) => club.id),
     season: 1,
     startDate,
     seed: seed + index,
   }));
 
-  return { clubs: namedClubs, players, fixtures };
+  return { clubs, players, fixtures };
 }
 
 export async function writeWorldPopulation(

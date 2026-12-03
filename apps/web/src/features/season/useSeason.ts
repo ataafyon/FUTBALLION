@@ -5,7 +5,9 @@
 // Kulüp kurulmadıysa season = null olur.
 
 import { useCallback, useEffect, useState } from "react";
-import { completeDemoUpgrades } from "../facilities/lib/demo";
+import { completeUpgrades } from "@futballion/facilities";
+import { isSupabaseConfigured } from "../../lib/supabase/env";
+import { readClubFacilities } from "../facilities/lib/actions";
 import { loadDemo } from "../facilities/lib/storage";
 import { loadClub } from "../team-builder/lib/storage";
 import { createDemoSeason, playNextRound as advanceSeason } from "./lib/demo-season";
@@ -16,6 +18,19 @@ import type { LocalSeason } from "./lib/types";
 export function useSeason() {
   const [season, setSeason] = useState<LocalSeason | null>(null);
   const [loading, setLoading] = useState(true);
+  const [facilities, setFacilities] = useState<Awaited<ReturnType<typeof readClubFacilities>>>();
+
+  useEffect(() => {
+    let active = true;
+    const remoteFacilities = isSupabaseConfigured ? readClubFacilities() : Promise.resolve(null);
+    remoteFacilities.then((remote) => {
+      if (active) setFacilities(remote ?? loadDemo()?.facilities ?? null);
+    }).catch((error: unknown) => {
+      console.error("Tesisler okunamadı.", error);
+      if (active) setFacilities(null);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let s = loadSeason();
@@ -33,10 +48,10 @@ export function useSeason() {
   }, []);
 
   const playNextRound = useCallback(() => {
-    const demo = loadDemo();
-    const facilities = demo ? completeDemoUpgrades(demo, new Date()).facilities : undefined;
-    setSeason((s) => (s ? advanceSeason(s, { facilities }) : s));
-  }, []);
+    if (facilities === undefined) return;
+    const current = facilities ? completeUpgrades(facilities, new Date()) : undefined;
+    setSeason((s) => (s ? advanceSeason(s, { facilities: current }) : s));
+  }, [facilities]);
 
   useEffect(() => {
     if (season) saveSeason(season);
@@ -48,5 +63,5 @@ export function useSeason() {
     window.location.reload();
   }, []);
 
-  return { season, loading, playNextRound, reset };
+  return { season, loading, playNextRound, reset, facilities };
 }

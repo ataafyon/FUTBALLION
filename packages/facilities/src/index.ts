@@ -96,7 +96,7 @@ export function injuryRecoveryMultiplier(level: number): number {
   return 1 - levelsAboveBase(level) * balance.physioClinic.durationReductionPerLevel;
 }
 
-/** Maçlar arası yenilenmeye eklenen kondisyon puanı. */
+/** Kondisyon merkezinin saatlik yenilenmeye eklediği kondisyon puanı (seviye başına puan 48 saate yayılır). */
 export function conditionRecoveryBonus(level: number): number {
   return levelsAboveBase(level) * balance.fitnessCenter.conditionPointsPerLevel / 48;
 }

@@ -2,6 +2,7 @@
 
 import { startNextLocalSeason, type LocalSeason } from "@futballion/matchday";
 import { ROUNDS_PER_SEASON } from "@futballion/shared";
+import Link from "next/link";
 import { useState } from "react";
 import { loadSeason, saveSeason } from "../season/lib/storage";
 import { useSeason } from "../season/useSeason";
@@ -34,7 +35,15 @@ export function SeasonEndScreen() {
       {loading ? (
         <p role="status">Sezon yükleniyor…</p>
       ) : !season ? (
-        <p>Sezonu görmek için önce kulübünü kur.</p>
+        <div>
+          <p>Sezonu görmek için önce kulübünü kur.</p>
+          <Link
+            href="/kulup-kur"
+            className="mt-4 inline-block -skew-x-6 rounded-lg bg-brand-lime px-8 py-3 font-display font-extrabold uppercase italic tracking-wider text-brand-charcoal"
+          >
+            Kulübünü kur
+          </Link>
+        </div>
       ) : !summary ? (
         <div className={panel} role="status">
           {startedSeason && <p className="mb-2 font-bold text-brand-lime">{season.season}. sezon başladı!</p>}

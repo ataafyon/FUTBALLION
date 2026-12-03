@@ -1,6 +1,6 @@
 "use client";
 
-import { POSITION_LABELS, POSITIONS } from "@futballion/shared";
+import { POSITION_LABELS, POSITIONS, ROLE_LABELS, ROLES, roleLine } from "@futballion/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
@@ -48,7 +48,7 @@ function OfferTable({ title, listings, mode, now }: {
           <table className="w-full text-left [&_td]:p-2 [&_th]:p-2" aria-label={title}>
             <thead className="bg-brand-deep">
               <tr>
-                <th>Oyuncu</th><th>Mevki</th><th>Yaş</th><th>Genel güç</th><th>Forma</th>
+                <th>Oyuncu</th><th>Rol</th><th>Yaş</th><th>Genel güç</th><th>Forma</th>
                 <th>En yüksek teklif</th><th>{recent ? "Sonuç" : "Kalan süre"}</th>
                 {!recent && <th>{mode === "bids" ? "Teklifim" : "İşlem"}</th>}
               </tr>
@@ -56,7 +56,7 @@ function OfferTable({ title, listings, mode, now }: {
             <tbody>
               {listings.map(({ id, player, startPrice, highest, endsAt, status, myBid, ahead }) => (
                 <tr key={id} className="border-t border-brand-green/50">
-                  <td>{player.name}</td><td>{POSITION_LABELS[player.position]}</td><td>{player.age}</td>
+                  <td>{player.name}</td><td>{ROLE_LABELS[player.role]}</td><td>{player.age}</td>
                   <td>{player.rating}</td><td>{player.shirtNumber}</td>
                   <td>{highest === undefined ? <>Teklif yok <small className="block">Başlangıç {formatAslan(startPrice)}</small></> : formatAslan(highest)}</td>
                   <td className="whitespace-nowrap">{recent ? (status === "sold" ? "Satıldı" : "Satılmadı") : timeRemaining(endsAt, now)}</td>
@@ -118,10 +118,15 @@ function OnlineMarket({ market }: { market: TransferMarket }) {
       </dl>
       <fieldset className="flex flex-wrap gap-2">
         <legend>Pazar filtreleri</legend>
-        <select aria-label="Mevki" className={field} value={filters.position}
+        <select aria-label="Rol" className={field} value={filters.position}
           onChange={(event) => setFilters({ ...filters, position: event.target.value })}>
-          <option value="">Tüm mevkiler</option>
-          {POSITIONS.map((position) => <option key={position} value={position}>{POSITION_LABELS[position]}</option>)}
+          <option value="">Tüm roller</option>
+          {POSITIONS.map((position) => (
+            <optgroup key={position} label={POSITION_LABELS[position]}>
+              {position !== "GK" && <option value={position}>Tüm {POSITION_LABELS[position].toLocaleLowerCase("tr-TR")}</option>}
+              {ROLES.filter((role) => roleLine(role) === position).map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
+            </optgroup>
+          ))}
         </select>
         {numericFilters.map(([key, label]) => (
           <input key={key} aria-label={label} placeholder={label} className={`${field} w-36`} type="number" min="0"

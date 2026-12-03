@@ -2,9 +2,7 @@
 
 import type { AchievementRarity } from "@futballion/achievements";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { loadDemo } from "@/features/facilities/lib/storage";
-import { useSeason } from "@/features/season/useSeason";
+import { useSeason } from "../season/useSeason";
 import { AchievementIcon } from "./icons";
 import { achievementSummary, evaluateSeason, type AchievementView } from "./lib/context";
 
@@ -31,7 +29,7 @@ function AchievementCard({ a }: { a: AchievementView }) {
         <AchievementIcon name={a.icon} />
       </span>
       <div className="min-w-0">
-        <p className="font-display font-bold italic text-white">{a.name}</p>
+        <p className="font-display font-bold italic text-brand-silver">{a.name}</p>
         <p className="mt-0.5 text-xs text-brand-silver">{a.description}</p>
         <p className="mt-1.5 text-[0.625rem] font-bold uppercase tracking-widest text-brand-silver/70">
           {style.label} · {a.earned ? "Kazanıldı" : "Kilitli"}
@@ -47,20 +45,14 @@ function AchievementCard({ a }: { a: AchievementView }) {
 }
 
 export function AchievementsScreen() {
-  const { season, loading } = useSeason();
-  const [facilities, setFacilities] = useState<ReturnType<typeof loadDemo>>(undefined);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- tarayıcı deposundan tek seferlik yükleme
-    setFacilities(loadDemo());
-  }, []);
+  const { season, loading, facilities } = useSeason();
 
   if (loading) return null;
 
   if (!season) {
     return (
       <section className="mx-auto max-w-3xl rounded-2xl border border-brand-green bg-brand-deep px-6 py-12 text-center">
-        <h1 className="font-display text-3xl font-extrabold italic text-white">Rozetler</h1>
+        <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Rozetler</h1>
         <p className="mt-3 text-brand-silver">Rozet kazanmak için önce kulübünü kur.</p>
         <Link
           href="/kulup-kur"
@@ -72,17 +64,17 @@ export function AchievementsScreen() {
     );
   }
 
-  const views = evaluateSeason(season, facilities?.facilities ?? {});
+  const views = evaluateSeason(season, facilities ?? {});
   const summary = achievementSummary(views);
   const sorted = [...views.filter((v) => v.earned), ...views.filter((v) => !v.earned)];
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <h1 className="font-display text-3xl font-extrabold italic text-white">Rozetler</h1>
+      <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Rozetler</h1>
 
       <section className="rounded-2xl border border-brand-green/50 bg-brand-deep/40 p-4" aria-label="Rozet ilerlemesi">
         <p className="flex items-baseline justify-between gap-3 text-sm text-brand-silver">
-          <span className="font-display text-lg font-bold italic text-white">{summary.text}</span>
+          <span className="font-display text-lg font-bold italic text-brand-silver">{summary.text}</span>
           <span className="font-mono text-brand-lime">%{summary.percent}</span>
         </p>
         <div

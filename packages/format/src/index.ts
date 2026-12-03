@@ -20,10 +20,11 @@ function numberFormat(minimumFractionDigits: number, maximumFractionDigits: numb
   return new Intl.NumberFormat(LOCALE, { minimumFractionDigits, maximumFractionDigits });
 }
 
-/** "12.000", "1.234,5" (Türkçe binlik nokta, ondalık virgül). */
+/** "12.000", "1.234,5" (Türkçe binlik nokta, ondalık virgül). Sıfıra yuvarlanan eksi değer "-0" değil "0" yazılır. */
 export function formatNumber(value: number, maximumFractionDigits = 0): string {
   if (!Number.isFinite(value)) return "–";
-  return numberFormat(0, maximumFractionDigits).format(value);
+  const text = numberFormat(0, maximumFractionDigits).format(value);
+  return /[1-9]/.test(text) ? text : text.replace(/^[-−]/, "");
 }
 
 /**
@@ -47,11 +48,12 @@ export function formatShortNumber(value: number, maximumFractionDigits = 2): str
   }
   // 1000'den küçük: tam sayıya yuvarla; yuvarlanınca 1000 olursa "1 Bn".
   const rounded = Math.round(abs);
+  if (rounded === 0) return "0";
   if (rounded >= 1000) return `${sign}1 Bn`;
   return `${sign}${formatNumber(rounded)}`;
 }
 
-/** "1.250.000 FC" veya kısa: "1,25 Mn FC". Para kuruşsuz gösterilir. */
+/** "1.250.000 AS" veya kısa: "1,25 Mn AS". Para kuruşsuz gösterilir. */
 export function formatMoney(amount: number, options: { short?: boolean } = {}): string {
   if (!Number.isFinite(amount)) return `– ${CURRENCY.code}`;
   const text = options.short ? formatShortNumber(amount) : formatNumber(Math.round(amount));
