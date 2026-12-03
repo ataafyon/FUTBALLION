@@ -12,6 +12,8 @@ import { QualitySettings } from "../match-3d/quality/QualitySettings";
 import { useQualityPreference } from "./useQualityPreference";
 import { matchFrame } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
+import { ShootoutScene } from "../match-3d/scene/ShootoutScene";
+import { ShootoutList } from "../match-report/components/ShootoutList";
 import { MatchPitch } from "./MatchPitch";
 import { scoreboardText } from "../match-3d/stadium/scoreboard/text";
 import { useMatchClock } from "./useMatchClock";
@@ -49,6 +51,13 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
   const replaying = !!clock.replayGoal;
   const frame = matchFrame(script, elapsedMs);
   const display = scoreboardText(frame);
+  const shootoutAction = frame.action?.kind === "shootout_kick" || frame.action?.kind === "shootout_result"
+    ? frame.action : null;
+  const extraEvents = frame.extraTime ? script.actions.filter((action) =>
+    action.t <= elapsedMs && action.minute > 90 && [
+      "goal", "save", "miss", "penalty_missed", "corner", "free_kick", "penalty",
+      "yellow_card", "red_card", "injury", "substitution",
+    ].includes(action.kind)) : [];
   const quality = useQualityPreference();
   const using3D = quality.preference !== "2d";
   const [showPhoneHint, setShowPhoneHint] = useState(true);
@@ -71,8 +80,10 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
       </header>
 
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
-        {using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} readCameraFrame={clock.readCameraFrame} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
-        {using3D && showFps && (
+        {shootoutAction && !replaying
+          ? <ShootoutScene action={shootoutAction} readPosition={clock.readPosition} perspective={using3D} />
+          : using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} readCameraFrame={clock.readCameraFrame} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+        {using3D && showFps && !shootoutAction && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
           </output>
@@ -180,6 +191,19 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
         </details>
         <FullscreenButton className="relative z-40" />
       </div>
+      {frame.extraTime && (
+        <details className="shrink-0 rounded-lg bg-brand-deep px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-display font-bold">Uzatma</summary>
+          {extraEvents.length ? (
+            <ul className="mt-2 max-h-36 overflow-auto">
+              {extraEvents.map((action) => <li key={action.id}>{action.minute}′ {action.commentary}</li>)}
+            </ul>
+          ) : <p>Henüz uzatma olayı yok.</p>}
+        </details>
+      )}
+      {frame.shootout && <ShootoutList kicks={frame.kicks.flatMap(({ shootout, side }) =>
+        shootout && side ? [{ ...shootout, team: script[side].name }] : []
+      )} />}
       <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
     </section>
   );

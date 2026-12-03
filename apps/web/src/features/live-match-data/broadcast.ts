@@ -1,6 +1,8 @@
-import type { MatchScript, ScriptAction } from "@futballion/match-script";
-import type { Formation, MatchEvent, TeamInstructions } from "@futballion/shared";
+import { narrateScript } from "@futballion/commentary";
+import { buildScript, type MatchScript, type ScriptAction } from "@futballion/match-script";
+import type { Formation, MatchEvent, MatchResult, TeamInstructions } from "@futballion/shared";
 import type { ZonedScript } from "./lineups";
+import { displaySeed } from "./script";
 
 export type Swap = { outgoingId: string; incomingId: string };
 export type Intervention = { instructions: TeamInstructions; substitutions: Swap[]; formation?: Formation };
@@ -36,6 +38,23 @@ export function buildLivePlayback(broadcast: Broadcast, teams: Pick<ZonedScript,
   const script: ZonedScript = { ...teams, players, lineups: broadcast.lineups, durationMs, actions };
   const startAt = second ? Date.parse(second.start) - first.duration : Date.parse(first.start);
   return { script, startAt };
+}
+
+export function restoreFinishedExtraTime(playback: ReturnType<typeof buildLivePlayback>, result: MatchResult) {
+  const { script } = playback;
+  if ((!result.extraTime && !result.shootout) || script.actions.some((action) => action.kind === "extra_time")) return;
+  const seed = displaySeed(script.matchId);
+  const replay = narrateScript(buildScript(result, script, script.players, seed), seed);
+  const extra = replay.actions.filter((action) => action.minute > 90);
+  const origin = extra[0]?.t;
+  if (origin === undefined) return;
+  const start = script.actions.find((action) => action.kind === "full_time")?.t ?? script.durationMs;
+  script.actions = [
+    ...script.actions.filter((action) => action.kind !== "full_time"),
+    ...extra.map((action) => ({ ...action, id: "uzatma-" + action.id, t: action.t - origin + start })),
+  ];
+  script.durationMs = replay.durationMs - origin + start;
+  script.players = replay.players;
 }
 
 export function halftimeStats(events: MatchEvent[], homeId: string) {

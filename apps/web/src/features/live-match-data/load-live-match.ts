@@ -3,7 +3,7 @@ import "server-only";
 import { getSupabaseAdminClient } from "../../lib/supabase/admin";
 import { getSupabaseServerClient } from "../../lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildLivePlayback, type Broadcast } from "./broadcast";
+import { buildLivePlayback, restoreFinishedExtraTime, type Broadcast } from "./broadcast";
 import { displaySeed, prepareMatchScript } from "./script";
 import { liveMatchOpensAt } from "./timing";
 import { calculateStandings } from "@futballion/league";
@@ -118,11 +118,12 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
 
   if (broadcast) {
     const playback = buildLivePlayback(broadcast, { matchId: id, ...teams });
-    if (includeReport && broadcast.finished && !result) {
+    if ((includeReport || fixture.kind === "cup") && broadcast.finished && !result) {
       const saved = await supabase.from("member_fixtures").select("result").eq("id", id).single();
       if (saved.error) throw saved.error;
       result = saved.data.result;
     }
+    if (broadcast.finished && result) restoreFinishedExtraTime(playback, result);
     playback.script.extendedHighlights = extendedHighlights(playback.script, importance, Date.parse(broadcast.now) - playback.startAt);
     return {
       kind: "open" as const, script: playback.script, isDemo: false, kickoffMs: playback.startAt, serverNowMs: Date.parse(broadcast.now),
@@ -147,7 +148,11 @@ export async function loadLiveMatch(id: string, includeReport: boolean) {
         ? [action.target] : [],
     ));
     prepared.script.players = prepared.script.players.filter((player) => !hiddenSubstitutes.has(player.id));
-    prepared.script.actions = prepared.script.actions.filter((action) => action.t + action.duration <= publishedThrough);
+    prepared.script.actions = prepared.script.actions.filter((action) => {
+      const revealAt = action.kind === "extra_time" || action.kind.startsWith("shootout_")
+        ? action.t : action.t + action.duration;
+      return revealAt <= publishedThrough;
+    });
     prepared.script.extendedHighlights = extendedHighlights(prepared.script, importance, publishedThrough);
   }
   return { kind: "open" as const, ...prepared, kickoffMs, serverNowMs, report, hasResult: complete };
