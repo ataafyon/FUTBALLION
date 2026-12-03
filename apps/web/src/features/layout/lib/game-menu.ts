@@ -34,7 +34,10 @@ const ICON = {
 /** Yalnızca yöneticiye görünen grup. */
 const adminGroup: MenuGroup = {
   label: "Yönetici",
-  items: [{ href: "/yonetim/uyeler", label: "Üyelik başvuruları", icon: ICON.members }],
+  items: [
+    { href: "/yonetim/uyeler", label: "Üyelik başvuruları", icon: ICON.members },
+    { href: "/yonetim/dunyalar", label: "Dünya ayarları", icon: ICON.world },
+  ],
 };
 
 const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [

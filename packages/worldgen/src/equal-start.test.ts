@@ -136,8 +136,12 @@ describe("insan menajer botlarla aynı başlar (join_world SQL)", () => {
     ));
   });
 
-  it("insan menajer de 3. Lig'de bir bot kulübün yerine geçer", () => {
-    expect(sql).toMatch(/l\.tier = 3/);
+  it("insan menajer boş bot kulübü olan en alt açık ligde bir botun yerine geçer", () => {
+    expect(sql).toMatch(/public\.world_open_league\(v_world\)/);
     expect(sql).toMatch(/manager_id is null/);
+    const openLeague = latestFunctionSql("world_open_league")!.sql;
+    expect(openLeague).toMatch(/l\.active/);
+    expect(openLeague).toMatch(/c\.manager_id is null/);
+    expect(openLeague).toMatch(/order by l\.tier desc/);
   });
 });
