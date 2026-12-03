@@ -3,6 +3,7 @@ import { ShootoutList } from "./ShootoutList";
 import type { Crest, MatchEventType, Player } from "@futballion/shared";
 import { ClubCrest } from "../../crest/components/ClubCrest";
 import { matchStatistics, statisticRows } from "../lib/statistics";
+import { ShareMatchButton } from "./ShareMatchButton";
 import type { TrainingMatchResult } from "../lib/training-absences";
 
 type ReportClub = {
@@ -41,6 +42,8 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
   for (const club of [homeClub, awayClub]) {
     for (const player of club.players ?? []) names.set(player.id, `${player.firstName} ${player.lastName}`);
   }
+  const goalOrdinals = new Map(events.filter((event) => event.type === "goal")
+    .map((event, index) => [event, index + 1]));
   const stats = statisticRows(home, away);
   const extraTime = Boolean(result.extraTime || result.shootout) && (minute === undefined || minute > 90);
   const shootout = minute === undefined ? result.shootout : undefined;
@@ -71,6 +74,7 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
             <p className="text-xs">Deplasman</p>
           </div>
         </div>
+        {minute === undefined && <div className="mt-4"><ShareMatchButton /></div>}
       </section>
 
       {minute === undefined && absences.length > 0 && (
@@ -130,6 +134,7 @@ export function MatchReport({ result, homeClub, awayClub, minute }: {
                         {event.type === "substitution" && <p>Giren oyuncu: {replacement ?? "Yedek oyuncu"}</p>}
                         {event.matchesOut !== undefined && <p>{event.matchesOut} maç oynayamaz</p>}
                       </div>
+                      {minute === undefined && event.type === "goal" && <ShareMatchButton goal={goalOrdinals.get(event)} />}
                     </li>
                   );
                 })}
