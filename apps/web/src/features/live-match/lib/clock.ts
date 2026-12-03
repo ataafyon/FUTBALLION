@@ -1,4 +1,4 @@
-import { actionAt, ballProgress, matchTimeAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
+import { actionAt, matchTimeAt, type MatchScript, type ScriptAction } from "@futballion/match-script";
 
 export type PlaybackRate = 1 | 2 | 4;
 
@@ -63,19 +63,6 @@ export function matchTimeLabel({ minute, second, extraTime, shootout }: { minute
 
 export function actionProgress(action: ScriptAction, position: number) {
   return Math.min(1, Math.max(0, (position - action.t) / action.duration));
-}
-
-export function ballAt(script: MatchScript, action: ScriptAction | undefined, position: number) {
-  if (action?.ball) {
-    const { from, to } = action.ball;
-    const progress = ballProgress(action, position);
-    return { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
-  }
-  for (let i = action ? script.actions.indexOf(action) - 1 : -1; i >= 0; i--) {
-    const ball = script.actions[i]?.ball;
-    if (ball) return ball.to;
-  }
-  return { x: 52.5, y: 34 };
 }
 
 /** Skor ve kontroller için saniyede en fazla dört düzenli yayın. */
