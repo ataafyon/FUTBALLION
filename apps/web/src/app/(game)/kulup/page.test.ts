@@ -44,11 +44,14 @@ function query(data: unknown) {
   };
 }
 
+const rpc = vi.fn();
+
 function useDatabase(...queries: object[]) {
   const from = vi.fn();
   for (const builder of queries) from.mockReturnValueOnce(builder);
   vi.mocked(getSupabaseServerClient).mockResolvedValue({
     from,
+    rpc,
     auth: { getUser: vi.fn().mockResolvedValue({ data: { user: { id: "menajer" } }, error: null }) },
   } as unknown as Awaited<ReturnType<typeof getSupabaseServerClient>>);
   return from;
@@ -56,6 +59,8 @@ function useDatabase(...queries: object[]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  rpc.mockResolvedValue({ data: [{ id: "e1", fixture_id: "m1", kind: "wages", amount: -650, season: 2, round: 1,
+    kickoff_at: "2026-12-01T07:15:00+00:00" }], error: null });
   vi.mocked(loadClub).mockReturnValue({
     id: "local-club", name: "Taslakspor", shortName: "TAS", crest, kits, players: [],
     createdAt: "2026-12-01T10:00:00Z",
@@ -63,7 +68,7 @@ beforeEach(() => {
 });
 
 it("sunucu kulübünün ana sayfa panosunu gösterir", async () => {
-  const club = query({ id: "mavi", kits, league_id: "lig", leagues: { tier: 3 }, worlds: { season_number: 2 } });
+  const club = query({ id: "mavi", budget: -1250, kits, league_id: "lig", leagues: { tier: 3 }, worlds: { season_number: 2 } });
   const list = (data: unknown) => ({ ...query(null), returns: vi.fn().mockResolvedValue({ data, error: null }) });
   const clubs = list([
     { id: "mavi", name: "Mavi Dalga Gücü", short_name: "MDG", crest },
@@ -93,6 +98,11 @@ it("sunucu kulübünün ana sayfa panosunu gösterir", async () => {
   expect(html).toContain("10:15");
   expect(html).toContain("Taktik kur");
   expect(html).toContain("0 – 2");
+  expect(rpc).toHaveBeenCalledWith("recent_club_match_ledger", { p_club: "mavi" });
+  expect(html).toContain("Finans");
+  expect(html).toContain("-1.250 AS");
+  expect(html).toContain("Maaş");
+  expect(html).toContain("-650 AS");
   expect(loadClub).not.toHaveBeenCalled();
 });
 
