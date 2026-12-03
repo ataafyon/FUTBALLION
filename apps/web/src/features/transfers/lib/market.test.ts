@@ -1,69 +1,69 @@
-import { describe, expect, it } from "vitest";
-import { account, createListing, demoMarket, filterListings, formatAslan, openListings, submitBid } from "./market";
+import { STARTING_ATTRIBUTES } from "@futballion/shared";
+import { expect, it } from "vitest";
+import { filterListings, formatAslan, timeRemaining, toMarket, type AuctionRow, type PlayerRow } from "./market";
 
-const now = new Date("2026-11-28T12:00:00Z");
-const listings = demoMarket(now);
-const clubId = "yerel-kulup";
+const now = Date.parse("2026-12-02T13:00:00Z");
+const player: PlayerRow = {
+  id: "p1", first_name: "Deniz", last_name: "Bozkır", age: 24, shirt_number: 8,
+  position: "MF", attributes: STARTING_ATTRIBUTES,
+};
+const base: AuctionRow = {
+  id: "a1", player_id: player.id, player, seller_club_id: "other", start_price: 100,
+  ends_at: "2026-12-02T12:59:59Z", status: "open", leading: [{ club_id: "mine", amount: 110 }],
+  own: [{ amount: 110 }],
+};
 
-describe("transfer pazarı", () => {
-  it("bot ilanlarını mevki, yaş ve fiyata göre süzer ve sıralar", () => {
-    const [first, ...rest] = listings;
-    const options = { position: first.player.position, minAge: "17", maxAge: "34", minPrice: "", maxPrice: "155000", sort: "price" };
-    const filtered = filterListings([...rest.reverse(), first], options);
-    expect(filtered[0]).toBe(first);
-    expect(filtered.every(({ player }) => player.position === first.player.position)).toBe(true);
-    expect(filterListings(listings, { ...options, minAge: "35" })).toEqual([]);
-    expect(filterListings(listings, { ...options, maxPrice: "1" })).toEqual([]);
-    expect(filterListings([...listings].reverse(), { ...options, sort: "end" })[0]).toBe(first);
+it("yalnızca önde olunan sonuçlanmamış ilanların tutarını bloke eder", () => {
+  const rows: AuctionRow[] = [
+    base,
+    { ...base, id: "a2", leading: [{ club_id: "rival", amount: 130 }] },
+    { ...base, id: "a3", status: "sold" },
+    { ...base, id: "a4", seller_club_id: "mine", leading: [], own: [] },
+  ];
+  const market = toMarket({ id: "mine", budget: 500_000 }, rows, [player, { ...player, id: "p2" }], now);
+  expect(market).toMatchObject({ blocked: 110, available: 499_890, serverNow: now });
+  expect(market.bids).toMatchObject([{ ahead: true, myBid: 110 }, { ahead: false, myBid: 110 }]);
+  expect(market.market.map(({ id }) => id)).toEqual(["a1", "a2"]);
+  expect(market.own.map(({ id }) => id)).toEqual(["a4"]);
+  expect(market.recent.map(({ id }) => id)).toEqual(["a3"]);
+  expect(market.players.map(({ id }) => id)).toEqual(["p2"]);
+});
+
+it("kalan süreyi sunucu saatine ve güncel bitişe göre gösterir", () => {
+  expect(timeRemaining(Date.parse(base.ends_at), now)).toBe("Süre doldu");
+  expect(timeRemaining(Date.parse("2026-12-02T13:04:59Z"), now)).toBe("0 sa 4 dk 59 sn");
+});
+
+it.each([[1_000_000, "1.000.000 AS"], [36_750, "36.750 AS"], [0, "0 AS"], [-2500, "-2.500 AS"], [99.6, "100 AS"]])(
+  "%s AS tutarını Türkçe biçimler",
+  (amount, formatted) => expect(formatAslan(amount)).toBe(formatted),
+);
+
+it("pazarı mevki, yaş ve güncel fiyata göre süzer ve sıralar", () => {
+  const rows = [
+    base,
+    { ...base, id: "a2", leading: [] },
+    { ...base, id: "a3", leading: [{ club_id: "other", amount: 130 }] },
+    { ...base, id: "a4", player: { ...player, position: "GK" } },
+    { ...base, id: "a5", player: { ...player, age: 26 } },
+  ];
+  const { market } = toMarket({ id: "mine", budget: 500_000 }, rows, [], now);
+  const result = filterListings(market, {
+    position: "MF", minAge: "23", maxAge: "25", minPrice: "100", maxPrice: "120", sort: "price",
   });
+  expect(result.map(({ id }) => id)).toEqual(["a2", "a1"]);
+});
 
-  it("süresi dolan ilanı kaldırır ve kazananın bütçesini ve kadrosunu günceller", () => {
-    const [listing] = listings;
-    const amount = listing.auction.startPrice;
-    const result = submitBid(listing, clubId, amount, account(clubId, [], listings, now), now);
-    if (!result.ok) throw new Error(result.reason);
-
-    const updated = [{ ...listing, auction: result.auction }];
-    expect(account(clubId, [], updated, now).blocked).toBe(amount);
-    const end = new Date(result.auction.endsAt);
-    expect(openListings(updated, end)).toEqual([]);
-    const settled = account(clubId, [], updated, end);
-    expect(settled.budget).toBe(1_000_000 - amount);
-    expect(settled.blocked).toBe(0);
-    expect(settled.roster).toEqual([{ ...listing.player, clubId }]);
-  });
-
-  it("diğer ilanlara ayrılan parayı düşer, aynı ilandaki blokeyi kullanabilir", () => {
-    const [first, second] = listings;
-    const initial = submitBid(first, clubId, 950_000, account(clubId, [], listings, now), now);
-    if (!initial.ok) throw new Error(initial.reason);
-
-    const leading = { ...first, auction: initial.auction };
-    const current = account(clubId, [], [leading, second], now);
-    expect(submitBid(leading, clubId, 997_500, current, now).ok).toBe(true);
-    expect(submitBid(second, clubId, second.auction.startPrice, current, now).ok).toBe(false);
-  });
-
-  it("satışta fiyatı, mükerrer ilanı ve kadro alt sınırını denetler", () => {
-    const players = Array.from({ length: 19 }, (_, index) => ({ ...listings[0].player, id: String(index), clubId }));
-    const current = account(clubId, players, [], now);
-    expect(createListing(current, "0", 1.5, now).error).toBeTruthy();
-    const { listing } = createListing(current, "0", 10_000, now);
-    if (!listing) throw new Error("Satış ilanı oluşturulamadı.");
-
-    const offered = account(clubId, players, [listing], now);
-    expect(Date.parse(listing.auction.endsAt) - now.getTime()).toBe(86_400_000);
-    expect(createListing(offered, "0", 10_000, now).error).toBeTruthy();
-    expect(createListing(offered, "1", 10_000, now).error).toBeTruthy();
-    const expired = account(clubId, players, [listing], new Date(listing.auction.endsAt));
-    expect(expired.saleOptions).toHaveLength(19);
-  });
-
-  it("tutarları oyunun parası Aslan (AS) ile gösterir", () => {
-    expect(formatAslan(1_000_000)).toBe("1.000.000 AS");
-    expect(formatAslan(36_750)).toBe("36.750 AS");
-    expect(formatAslan(0)).toBe("0 AS");
-    expect(formatAslan(-2500)).toBe("-2.500 AS");
-    expect(formatAslan(99.6)).toBe("100 AS");
-  });
+it("pazarda oyuncunun asıl rolü görünür ve role göre süzülür", () => {
+  const rows = [
+    { ...base, id: "b1", player: { ...player, position: "DF", role: "LB" } },
+    { ...base, id: "b2", player: { ...player, position: "DF", role: "CB" } },
+    // Rol yoksa veya mevkiyle uyuşmuyorsa mevkinin varsayılan rolü kullanılır.
+    { ...base, id: "b3", player: { ...player, position: "FW", role: "CB" } },
+  ];
+  const { market } = toMarket({ id: "mine", budget: 500_000 }, rows, [], now);
+  expect(market.map(({ player: { role } }) => role)).toEqual(["LB", "CB", "ST"]);
+  const all = { minAge: "", maxAge: "", minPrice: "", maxPrice: "", sort: "end" };
+  expect(filterListings(market, { ...all, position: "LB" }).map(({ id }) => id)).toEqual(["b1"]);
+  expect(filterListings(market, { ...all, position: "DF" }).map(({ id }) => id)).toEqual(["b1", "b2"]);
 });

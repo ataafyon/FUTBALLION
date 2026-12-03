@@ -49,7 +49,8 @@ function checkName(
   value: unknown, label: string, min: number, max: number, pattern: RegExp,
   allowedCharacters: string, report: (message: string) => void,
 ) {
-  const name = typeof value === "string" ? value.trim() : "";
+  // Bazı cihazlar "ü" harfini "u + ¨" (NFD) gönderir; desen birleşik harf bekler.
+  const name = typeof value === "string" ? value.normalize("NFC").trim() : "";
   const length = [...name].length;
   if (length < min || length > max) {
     report(`${label} ${min}–${max} karakter olmalı.`);

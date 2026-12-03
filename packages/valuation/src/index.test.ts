@@ -62,3 +62,12 @@ it("başlangıç fiyatını piyasa değerinin yüzde 75'i olarak yuvarlar", () =
 
   expect(suggestedStartPrice(auctionPlayer)).toBe(Math.round(marketValue(auctionPlayer) * 0.75));
 });
+
+describe("bozuk sözleşme süresi", () => {
+  it("sayı olmayan sözleşme süresi bitmiş sözleşme sayılır, kadro değeri sayı kalır", () => {
+    const broken = { ...player, contractYears: Number.NaN };
+    expect(marketValue(broken)).toBe(marketValue({ ...player, contractYears: 0 }));
+    expect(Number.isFinite(squadValue([player, broken]))).toBe(true);
+    expect(Number.isFinite(suggestedStartPrice(broken))).toBe(true);
+  });
+});

@@ -90,3 +90,42 @@ it.each(seeds)("Kaleci teması ve çelme sonrası top yolu tutarlıdır (tohum %
   }
 });
 it.todo("Faul temasında iki oyuncu birbirine yeterince yakındır");
+
+it.each(seeds)("Top kapma, pas arası ve sahiplik mesafeleri korunur (tohum %i)", (seed) => {
+  const script = scripts.get(seed)!;
+  const tackles = script.actions.filter(({ kind }) => kind === "tackle");
+  expect(tackles.length).toBeGreaterThanOrEqual(3);
+  const interceptions = script.actions.filter(({ kind }) => kind === "interception");
+  expect(interceptions.length).toBeGreaterThan(0);
+  const cuts = interceptions.filter((action) => {
+    const previous = script.actions[script.actions.indexOf(action) - 1];
+    return previous?.kind === "pass" && !previous.target;
+  });
+  expect(cuts.length).toBeGreaterThan(0);
+  for (const cut of cuts) {
+    const pass = script.actions[script.actions.indexOf(cut) - 1]!;
+    expect(pass.kind).toBe("pass");
+    expect(pass.target).toBeUndefined();
+    const start = positionsAt(script, pass.t);
+    const contact = positionsAt(script, cut.t + cut.windupMs!);
+    expect(metresBetween(contact.ball, pass.ball!.to)).toBeLessThan(1e-8);
+    expect(metresBetween(start.players[cut.actor!]!, pass.ball!.to)).toBeGreaterThan(
+      metresBetween(contact.players[cut.actor!]!, pass.ball!.to),
+    );
+  }
+  for (const action of [...tackles, ...interceptions]) {
+    const contact = action.t + action.windupMs!;
+    const { players, ball, possessionOwner } = positionsAt(script, contact);
+    expect(metresBetween(players[action.actor!]!, ball), action.id).toBeLessThanOrEqual(1);
+    if (action.kind === "tackle") {
+      expect(metresBetween(players[action.actor!]!, players[action.target!]!), action.id).toBeLessThanOrEqual(1);
+    }
+    expect(possessionOwner, action.id).toBe(action.actor);
+  }
+  const times = new Set(script.actions.map(({ t, duration }) => t + duration));
+  for (let ms = 0; ms < script.durationMs; ms += 100) times.add(ms);
+  for (const ms of times) {
+    const { players, ball, possessionOwner } = positionsAt(script, ms);
+    if (possessionOwner) expect(metresBetween(players[possessionOwner]!, ball)).toBeLessThanOrEqual(1.5);
+  }
+});

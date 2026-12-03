@@ -43,6 +43,26 @@ export const CREST_COLORS = [
   "#7c3aed", "#db2777", "#78350f", "#475569",
 ] as const;
 
+/** Renk düğmelerinin ekran okuyucuda okunan Türkçe adları. */
+export const COLOR_LABELS: Record<(typeof CREST_COLORS)[number], string> = {
+  "#0b3d2e": "Koyu yeşil",
+  "#1f7a4e": "Yeşil",
+  "#a6ff4d": "Neon yeşil",
+  "#d4af37": "Altın",
+  "#c9d1d9": "Gümüş",
+  "#ffffff": "Beyaz",
+  "#0e0f14": "Siyah",
+  "#b91c1c": "Kırmızı",
+  "#f97316": "Turuncu",
+  "#facc15": "Sarı",
+  "#1d4ed8": "Mavi",
+  "#38bdf8": "Açık mavi",
+  "#7c3aed": "Mor",
+  "#db2777": "Pembe",
+  "#78350f": "Kahverengi",
+  "#475569": "Gri",
+};
+
 export const DEFAULT_CREST: DesignedCrest = {
   type: "designed",
   shape: "shield",

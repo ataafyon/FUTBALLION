@@ -6,7 +6,7 @@ export const DEFAULT_FORMATION: Formation = "4-4-2";
 
 export type LineupPlayer = ScriptPlayer & { slotRole: Role };
 export type Lineups = Record<Side, { formation: Formation; estimated: boolean }>;
-export type ZonedScript = MatchScript & { lineups?: Lineups };
+export type ZonedScript = MatchScript & { lineups?: Lineups; extendedHighlights?: readonly number[] };
 
 export function placeInSlot(player: Omit<ScriptPlayer, "role" | "home">, formation: Formation, index: number): LineupPlayer {
   const { role, zone } = FORMATION_SLOTS[formation][index];

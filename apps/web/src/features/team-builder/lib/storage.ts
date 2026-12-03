@@ -28,6 +28,11 @@ function read<T>(key: string): T | null {
   }
 }
 
+/** Kayıttaki oyuncu listesinden yalnızca nesne olan kayıtları alır; bozuk kayıt sayfayı çökertmez. */
+function playerRecords<T extends object>(players: unknown): T[] {
+  return Array.isArray(players) ? players.filter((player): player is T => typeof player === "object" && player !== null) : [];
+}
+
 function write(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
@@ -46,7 +51,7 @@ export function loadDraft(): Partial<ClubDraft> | null {
 
   return {
     ...club,
-    players: players.map(({ position, ...player }) => ({
+    players: playerRecords<NonNullable<typeof players>[number]>(players).map(({ position, ...player }) => ({
       ...player,
       role: player.role ?? defaultRoleForPosition(position ?? "MF"),
     })),
@@ -64,7 +69,7 @@ export function loadClub(): SavedClub | null {
   if (!club) return null;
   return {
     ...club,
-    players: (Array.isArray(club.players) ? club.players : []).map((player) => ({
+    players: playerRecords<NonNullable<typeof club.players>[number]>(club.players).map((player) => ({
       ...player,
       role: player.role ?? defaultRoleForPosition(player.position),
     })),

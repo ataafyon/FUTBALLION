@@ -1,8 +1,9 @@
 import "server-only";
 
 import type { SegmentIntervention } from "@futballion/engine";
-import { FACILITY_MIN_LEVEL, type Club, type Tactic } from "@futballion/shared";
+import { type Club, type Tactic } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { currentFacilities } from "../../facilities/lib/current";
 import { runCompletedTraining, runLegacyTraining } from "../../server-training/lib/run";
 import { toTacticPlayer } from "../../tactics/lib/remote-tactic";
 import type { Checkpoint, MatchdayStore } from "./run";
@@ -33,6 +34,13 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
       if (fixtureId && error?.code === "PGRST202") return null;
       if (error) throw error;
       if (!data) return null;
+      // Kupa turları 1–4. haftalarla çakışır; maç türü yalnızca o haftalarda okunur.
+      let knockout = false;
+      if (data.round >= 1 && data.round <= 4) {
+        const kind = await client.from("fixtures").select("kind").eq("id", data.id).single();
+        if (kind.error) throw kind.error;
+        knockout = (kind.data as { kind: string }).kind === "cup";
+      }
       return {
         id: data.id, leagueId: data.league_id, season: data.season, round: data.round,
         kickoffAt: data.kickoff_at, homeClubId: data.home_club_id, awayClubId: data.away_club_id,
@@ -43,6 +51,7 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         awayChange: data.away_change ?? undefined,
         // Dostluk maçları fikstürde 0. haftadır (#474).
         friendly: data.round === 0,
+        knockout,
       };
     },
     async train(cutoff) {
@@ -74,10 +83,10 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         startingEleven: saved.starting_eleven, substitutes: saved.substitutes,
         ...(saved.substitution_plan !== undefined && { substitutionPlan: saved.substitution_plan }),
       } : undefined;
-      const facilities = club.data.facilities as Partial<Club["facilities"]> | null;
+      const facilities = currentFacilities(club.data.facilities as Partial<Club["facilities"]> | null, new Date());
       const facilityLevels = {
-        physioClinic: facilities?.physioClinic?.level ?? FACILITY_MIN_LEVEL,
-        fitnessCenter: facilities?.fitnessCenter?.level ?? FACILITY_MIN_LEVEL,
+        physioClinic: facilities.physioClinic.level,
+        fitnessCenter: facilities.fitnessCenter.level,
       };
       const soldPlayerIds = new Set<string>();
       if (tactic) {

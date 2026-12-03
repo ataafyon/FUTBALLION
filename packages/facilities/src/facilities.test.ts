@@ -81,6 +81,11 @@ describe("tesis inşaatı", () => {
     expect(building.stadium.level).toBe(1);
   });
 
+  it("bitiş zamanı bozuk inşaatı bitmiş sayar", () => {
+    const broken = { ...initial, stadium: { level: 1, upgradeCompletesAt: "geçersiz" } };
+    expect(completeUpgrades(broken, now).stadium).toEqual({ level: 2, upgradeCompletesAt: null });
+  });
+
   it("süresi dolan inşaatı hesaba katarak bir sonraki yükseltmeyi başlatır", () => {
     const building = startUpgrade(initial, "stadium", now);
     expect(canStartUpgrade(building, "stadium", upgradeCost("stadium", 2), finish).ok).toBe(false);
@@ -119,6 +124,8 @@ describe("tesis etkileri", () => {
       [147, 46], [128, 47], [109, 48], [91, 49], [72, 50],
     ]);
     expect(formatTrainingHours(72)).toBe("3 gün");
+    expect(formatTrainingHours(221.5)).toBe("9 gün 6 saat");
+    expect(formatTrainingHours(-3)).toBe("0 saat");
     expect(() => youthTrainingHours(11)).toThrow(RangeError);
   });
 });

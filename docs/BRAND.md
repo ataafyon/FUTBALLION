@@ -41,3 +41,11 @@ Kurallar:
 - Mokap görseli: `docs/brand/mockup.png`.
 
 > Not: Bu, oyunun **kendi** logosudur. Menajerlerin kulüp logoları ayrıdır (bkz. GAME_DESIGN → Kulüp kurma).
+
+## Oyun içi arayüz hedefi (2 Aralık 2026)
+Sahibinin onayladığı yön: `docs/brand/ana-sayfa-mockup.png`. Ekranlar yazıyla değil görselle anlatılır.
+- Az yazı: açıklama paragrafı yok; başlık, sayı, arma, ikon ve tek bir lime ana eylem.
+- Kartlar: koyu cam panel, ince yeşil kenar, sol üstte lime çizgili kısa başlık ("— İlk 11").
+- Arka planda gece stadyumu ışıkları; armalar ve formalar büyük ve belirgin.
+- Alt menü bütün ekran boyutlarında: Kulüp, Kadro, Taktik, Fikstür, Daha fazla. Aktif sekme lime zeminli.
+- Üst çubuk: oyun logosu solda; menajer adı, "Menajer" etiketi ve avatar sağda.
