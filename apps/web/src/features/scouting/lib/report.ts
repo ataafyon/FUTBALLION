@@ -5,11 +5,12 @@
 // - Diziliş: maç sonucundaki `lineups` alanından (o maçta sahaya çıkan diziliş).
 // - Rakibin kaydedilmiş bir sonraki taktiği, ilk 11'i, talimatları, antrenmanı ve kondisyonu ASLA kullanılmaz.
 import type { Crest, Fixture, Formation, MatchResult } from "@futballion/shared";
+import { outcomeFor, type Outcome } from "../../fixtures/lib/fixtures";
 
 export const RECENT_MATCHES = 5;
 export const TOP_SCORERS = 3;
 
-export type Outcome = "G" | "B" | "M";
+export type { Outcome };
 
 export interface ScoutingClub {
   id: string;
@@ -104,10 +105,6 @@ export function nextOpponentId(fixtures: readonly Fixture[], userClubId: string)
   return next.homeClubId === userClubId ? next.awayClubId : next.homeClubId;
 }
 
-function outcomeOf(goalsFor: number, goalsAgainst: number): Outcome {
-  return goalsFor > goalsAgainst ? "G" : goalsFor === goalsAgainst ? "B" : "M";
-}
-
 /** Bitmiş maçlardaki goller; kendi kalesine gol (rakip takım adına yazılan) sayılmaz. */
 export function topScorersOf(
   fixtures: readonly Fixture[],
@@ -156,7 +153,7 @@ export function buildScoutingReport(input: {
       against: clubs.get(home ? f.awayClubId : f.homeClubId),
       goalsFor,
       goalsAgainst,
-      outcome: outcomeOf(goalsFor, goalsAgainst),
+      outcome: outcomeFor(f, opponent.id)!,
       formation: formationIn(f, opponent.id),
     };
   });

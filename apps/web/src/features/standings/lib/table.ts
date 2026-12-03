@@ -1,9 +1,10 @@
 // Puan durumu tablosunun hesapları (saf, testli). Ekran sadece buradaki sonucu çizer.
 import { calculateStandings } from "@futballion/league";
+import { outcomeFor, type Outcome } from "../../fixtures/lib/fixtures";
 import { PROMOTION_RELEGATION_SPOTS, type Crest, type Fixture, type LeagueTier } from "@futballion/shared";
 
 export type Zone = "champion" | "promotion" | "relegation" | "none";
-export type FormResult = "G" | "B" | "M";
+export type FormResult = Outcome;
 
 export const FORM_LENGTH = 5;
 
@@ -62,12 +63,7 @@ export function recentForm(clubId: string, fixtures: readonly Fixture[], length 
   const played = fixtures
     .filter((f) => f.result && (f.homeClubId === clubId || f.awayClubId === clubId))
     .sort((a, b) => a.round - b.round);
-  return played.slice(-length).map((f) => {
-    const { homeGoals, awayGoals } = f.result!;
-    const scored = f.homeClubId === clubId ? homeGoals : awayGoals;
-    const conceded = f.homeClubId === clubId ? awayGoals : homeGoals;
-    return scored > conceded ? "G" : scored === conceded ? "B" : "M";
-  });
+  return played.slice(-length).map((f) => outcomeFor(f, clubId)!);
 }
 
 export function buildTable(clubs: readonly TableClub[], fixtures: readonly Fixture[], tier: LeagueTier): TableRow[] {
