@@ -19,10 +19,11 @@ export type Calendar = {
   sessions: Session[];
   schedule: Schedule;
   matches: { id: string; kickoff_at: string; name: string }[];
-  players: { id: string; first_name: string; last_name: string }[];
+  players: { id: string; first_name: string; last_name: string; position?: string | null }[];
 };
 
 export const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+export const SHORT_DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const dateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit",
 });
