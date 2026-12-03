@@ -1,6 +1,5 @@
-import type { MatchScript, ScriptAction, Side } from "@futballion/match-script";
+import { createRng, type MatchScript, type ScriptAction, type Side } from "@futballion/match-script";
 import { LIVE_TEMPLATES } from "./live-templates";
-import { createRng } from "./rng";
 
 /** Aynı sıra numarası için her çağrıda [0, 1) aralığında aynı değeri verir. */
 type CommentaryRng = (actionIndex: number) => number;

@@ -1,6 +1,5 @@
-import type { MatchScript, ScriptAction, Side } from "@futballion/match-script";
+import { createRng, type MatchScript, type ScriptAction, type Side } from "@futballion/match-script";
 import { LIVE_TEMPLATES, SITUATION_TEMPLATES } from "./live-templates";
-import { createRng } from "./rng";
 
 /** Aynı havuzdan son kaç cümle tekrar seçilmez. */
 const RECENT_WINDOW = 4;
