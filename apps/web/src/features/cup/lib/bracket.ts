@@ -28,7 +28,8 @@ export function cupRoundDates(fixtures: readonly { kind?: string; round: number;
   // #704 cup_kickoff: ilgili lig haftasının ilk maçından bir gün sonra.
   return [4, 11, 19, 27].map((week) => {
     const times = fixtures.filter(({ kind, round }) => kind === "league" && round === week)
-      .map(({ kickoffAt }) => Date.parse(kickoffAt));
+      .map(({ kickoffAt }) => Date.parse(kickoffAt))
+      .filter(Number.isFinite); // Bozuk saat Invalid Date üretip sayfayı çökertmesin.
     return times.length ? new Date(Math.min(...times) + 86_400_000).toISOString() : null;
   });
 }
