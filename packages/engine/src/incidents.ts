@@ -9,7 +9,8 @@ export const INCIDENT_EFFECTS = {
   maxConditionIncrease: { cards: 0.5 },
   // Sarı kartlı oyuncu daha temkinli oynar. İkinci sarı kırmızıya dönüşür.
   bookedMultiplier: 0.45,
-  redMatchesOut: 1,
+  redMatchesOut: 2,
+  secondYellowMatchesOut: 1,
   // Eşit olasılıkla 1, 2 veya 3 maç.
   maxInjuryMatchesOut: 3,
 } as const;
