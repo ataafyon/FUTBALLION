@@ -89,6 +89,11 @@ describe("mentions", () => {
     ]);
   });
 
+  it("İngilizce I ile yazılmış adları küçük i ile de bulur", () => {
+    expect(mentions("@ibrahim selam", ["Ibrahim"])).toEqual(["Ibrahim"]);
+    expect(mentions("@IBRAHIM ve @Işık", ["Işık", "Ibrahim"])).toEqual(["Ibrahim", "Işık"]);
+  });
+
   it("e-postaları ve daha uzun etiketlerin başlangıcını eşleştirmez", () => {
     expect(mentions("ornek@Elif.com @@Elif @Elifler @Elif_2", ["Elif"])).toEqual([]);
   });
