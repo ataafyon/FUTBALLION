@@ -329,7 +329,7 @@ export function TrainingScreen() {
 
 
               {!locked && <div className="mt-auto flex flex-wrap gap-2">
-                <button disabled={saving || (form.group === "custom" && !form.custom.length)}
+                <button type="submit" disabled={saving || (form.group === "custom" && !form.custom.length)}
                   className="flex-1 -skew-x-6 rounded-xl bg-brand-lime px-6 py-3 font-display text-lg font-extrabold italic text-brand-charcoal shadow-[0_0_24px_-6px_var(--color-brand-lime)] hover:brightness-110 disabled:opacity-60">
                   {mode === "schedule" ? "Şablonu kaydet" : "Antrenmanı kaydet"}
                 </button>
