@@ -18,7 +18,6 @@ const FORM_STYLE: Record<FormResult, { className: string; title: string }> = {
   M: { className: "border border-brand-silver/40 text-brand-silver/70", title: "Mağlubiyet" },
 };
 
-const TIER_NAME = { 1: "1. Lig", 2: "2. Lig", 3: "3. Lig" } as const;
 
 function FormBadges({ form }: { form: FormResult[] }) {
   if (form.length === 0) return <span className="text-brand-silver/50">–</span>;
@@ -30,7 +29,8 @@ function FormBadges({ form }: { form: FormResult[] }) {
           title={FORM_STYLE[r].title}
           className={`flex h-5 w-5 items-center justify-center rounded text-[0.625rem] font-bold ${FORM_STYLE[r].className}`}
         >
-          {r}
+          <span aria-hidden>{r}</span>
+          <span className="sr-only">{FORM_STYLE[r].title}</span>
         </span>
       ))}
     </span>
@@ -47,12 +47,13 @@ export function StandingsScreen({ clubs, table, tier, season, roundLabel }: Stan
         <div>
           <h1 className="font-display text-3xl font-extrabold italic text-brand-silver">Puan Durumu</h1>
           <p className="text-sm text-brand-silver">
-            {TIER_NAME[tier]} · Sezon {season} · {roundLabel}
+            {tier}. Lig · Sezon {season} · {roundLabel}
           </p>
         </div>
       </header>
 
-      <div className="overflow-hidden rounded-2xl border border-brand-green/50 bg-brand-deep">
+      <section className="rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm overflow-hidden">
+        <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Sıralama</h2>
         <table className="w-full table-fixed text-sm">
           <thead className="bg-brand-deep text-xs uppercase tracking-wide text-brand-silver/80">
             <tr>
@@ -98,14 +99,14 @@ export function StandingsScreen({ clubs, table, tier, season, roundLabel }: Stan
                       </span>
                     </span>
                   </td>
-                  <td className="text-center font-mono text-brand-silver">{row.played}</td>
-                  <td className="hidden text-center font-mono text-brand-silver sm:table-cell">{row.won}</td>
-                  <td className="hidden text-center font-mono text-brand-silver sm:table-cell">{row.drawn}</td>
-                  <td className="hidden text-center font-mono text-brand-silver sm:table-cell">{row.lost}</td>
-                  <td className="hidden text-center font-mono text-brand-silver md:table-cell">{row.goalsFor}</td>
-                  <td className="hidden text-center font-mono text-brand-silver md:table-cell">{row.goalsAgainst}</td>
-                  <td className="text-center font-mono text-brand-silver">{formatGoalDifference(row.goalDifference)}</td>
-                  <td className="text-center font-mono font-bold text-brand-silver">{row.points}</td>
+                  <td className="text-center font-display font-bold tabular-nums text-brand-silver">{row.played}</td>
+                  <td className="hidden text-center font-display font-bold tabular-nums text-brand-silver sm:table-cell">{row.won}</td>
+                  <td className="hidden text-center font-display font-bold tabular-nums text-brand-silver sm:table-cell">{row.drawn}</td>
+                  <td className="hidden text-center font-display font-bold tabular-nums text-brand-silver sm:table-cell">{row.lost}</td>
+                  <td className="hidden text-center font-display font-bold tabular-nums text-brand-silver md:table-cell">{row.goalsFor}</td>
+                  <td className="hidden text-center font-display font-bold tabular-nums text-brand-silver md:table-cell">{row.goalsAgainst}</td>
+                  <td className="text-center font-display font-bold tabular-nums text-brand-silver">{formatGoalDifference(row.goalDifference)}</td>
+                  <td className="text-center font-display text-lg font-extrabold tabular-nums text-brand-silver">{row.points}</td>
                   <td className="hidden pr-3 lg:table-cell">
                     <FormBadges form={row.form} />
                   </td>
@@ -114,7 +115,7 @@ export function StandingsScreen({ clubs, table, tier, season, roundLabel }: Stan
             })}
           </tbody>
         </table>
-      </div>
+      </section>
 
       {zones.length > 0 && (
         <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-brand-silver">

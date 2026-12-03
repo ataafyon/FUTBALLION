@@ -23,7 +23,7 @@ function sharedOwners(sessions: readonly AccountSession[], key: "deviceHash" | "
   }
   const shared = new Map<string, Owner[]>();
   for (const [group, owners] of groups) {
-    if (owners.size > 1) shared.set(group, [...owners.values()].sort((a, b) => a.accountId.localeCompare(b.accountId)));
+    if (owners.size > 1) shared.set(group, [...owners.values()].sort((a, b) => a.accountId.localeCompare(b.accountId, "en")));
   }
   return shared;
 }

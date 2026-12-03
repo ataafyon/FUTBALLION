@@ -12,6 +12,8 @@ export function buildRemoteStandings(
   managerClubId: string,
   tier: LeagueTier,
   season: number,
+  /** Dünyadaki açık lig sayısı; en alt ligde düşme bölgesi gösterilmez. */
+  tierCount: number,
 ): StandingsView {
   const clubs = clubRows.map(({ id, name, short_name, crest }) => ({
     id,
@@ -41,7 +43,7 @@ export function buildRemoteStandings(
   const lastPlayedRound = fixtures.reduce((latest, { round }) => Math.max(latest, round), 0);
   return {
     clubs,
-    table: buildTable(clubs, fixtures, tier),
+    table: buildTable(clubs, fixtures, tier, tierCount),
     tier,
     season,
     roundLabel: formatRoundLabel(lastPlayedRound, ""),

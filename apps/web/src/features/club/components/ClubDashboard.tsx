@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { cupLabel } from "../../cup/lib/bracket";
 import { ClubCrest } from "../../crest/components/ClubCrest";
 import type { ClubDashboardData, DashboardTeam } from "../lib/dashboard";
 import { NextMatchClock } from "./NextMatchClock";
@@ -45,7 +46,7 @@ export function ClubDashboard({ club, nextMatch, lineup, standings, recent, serv
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-4 sm:gap-x-8">
             <div className="col-start-1 row-start-1"><Team team={nextMatch.home} /></div>
             <NextMatchClock id={nextMatch.id} kickoffAt={nextMatch.kickoffAt} serverNowMs={serverNowMs}
-              label={`Lig • ${nextMatch.round}. Hafta`} />
+              label={nextMatch.kind === "cup" ? cupLabel(nextMatch.round) : `Lig • ${nextMatch.round}. Hafta`} />
             <div className="col-start-3 row-start-1"><Team team={nextMatch.away} /></div>
           </div>
         ) : (
@@ -74,10 +75,11 @@ export function ClubDashboard({ club, nextMatch, lineup, standings, recent, serv
                   className={`border-t border-white/10 ${isUser ? "bg-brand-green/35 shadow-[inset_3px_0_0_var(--color-brand-lime)]" : ""}`}>
                   <td className="py-2 text-center font-display text-lg font-extrabold">{position}</td>
                   <td className="py-2">
-                    <span className="flex items-center gap-2 font-semibold text-white">
+                    <Link href={isUser ? "/kulup" : `/kulup/${encodeURIComponent(team.id)}`}
+                      className="flex items-center gap-2 font-semibold text-brand-silver hover:text-brand-lime">
                       <ClubCrest crest={team.crest} name={team.name} size={28} />
                       <span className="truncate">{team.name}</span>
-                    </span>
+                    </Link>
                   </td>
                   <td className="text-center tabular-nums">{played}</td>
                   <td className="text-center font-display text-lg font-extrabold tabular-nums text-white">{points}</td>
@@ -116,7 +118,7 @@ export function ClubDashboard({ club, nextMatch, lineup, standings, recent, serv
 
 function LineupPitch({ lineup, kit }: Pick<ClubDashboardData, "lineup"> & { kit: ClubDashboardData["club"]["kit"] }) {
   return (
-    <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-white/20 bg-[repeating-linear-gradient(to_bottom,#1f6b3a_0_10%,#237a42_10%_20%)]">
+    <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-white/20 bg-[repeating-linear-gradient(to_bottom,var(--color-brand-deep)_0_10%,var(--color-brand-green)_10%_20%)]">
       <svg aria-hidden viewBox="0 0 100 125" preserveAspectRatio="none" className="absolute inset-0 size-full" fill="none" stroke="rgb(255 255 255 / 0.55)" strokeWidth="0.6">
         <rect x="3" y="3" width="94" height="119" />
         <line x1="3" y1="62.5" x2="97" y2="62.5" />

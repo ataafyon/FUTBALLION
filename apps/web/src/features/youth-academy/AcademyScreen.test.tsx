@@ -20,8 +20,9 @@ it("kulübü olmayana dünyaya katılmasını söyler", () => {
 
 it("seviyeye göre süreyi ve gücü gösterir, rol seçtirir", () => {
   const html = renderToStaticMarkup(createElement(AcademyScreen, { academy: { ...base, level: 10 } }));
-  expect(html).toContain("yetişme süresi 3 gün");
-  expect(html).toContain("16 yaşında, tüm özellikleri 50");
+  expect(html).toMatch(/<dt>Yetişme süresi<\/dt><dd[^>]*>3 gün<\/dd>/);
+  expect(html).toMatch(/<dt>Yaş<\/dt><dd[^>]*>16<\/dd>/);
+  expect(html).toMatch(/<dt>Tüm özellikler<\/dt><dd[^>]*>50<\/dd>/);
   expect(html).toContain(">Stoper</option>");
   expect(html).toContain(">Kaleci</option>");
 });

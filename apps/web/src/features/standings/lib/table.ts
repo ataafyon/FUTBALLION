@@ -1,9 +1,10 @@
 // Puan durumu tablosunun hesapları (saf, testli). Ekran sadece buradaki sonucu çizer.
 import { calculateStandings } from "@futballion/league";
+import { outcomeFor, type Outcome } from "../../fixtures/lib/fixtures";
 import { PROMOTION_RELEGATION_SPOTS, type Crest, type Fixture, type LeagueTier } from "@futballion/shared";
 
 export type Zone = "champion" | "promotion" | "relegation" | "none";
-export type FormResult = "G" | "B" | "M";
+export type FormResult = Outcome;
 
 export const FORM_LENGTH = 5;
 
@@ -47,13 +48,13 @@ export interface TableRow {
 /**
  * Sıranın bölgesi (GAME_DESIGN §6):
  * - 1. Lig'in 1.'si şampiyon; 1. Lig'den yukarı çıkış yok.
- * - 2. ve 3. Lig'de ilk 3 bir üst lige çıkar.
- * - 1. ve 2. Lig'de son 3 bir alt lige düşer; 3. Lig'den düşüş yok.
+ * - Üst ligi olan ligde ilk 3 bir üst lige çıkar.
+ * - Alt ligi olan ligde son 3 bir alt lige düşer; en alt ligden (tek ligde de) düşüş yok.
  */
-export function zoneFor(position: number, clubCount: number, tier: LeagueTier): Zone {
+export function zoneFor(position: number, clubCount: number, tier: LeagueTier, tierCount = 3): Zone {
   if (tier === 1 && position === 1) return "champion";
   if (tier > 1 && position <= PROMOTION_RELEGATION_SPOTS) return "promotion";
-  if (tier < 3 && position > clubCount - PROMOTION_RELEGATION_SPOTS) return "relegation";
+  if (tier < tierCount && position > clubCount - PROMOTION_RELEGATION_SPOTS) return "relegation";
   return "none";
 }
 
@@ -62,15 +63,15 @@ export function recentForm(clubId: string, fixtures: readonly Fixture[], length 
   const played = fixtures
     .filter((f) => f.result && (f.homeClubId === clubId || f.awayClubId === clubId))
     .sort((a, b) => a.round - b.round);
-  return played.slice(-length).map((f) => {
-    const { homeGoals, awayGoals } = f.result!;
-    const scored = f.homeClubId === clubId ? homeGoals : awayGoals;
-    const conceded = f.homeClubId === clubId ? awayGoals : homeGoals;
-    return scored > conceded ? "G" : scored === conceded ? "B" : "M";
-  });
+  return played.slice(-length).map((f) => outcomeFor(f, clubId)!);
 }
 
-export function buildTable(clubs: readonly TableClub[], fixtures: readonly Fixture[], tier: LeagueTier): TableRow[] {
+export function buildTable(
+  clubs: readonly TableClub[],
+  fixtures: readonly Fixture[],
+  tier: LeagueTier,
+  tierCount = 3,
+): TableRow[] {
   const standings = calculateStandings(clubs.map((c) => c.id), fixtures);
   return standings.map((row, index) => ({
     position: index + 1,
@@ -84,7 +85,7 @@ export function buildTable(clubs: readonly TableClub[], fixtures: readonly Fixtu
     goalDifference: row.goalsFor - row.goalsAgainst,
     points: row.points,
     form: recentForm(row.clubId, fixtures),
-    zone: zoneFor(index + 1, standings.length, tier),
+    zone: zoneFor(index + 1, standings.length, tier, tierCount),
   }));
 }
 

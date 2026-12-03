@@ -76,8 +76,9 @@ export function rateLimit(history: readonly ChatHistoryEntry[], now: number): Me
   return { ok: true };
 }
 
+// "Ibrahim" Türkçe küçük harfte "ıbrahim" olur; etiketlemede ı ile i aynı sayılır.
 function normalizeName(name: string): string {
-  return name.normalize("NFC").toLocaleLowerCase("tr").normalize("NFC");
+  return name.normalize("NFC").toLocaleLowerCase("tr").normalize("NFC").replace(/ı/g, "i");
 }
 
 /** Bilinen adları mesajdaki ilk geçiş sırasıyla, birer kez döndürür. */

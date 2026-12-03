@@ -1,9 +1,10 @@
+import { shootoutKicks } from "../knockout";
 import { approachMs, formationPosition, inPenaltyArea, metresBetween, PITCH_CENTER as CENTER, withinPitch } from "../formation";
 import { createRng } from "@futballion/engine";
 import { PITCH_BANDS, PITCH_LANES, type MatchEvent, type MatchResult, type Zone } from "@futballion/shared";
 import type { ActionKind, BallPath, MatchScript, PitchPoint, ScriptAction, ScriptPlayer, Side, TeamInfo } from "../types";
 
-type Draft = Omit<ScriptAction, "id" | "t" | "minute">;
+type Draft = Omit<ScriptAction, "id" | "t" | "minute"> & { pauseAfterMs?: number };
 type Teams = Record<Side, TeamInfo>;
 type BuildOptions = { speed?: number; matchId?: string };
 
@@ -294,7 +295,7 @@ export function buildScript(
       else if (player === holder && kind !== "half_time" && kind !== "celebration") end = position;
       else if (kind === "half_time") end = { x: CENTER.x, y: 0 };
       if (kind === "foul" && (player === actor || player === target)) end = position;
-      if ((kind === "yellow_card" || kind === "red_card") && (player === actor || player === target)) end = start;
+      if (kind === "injury" || ((kind === "yellow_card" || kind === "red_card") && (player === actor || player === target))) end = start;
       if (player.role === "GK" && kind !== "half_time") end = inPenaltyArea(end, player.side, 0.05);
       const estimate = setup ? travel : player === actor ? duration + lead : duration;
       const fraction = Math.min(1, estimate * 0.005 / Math.max(0.01, metresBetween(start, end)));
@@ -544,11 +545,17 @@ export function buildScript(
     carry(side, withinPitch({ x: position.x + 3 * Math.cos(angle), y: position.y + 3 * Math.sin(angle) }), false);
   }
 
-  const lastMinute = Math.max(90, events.at(-1)?.minute ?? 90);
+  const extraTime = result.extraTime || Boolean(result.shootout);
+  const kicks = shootoutKicks(result);
+  const lastMinute = Math.max(extraTime ? 120 : 90, events.at(-1)?.minute ?? 90);
   let eventIndex = 0;
   let restart: MatchEvent | undefined;
   kickoff("home");
   for (let minute = 1; minute <= lastMinute; minute++) {
+    if (extraTime && minute === 91) {
+      emit("extra_time", null, "Uzatma başladı!", 3);
+      kickoff("home");
+    }
     while (events[eventIndex]?.minute === minute) {
       const event = events[eventIndex++]!;
       const side = event.teamId === result.homeTeamId ? "home" : "away";
@@ -613,7 +620,7 @@ export function buildScript(
             eventIndex++;
           }
           if (actor && (event.type === "red" || secondYellow)) {
-            const cardStart = elapsed + drafts.slice(0, -1).reduce((sum, draft) => sum + draft.duration, 0);
+            const cardStart = elapsed + drafts.slice(0, -1).reduce((sum, draft) => sum + draft.duration + (draft.pauseAfterMs ?? 0), 0);
             redExitDeadline = cardStart + 15_000 * speed;
             active[side] = active[side].filter((player) => player !== actor);
             if (holder === actor) holder = undefined;
@@ -653,13 +660,14 @@ export function buildScript(
           break;
         }
         case "injury":
-          emit("injury", side, "Oyuncu sakatlık geçirdi.", 4, actor);
-          if (holder === actor) holder = undefined;
+          emit("injury", side, "Oyuncu sakatlık geçirdi.", 6, actor);
+          // Düşme klibi bittiğinde yürüyüşe geçebilmesi için eylemi uzatma.
+          if (actor) drafts.at(-1)!.pauseAfterMs = 14_000;
+          holder = undefined;
           break;
       }
       if (actor && event.type === "injury") {
         active[side] = active[side].filter((player) => player !== actor);
-        if (holder === actor) holder = undefined;
       }
     }
 
@@ -673,15 +681,25 @@ export function buildScript(
       emit("half_time", null, "İlk yarı sona erdi.", tunnelStepSeconds, undefined, undefined, CENTER);
       drafts.at(-1)!.restart = "half_time_exit";
     }
+    if (!drafts.length && (extraTime || minute !== lastMinute)) quietPlay(minute);
+    if (minute === lastMinute && kicks.length) {
+      emit("shootout_start", null, "Penaltı atışları başlıyor!", 3);
+      for (const { side, playerId, scored, home, away } of kicks) {
+        const taker = roster.get(playerId);
+        const playerName = taker?.name ?? result.playerNames?.[playerId] ?? "Oyuncu";
+        emit("shootout_kick", side, playerName + " vuruş için hazır.", 3, taker);
+        emit("shootout_result", side, scored ? "Gol!" : "Kaçtı!", 3, taker);
+        drafts.at(-1)!.shootout = { scored, home, away, playerName };
+      }
+    }
     if (minute === lastMinute) {
-      const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration, 0);
+      const finalWhistle = elapsed + drafts.reduce((sum, draft) => sum + draft.duration + (draft.pauseAfterMs ?? 0), 0);
       emit("full_time", null, "Maç sona erdi.", Math.max(19.8, (redExitDeadline - finalWhistle) / 1000));
     }
-    if (!drafts.length) quietPlay(minute);
 
-    for (const draft of drafts) {
+    for (const { pauseAfterMs = 0, ...draft } of drafts) {
       const t = elapsed / speed;
-      elapsed += draft.duration;
+      elapsed += draft.duration + pauseAfterMs;
       actions.push({
         ...draft, id: `a${actions.length + 1}`, minute, t, duration: draft.duration / speed,
         ...(draft.flightMs !== undefined && { flightMs: draft.flightMs / speed }),

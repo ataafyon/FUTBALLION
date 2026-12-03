@@ -1,7 +1,7 @@
 import { createRng } from "@futballion/engine";
 import { conditionRecoveryBonus, injuryRecoveryMultiplier, type FacilitiesState } from "@futballion/facilities";
 import { updateMoraleAfterMatch, type MatchMoraleContext } from "@futballion/morale";
-import { ATTRIBUTE_GROUPS, FACILITY_MIN_LEVEL, type AttributeGroup, type MatchResult } from "@futballion/shared";
+import { ATTRIBUTE_GROUPS, FACILITY_MIN_LEVEL, type AttributeGroup, type MatchEvent, type MatchResult } from "@futballion/shared";
 import { applyTraining, type TrainingOptions } from "@futballion/training";
 import { playRound, type LocalSeason } from "./index";
 import { buildMatchTeam } from "./lineup";
@@ -14,6 +14,19 @@ export interface WeeklyCycleOptions {
 
 const focuses = Object.keys(ATTRIBUTE_GROUPS) as AttributeGroup[];
 const defaultTraining = { focus: "physical", intensity: "medium" } as const;
+
+/**
+ * Maçta dakika kaydı (playerMinutes) yoksa oyuncunun sahada kaldığı süreyi olaylardan çıkarır.
+ * İlk 11: 0'dan çıkış dakikasına. Yedek: oyuna girdiği dakikadan çıkışına ya da 90'a.
+ */
+export function fallbackMinutes(playerId: string, started: boolean, events: readonly MatchEvent[]): number {
+  const start = started ? 0 : events.find((event) => event.type === "substitution" && event.replacementId === playerId)?.minute;
+  if (start === undefined) return 0;
+  const exits = events.filter((event) => event.playerId === playerId && event.minute >= start &&
+    (event.type === "substitution" || event.type === "red" || event.type === "injury"));
+  const end = exits.length > 0 ? Math.min(...exits.map((event) => event.minute)) : 90;
+  return Math.max(0, end - start);
+}
 
 export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraining, facilities, seed }: WeeklyCycleOptions): LocalSeason {
   const played = playRound(season, season.nextRound, (id) => conditionRecoveryBonus(
@@ -52,7 +65,7 @@ export function applyWeeklyCycle(season: LocalSeason, { training = defaultTraini
     players[club.id] = squad.map((player) => {
       const playerEvents = events.filter((event) => event.playerId === player.id);
       const departure = playerEvents.find((event) => event.type === "red" || event.type === "injury");
-      const minutes = match.playerMinutes?.[player.id] ?? (starters.has(player.id) ? departure?.minute ?? 90 : 0);
+      const minutes = match.playerMinutes?.[player.id] ?? fallbackMinutes(player.id, starters.has(player.id), events);
       const goals = playerEvents.filter((event) => event.type === "goal").length;
       const morale = updateMoraleAfterMatch(player, { played: minutes > 0, minutes, teamResult, goals, captainLeadership: 0 });
       const { attributes, condition, injuryRisk } = applyTraining(player, {

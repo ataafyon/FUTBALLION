@@ -85,18 +85,16 @@ export function FacilitiesScreen({ remote, upgradeAction = startFacilityUpgrade 
         <h1 className="font-display text-3xl font-extrabold italic">Tesisler</h1>
         {remote && (
           <dl className="flex flex-wrap gap-4 rounded-xl border border-brand-green bg-brand-deep px-4 py-2 text-sm">
-            <div><dt>Bütçe</dt><dd>{money.format(remote.budget)} AS</dd></div>
-            <div><dt>Bloke</dt><dd>{money.format(remote.blocked)} AS</dd></div>
-            <div><dt>Kullanılabilir</dt><dd>{money.format(available)} AS</dd></div>
+            <div><dt>Bütçe</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(remote.budget)} AS</dd></div>
+            <div><dt>Bloke</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(remote.blocked)} AS</dd></div>
+            <div><dt>Kullanılabilir</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(available)} AS</dd></div>
           </dl>
         )}
       </header>
       {state && (
-        <div className="overflow-hidden rounded-2xl border border-brand-green bg-brand-deep/40 p-2 sm:p-4">
+        <div className="overflow-hidden rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm">
+          <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">Kampüs</h2>
           <CampusView facilities={state} selected={selected} onSelect={select} />
-          <p className="px-2 pb-1 text-center text-xs text-brand-silver/70">
-            Bir binaya dokun, o tesisin kartına git. Tesis geliştikçe kampüsteki binası büyür.
-          </p>
         </div>
       )}
       <FacilityError error={error} />
@@ -134,7 +132,7 @@ function FacilityCard({ type, state, available, now, onUpgrade, selected, pendin
   const construction = upgradeCompletesAt ? constructionProgress(level, upgradeCompletesAt, now) : null;
 
   return (
-    <article id={`tesis-${type}`} className={`flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-2xl border bg-brand-deep p-5 ${selected ? "border-brand-lime ring-2 ring-brand-lime/60" : "border-brand-green"}`}>
+    <article id={`tesis-${type}`} className={`flex min-w-0 scroll-mt-24 flex-col gap-4 rounded-2xl border bg-brand-charcoal/75 p-4 shadow-xl backdrop-blur-sm ${selected ? "border-brand-lime ring-2 ring-brand-lime/60" : "border-brand-green/40 ring-1 ring-brand-green/20"}`}>
       <div className="flex items-center gap-3">
         <span className="shrink-0 rounded-xl border border-brand-green bg-brand-charcoal p-2.5">
           <svg aria-hidden="true" className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -142,11 +140,11 @@ function FacilityCard({ type, state, available, now, onUpgrade, selected, pendin
             <path d={icon} />
           </svg>
         </span>
-        <h2 className="font-display text-xl font-bold italic">{name}</h2>
+        <h2 className="flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">{name}</h2>
       </div>
       <p className="text-sm">{description}</p>
       <div>
-        <p className="mb-2 text-sm font-semibold">Seviye {level} / {MAX_LEVEL}</p>
+        <p className="mb-2 text-sm font-semibold">Seviye <strong className="font-display text-lg font-extrabold tabular-nums">{level}</strong> / {MAX_LEVEL}</p>
         <div role="meter" aria-label={`${name} seviyesi`} aria-valuemin={1} aria-valuemax={MAX_LEVEL}
           aria-valuenow={level} className="grid grid-cols-10 gap-1">
           {Array.from({ length: MAX_LEVEL }, (_, index) => (
@@ -163,7 +161,7 @@ function FacilityCard({ type, state, available, now, onUpgrade, selected, pendin
         </div>
         {!atMax && (
           <div className="grid grid-cols-2 gap-2">
-            <div><dt>Maliyet</dt><dd>{money.format(upgradeCost(type, level + 1))} AS</dd></div>
+            <div><dt>Maliyet</dt><dd className="font-display text-lg font-extrabold tabular-nums">{money.format(upgradeCost(type, level + 1))} AS</dd></div>
             <div><dt>Süre</dt><dd>{upgradeDurationDays(level + 1)} gün</dd></div>
           </div>
         )}
@@ -181,8 +179,7 @@ function FacilityCard({ type, state, available, now, onUpgrade, selected, pendin
         <button type="button" aria-label={`${name} tesisini geliştir`} disabled={pending || !eligibility.ok}
           onClick={() => onUpgrade(type)}
           className="w-full rounded-lg border border-brand-green bg-brand-charcoal px-4 py-2 font-semibold
-            enabled:hover:bg-brand-lime enabled:hover:text-brand-charcoal focus-visible:outline-brand-lime
-            disabled:cursor-not-allowed disabled:opacity-60">
+            enabled:hover:bg-brand-green/30 focus-visible:outline-brand-lime disabled:cursor-not-allowed disabled:opacity-60">
           Geliştir
         </button>
       </div>

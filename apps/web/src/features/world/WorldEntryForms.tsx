@@ -22,7 +22,7 @@ export function WaitlistCard({ worldId, worldName, seasonText }: { worldId: stri
       <h2 className="font-display text-xl font-bold">{worldName}</h2>
       <p className="font-bold text-brand-lime">Bekleme listesindesin</p>
       <p>{seasonText}</p>
-      <p>3. Lig’de yer varsa sezon başında kayıt sırasına göre katılacaksın.</p>
+      <p>Ligde boş kulüp varsa sezon başında kayıt sırasına göre katılacaksın.</p>
       <form action={leave}>
         <input type="hidden" name="worldId" value={worldId} />
         <button type="submit" disabled={leaving} className="rounded-lg bg-brand-green px-4 py-2 font-bold text-brand-silver disabled:opacity-60">

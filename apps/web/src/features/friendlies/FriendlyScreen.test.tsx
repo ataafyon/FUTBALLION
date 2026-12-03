@@ -44,7 +44,7 @@ it("gelen teklifte kabul/ret, gönderimde rakip ve saat seçilene kadar kapalı 
   expect(html).toContain("Reddet");
   expect(html).toContain("Ev sahibi Deneme Spor");
   expect(html).toMatch(/<button type="submit" class="[^"]*" disabled="">Teklif gönder/);
-  expect(html).toContain("Mavi Dalga 2 – 1 Deneme Spor");
+  expect(html).toMatch(/Mavi Dalga<\/span><strong[^>]*>2 – 1<\/strong><span[^>]*>Deneme Spor<\/span>/);
   expect(html).toContain('href="/mac/m1/canli"');
 });
 

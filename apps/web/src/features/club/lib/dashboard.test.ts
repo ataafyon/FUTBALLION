@@ -49,6 +49,19 @@ describe("kulüp ana sayfası", () => {
     expect(data.standings.at(-1)).toMatchObject({ position: 5, played: 2, points: 0, isUser: true });
   });
 
+  it("sıradaki kupa maçını gösterir ve kupa sonucunu puana katmaz", () => {
+    const own = buildClubDashboard({
+      clubId: "a", kit, tier: 3, clubs, players, tactic: null,
+      fixtures: [...fixtures,
+        { ...fixture("kupa-1", 1, 1, "a", "b", [5, 0]), kind: "cup" },
+        { ...fixture("kupa-1b", 1, 1, "c", "d", [1, 0]), kind: "cup" },
+        { ...fixture("kupa-2", 2, 2, "a", "c"), kind: "cup" },
+      ],
+    })!;
+    expect(own.nextMatch).toMatchObject({ id: "kupa-2", kind: "cup" });
+    expect(own.standings.find(({ isUser }) => isUser)).toMatchObject({ played: 2, points: 6 });
+  });
+
   it("son maçlar en yeniden eskiye en fazla 3 lig maçıdır, dostluk maçı girmez", () => {
     const withFriendly = buildClubDashboard({
       clubId: "a", kit, tier: 3, clubs, players, tactic: null,

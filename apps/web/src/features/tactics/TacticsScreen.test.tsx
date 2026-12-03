@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
+import { TacticsScreen } from "./TacticsScreen";
 import { draftToPlayers } from "../team-builder/lib/to-players";
 import { autoLineup, createTactic } from "./lib/lineup";
 
@@ -14,8 +15,7 @@ const players = draftToPlayers(Array.from({ length: 13 }, (_, index) => ({
   appearance: { skinTone: 0, hairStyle: 0, hairColor: 0, face: 0 },
 })), clubId);
 
-it("değişiklik planındaki her Sil düğmesi hangi kuralı sildiğini söyler", async () => {
-  const { TacticsScreen } = await import("./TacticsScreen");
+it("değişiklik planındaki her Sil düğmesi hangi kuralı sildiğini söyler", () => {
   const lineup = autoLineup(createTactic(clubId), players);
   const tactic = {
     ...lineup,
