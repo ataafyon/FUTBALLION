@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LoadingStatus } from "@/features/season/LoadingStatus";
 import { useSeason } from "@/features/season/useSeason";
 import { StandingsScreen } from "./StandingsScreen";
 import { buildTable, DEMO_TIER, formatRoundLabel } from "./lib/table";
@@ -8,7 +9,7 @@ import { buildTable, DEMO_TIER, formatRoundLabel } from "./lib/table";
 export function DemoStandingsScreen() {
   const { season, loading } = useSeason();
 
-  if (loading) return null;
+  if (loading) return <LoadingStatus label="Puan durumu" />;
 
   if (!season) {
     return (

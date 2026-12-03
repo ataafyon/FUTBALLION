@@ -2,6 +2,7 @@
 
 import type { AchievementRarity } from "@futballion/achievements";
 import Link from "next/link";
+import { LoadingStatus } from "@/features/season/LoadingStatus";
 import { useSeason } from "../season/useSeason";
 import { AchievementIcon } from "./icons";
 import { achievementSummary, evaluateSeason, type AchievementView } from "./lib/context";
@@ -47,7 +48,7 @@ function AchievementCard({ a }: { a: AchievementView }) {
 export function AchievementsScreen() {
   const { season, loading, facilities } = useSeason();
 
-  if (loading) return null;
+  if (loading) return <LoadingStatus label="Rozetler" />;
 
   if (!season) {
     return (

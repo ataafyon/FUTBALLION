@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ClubCrest } from "@/features/crest/components/ClubCrest";
+import { LoadingStatus } from "@/features/season/LoadingStatus";
 import { useSeason } from "@/features/season/useSeason";
 import type { SeasonClub } from "@/features/season/lib/types";
 import {
@@ -67,7 +68,7 @@ export function StatsScreen() {
   const [tab, setTab] = useState<Tab>("scorers");
   const [sort, setSort] = useState<{ key: TeamSortKey; direction: SortDirection }>({ key: "goalsFor", direction: "desc" });
 
-  if (loading) return null;
+  if (loading) return <LoadingStatus label="İstatistikler" />;
 
   if (!season) {
     return (
