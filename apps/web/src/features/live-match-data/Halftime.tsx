@@ -1,15 +1,19 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { DEFAULT_TEAM_INSTRUCTIONS, type MatchEvent } from "@futballion/shared";
+import { DEFAULT_TEAM_INSTRUCTIONS, FORMATIONS, type Formation, type MatchEvent } from "@futballion/shared";
 import { INSTRUCTIONS, instructionKeys } from "../tactics/lib/instructions";
 import { halftimeStats, type ManagerPanel, type Swap } from "./broadcast";
 import { submitIntervention } from "./submit-intervention";
+import { DEFAULT_FORMATION } from "./lineups";
 
 const control = "rounded border border-brand-green bg-brand-charcoal p-2 text-brand-silver";
 
-function InterventionForm({ id, manager, locked }: { id: string; manager: ManagerPanel; locked: boolean }) {
+function InterventionForm({ id, manager, locked, currentFormation }: {
+  id: string; manager: ManagerPanel; locked: boolean; currentFormation: Formation;
+}) {
   const [instructions, setInstructions] = useState(manager.saved?.instructions ?? manager.instructions ?? DEFAULT_TEAM_INSTRUCTIONS);
+  const [formation, setFormation] = useState(manager.saved?.formation ?? currentFormation);
   const [swaps, setSwaps] = useState<Swap[]>(manager.saved?.substitutions ?? []);
   const [outgoingId, setOutgoing] = useState("");
   const [incomingId, setIncoming] = useState("");
@@ -24,7 +28,7 @@ function InterventionForm({ id, manager, locked }: { id: string; manager: Manage
     if (locked || pending) return;
     setPending(true);
     try {
-      const error = await submitIntervention(id, manager.clubId, crypto.randomUUID(), { instructions, substitutions: swaps });
+      const error = await submitIntervention(id, manager.clubId, crypto.randomUUID(), { instructions, substitutions: swaps, formation });
       setMessage(error ?? "Müdahale kaydedildi.");
     } catch {
       setMessage("Müdahale kaydedilemedi. Tekrar deneyin.");
@@ -38,6 +42,14 @@ function InterventionForm({ id, manager, locked }: { id: string; manager: Manage
       <fieldset disabled={locked || pending} className="space-y-3 disabled:opacity-60">
         <legend className="font-display text-lg font-bold">Takım talimatları</legend>
         <div className="grid gap-2 sm:grid-cols-3">
+          <label className="grid gap-1">Diziliş
+            <select className={control} value={formation} onChange={(event) => {
+              const selected = FORMATIONS.find((value) => value === event.currentTarget.value);
+              if (selected) setFormation(selected);
+            }}>
+              {FORMATIONS.map((value) => <option key={value}>{value}</option>)}
+            </select>
+          </label>
           {instructionKeys.map((key) => {
             // Taktik ekranıyla aynı adlar (tek kaynak): "Karma", "Geride / İleride"…
             const { label, options } = INSTRUCTIONS[key];
@@ -87,9 +99,9 @@ function InterventionForm({ id, manager, locked }: { id: string; manager: Manage
   );
 }
 
-export function Halftime({ id, homeId, homeName, awayName, events, remainingMs, manager }: {
+export function Halftime({ id, homeId, homeName, awayName, events, remainingMs, manager, currentFormation = DEFAULT_FORMATION }: {
   id: string; homeId: string; homeName: string; awayName: string;
-  events: MatchEvent[]; remainingMs: number; manager: ManagerPanel | null;
+  events: MatchEvent[]; remainingMs: number; manager: ManagerPanel | null; currentFormation?: Formation;
 }) {
   const { home, away } = halftimeStats(events, homeId);
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
@@ -112,7 +124,7 @@ export function Halftime({ id, homeId, homeName, awayName, events, remainingMs, 
       {seconds > 0
         ? <p>Kalan süre <output aria-label="Kalan süre" className="tabular-nums text-brand-lime">{countdown}</output></p>
         : <p role="status">İkinci yarı başlıyor…</p>}
-      {manager && <InterventionForm id={id} manager={manager} locked={seconds === 0} />}
+      {manager && <InterventionForm id={id} manager={manager} currentFormation={currentFormation} locked={seconds === 0} />}
     </section>
   );
 }

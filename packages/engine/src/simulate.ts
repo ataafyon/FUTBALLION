@@ -1,4 +1,4 @@
-import { clampEnergy, energyPerformance, matchEnergyCost, type MatchPlayer, type Team, type TeamInstructions } from "@futballion/shared";
+import { FORMATION_SLOTS, defaultRoleForPosition, type Formation, clampEnergy, energyPerformance, matchEnergyCost, type MatchPlayer, type Team, type TeamInstructions } from "@futballion/shared";
 import { isCriticalMoment } from "./critical-moment";
 import { INCIDENT_EFFECTS, prepareIncidentRisk } from "./incidents";
 import { attackAccess, pitchStrength, playOpenAttack, preparePitchPlayer, slotPlayer, slotPlayers } from "./pitch";
@@ -69,7 +69,10 @@ export interface MatchState {
   derby?: boolean;
 }
 
+type SlotSelection = (formation: Formation, playerIds: readonly string[]) => readonly (string | undefined)[];
+
 export interface SegmentIntervention {
+  formation?: Formation;
   instructions?: TeamInstructions;
   substitutions?: { outgoingId: string; incomingId: string }[];
 }
@@ -101,12 +104,16 @@ export function simulateSegment(
   return simulateSpan(state, tacticsHome, tacticsAway, segment * 15);
 }
 
-export function simulateHalf(state: MatchState, home: SegmentIntervention = {}, away: SegmentIntervention = {}) {
+export function simulateHalf(
+  state: MatchState, home: SegmentIntervention = {}, away: SegmentIntervention = {}, selectSlots?: SlotSelection,
+) {
   if (state.minute !== 0 && state.minute !== 45) throw new RangeError("Maç yarısı sıra dışında.");
-  return simulateSpan(state, home, away, state.minute + 45);
+  return simulateSpan(state, home, away, state.minute + 45, selectSlots);
 }
 
-function simulateSpan(state: MatchState, changeHome: SegmentIntervention, changeAway: SegmentIntervention, end: number) {
+function simulateSpan(
+  state: MatchState, changeHome: SegmentIntervention, changeAway: SegmentIntervention, end: number, selectSlots?: SlotSelection,
+) {
   const home = { ...state.home, instructions: changeHome.instructions ?? state.home.instructions };
   const away = { ...state.away, instructions: changeAway.instructions ?? state.away.instructions };
   const random = state.random.map(({ cursor }) => ({ cursor }));
@@ -294,14 +301,36 @@ function simulateSpan(state: MatchState, changeHome: SegmentIntervention, change
     }
   }
 
-  function intervene(side: typeof homeAttack, change: SegmentIntervention) {
+  function intervene(side: typeof homeAttack, kickoff: MatchSide, change: SegmentIntervention) {
     for (const { outgoingId, incomingId } of change.substitutions ?? []) {
       const index = side.lineup.findIndex(({ id }) => id === outgoingId);
       substitute(side, index, state.minute + 1, incomingId, state.minute === 45, state.minute);
     }
+    const { formation } = change;
+    if (state.minute !== 45 || !formation || formation === (kickoff.formation ?? "4-4-2")) return;
+    if (!selectSlots) throw new Error("Diziliş için oyuncu yerleştirme işlevi gerekli.");
+
+    const active = new Map(side.lineup.map((player) => [player.id, player]));
+    const original = new Map([...kickoff.team.lineup, ...(kickoff.team.substitutes ?? [])]
+      .flatMap((player) => player ? [[player.id, player] as const] : []));
+    const slots = selectSlots(formation, [...active.keys()]);
+    side.lineup = FORMATION_SLOTS[formation].flatMap((slot, index) => {
+      const id = slots[index];
+      const player = id === undefined ? undefined : active.get(id);
+      if (!player) return [];
+      const source = original.get(player.id);
+      const role = player.role ?? defaultRoleForPosition(source?.position ?? player.position);
+      const placed = slotPlayer({ ...player, role }, slot);
+      return placed ? [placed] : [];
+    });
+    side.pitching.clear();
+    for (const player of side.lineup) {
+      side.pitching.set(player.id, preparePitchPlayer({ ...player, condition: 100 }, side.instructions));
+    }
+    refresh(side);
   }
-  intervene(homeAttack, changeHome);
-  intervene(awayAttack, changeAway);
+  intervene(homeAttack, state.home, changeHome);
+  intervene(awayAttack, state.away, changeAway);
 
   for (let minute = state.minute + 1; minute <= end; minute++) {
     if (minute === 46) {
