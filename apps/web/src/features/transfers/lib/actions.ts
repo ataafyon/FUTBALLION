@@ -13,7 +13,7 @@ export type TransferFeedback = { error: string } | { message: string } | null;
 
 async function runTransfer(command: TransferCommand, message: string): Promise<TransferFeedback> {
   const client: SupabaseClient | null = await getSupabaseServerClient();
-  if (!client) return { error: "Transfer işlemi için oturum açmalısınız." };
+  if (!client) return { error: "Transfer için giriş yapmalısın." };
 
   const { error } = await client.rpc(command[0], command[1]);
   if (error) return { error: error.message };
