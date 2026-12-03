@@ -50,7 +50,7 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: (id: number) => 
       >
         {style.icon}
       </span>
-      <p className="min-w-0 flex-1 text-sm text-white">
+      <p className="min-w-0 flex-1 text-sm text-brand-silver">
         <span className="sr-only">{style.label}: </span>
         {toast.message}
       </p>
