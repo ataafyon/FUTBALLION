@@ -1,9 +1,10 @@
+import { arrangeSlots } from "@futballion/bot-manager";
 import { buildMatchTeam } from "@futballion/matchday";
 import { generateBotClub } from "@futballion/worldgen";
 import { DEFAULT_TEAM_INSTRUCTIONS, FACILITY_MAX_LEVEL, FORMATION_SLOTS, roleLine, type Fixture, type Tactic } from "@futballion/shared";
 import { describe, expect, it, vi } from "vitest";
 import { resolveMatchTactic } from "./lineup";
-import { botInstructions, botTacticSeed, playFixture, prepareSide, publicStrength, runMatchday, type Checkpoint, type MatchdayStore } from "./run";
+import { botInstructions, botTacticSeed, playFixture, prepareSide, publicStrength, runMatchday, type Checkpoint, type DueMatch, type MatchdayStore } from "./run";
 
 const now = new Date("2026-12-01T18:00:00Z");
 const fixture: Fixture = {
@@ -326,4 +327,26 @@ describe("Sunucu maç günü", () => {
     expect(playFixture(fixture, home, away)).toEqual(first);
     expect(playFixture({ ...fixture, seed: 77 }, home, away).result).not.toEqual(first.result);
   });
+});
+
+it("ikinci yarıda sahadaki oyuncuları taktik ekranının kuralıyla yerleştirir", async () => {
+  const formation = "5-4-1";
+  const match: DueMatch = { ...fixture, twoHalves: true, homeChange: { formation } };
+  const store = makeStore([match]);
+  store.loadClub.mockImplementation(async (id) => id === home.id ? { ...home, tactic: savedTactic } : away);
+
+  await runMatchday(store, now);
+  const first = store.saveSegment.mock.lastCall![2];
+  const active = new Set(first.state.homeState.lineup.map(({ id }) => id));
+  const expected = arrangeSlots(first.home.players.filter(({ id }) => active.has(id)), formation)
+    .flatMap((player, index) => player ? [{ id: player.id, slotRole: FORMATION_SLOTS[formation][index]!.role }] : []);
+
+  await runMatchday(store, new Date(now.getTime() + 240_000));
+  const [, half, second, events, broadcast] = store.saveSegment.mock.lastCall!;
+  expect(half).toBe(2);
+  const removed = new Set(events.filter(({ type }) => type === "red" || type === "injury").map(({ playerId }) => playerId));
+  const surviving = second.state.homeState.lineup.filter(({ id }) => active.has(id) && !removed.has(id));
+  expect(surviving.map(({ id, slotRole }) => ({ id, slotRole })))
+    .toEqual(expected.filter(({ id }) => !removed.has(id)));
+  expect(broadcast?.lineups?.home.formation).toBe(savedTactic.formation);
 });
