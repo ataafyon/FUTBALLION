@@ -132,7 +132,7 @@ export function generateWorldBots({
   worldId, leagueIds, seed, startingBudget,
 }: WorldBotsOptions): { clubs: Club[]; players: Player[] } {
   if (leagueIds.length !== LEAGUES_PER_WORLD) {
-    throw new Error(`Expected exactly ${LEAGUES_PER_WORLD} league IDs.`);
+    throw new Error(`Tam ${LEAGUES_PER_WORLD} lig kimliği gerekli.`);
   }
 
   const rng = createRng(seed);

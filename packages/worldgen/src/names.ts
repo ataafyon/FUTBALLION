@@ -57,7 +57,7 @@ export function pickClubName(rng: () => number, usedNames: Iterable<string>): st
     if (word) usedWords.add(word);
   }
   const words = CLUB_WORDS.filter((w) => !usedWords.has(w));
-  if (words.length === 0) throw new Error("No unused bot club names remain.");
+  if (words.length === 0) throw new Error("Kullanılmamış bot kulüp adı kalmadı.");
 
   const word = words[Math.floor(rng() * words.length)]!;
   // Çok kelimeli adlara "spor" yapıştırmak garip durur ("Mavi Dalgaspor"); onlara boşluklu ek ver.
@@ -65,7 +65,7 @@ export function pickClubName(rng: () => number, usedNames: Iterable<string>): st
   const suffixes = CLUB_SUFFIXES.filter((s) =>
     !(word.includes(" ") && s === "spor") && [...(word + s)].length <= CLUB_NAME_MAX_LENGTH);
   const name = word + suffixes[Math.floor(rng() * suffixes.length)]!;
-  if (isBlocked(name)) throw new Error(`Blocked club name generated: ${name}`);
+  if (isBlocked(name)) throw new Error(`Yasaklı kulüp adı üretildi: ${name}`);
   return name;
 }
 

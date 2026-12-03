@@ -130,6 +130,6 @@ describe("generateWorldBots", () => {
 
   it("rejects worlds with the wrong number of leagues", () => {
     expect(() => generateWorldBots({ ...worldOptions, leagueIds: ["league-1"] }))
-      .toThrow("Expected exactly 3 league IDs.");
+      .toThrow("Tam 3 lig kimliği gerekli.");
   });
 });
