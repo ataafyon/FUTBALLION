@@ -12,5 +12,5 @@ export async function submitIntervention(id: string, clubId: string, token: stri
   });
   if (!error) return null;
   if (error.code === "P0001" || error.code === "42501") return error.message;
-  return "Müdahale kaydedilemedi. Tekrar deneyin.";
+  return "Müdahale kaydedilemedi. Tekrar dene.";
 }
