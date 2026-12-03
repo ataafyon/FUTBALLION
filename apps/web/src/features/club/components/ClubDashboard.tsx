@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { cupLabel } from "../../cup/lib/bracket";
 import { ClubCrest } from "../../crest/components/ClubCrest";
 import type { ClubDashboardData, DashboardTeam } from "../lib/dashboard";
 import { NextMatchClock } from "./NextMatchClock";
@@ -45,7 +46,7 @@ export function ClubDashboard({ club, nextMatch, lineup, standings, recent, serv
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-4 sm:gap-x-8">
             <div className="col-start-1 row-start-1"><Team team={nextMatch.home} /></div>
             <NextMatchClock id={nextMatch.id} kickoffAt={nextMatch.kickoffAt} serverNowMs={serverNowMs}
-              label={`Lig • ${nextMatch.round}. Hafta`} />
+              label={nextMatch.kind === "cup" ? cupLabel(nextMatch.round) : `Lig • ${nextMatch.round}. Hafta`} />
             <div className="col-start-3 row-start-1"><Team team={nextMatch.away} /></div>
           </div>
         ) : (

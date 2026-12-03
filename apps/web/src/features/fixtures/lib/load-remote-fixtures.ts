@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseServerClient } from "../../../lib/supabase/server";
 import { toRemoteSchedule, type RemoteSchedule } from "./remote-fixtures";
 
 export async function loadRemoteFixtures(): Promise<RemoteSchedule | null> {
@@ -23,7 +23,7 @@ export async function loadRemoteFixtures(): Promise<RemoteSchedule | null> {
   const season = club.worlds.season_number;
   const [fixtures, clubs] = await Promise.all([
     supabase.from("member_fixtures").select("*")
-      .eq("league_id", club.league_id).eq("season", season).eq("kind", "league")
+      .eq("league_id", club.league_id).eq("season", season).in("kind", ["league", "cup"])
       .order("round").order("kickoff_at").order("id"),
     supabase.from("clubs").select("id, name, short_name, crest").eq("league_id", club.league_id),
   ]);

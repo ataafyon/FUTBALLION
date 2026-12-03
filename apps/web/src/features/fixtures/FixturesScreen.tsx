@@ -8,7 +8,8 @@ import { ClubCrest } from "../crest/components/ClubCrest";
 import { useSeason } from "../season/useSeason";
 import { liveMatchHref } from "../live-match-data/timing";
 import { clubFixtures, defaultRound, fixturesForRound, formatKickoffTr, outcomeFor, type Outcome } from "./lib/fixtures";
-import type { FixtureClub, RemoteSchedule } from "./lib/remote-fixtures";
+import { cupLabel, formatCupScore } from "../cup/lib/bracket";
+import type { FixtureClub, RemoteSchedule, ScheduleFixture } from "./lib/remote-fixtures";
 
 type View = "round" | "calendar" | "mine";
 const DEMO_ROUNDS = Array.from({ length: ROUNDS_PER_SEASON }, (_, i) => i + 1);
@@ -39,7 +40,7 @@ function MatchRow({
   showRound,
   href,
 }: {
-  fixture: Fixture;
+  fixture: ScheduleFixture;
   clubs: Map<string, FixtureClub>;
   userClubId: string | undefined;
   showRound?: boolean;
@@ -52,7 +53,7 @@ function MatchRow({
     <>
       <p className="mb-1.5 flex items-center justify-between text-xs text-brand-silver/80">
         <time dateTime={fixture.kickoffAt}>
-          {showRound ? `${fixture.round}. hafta · ` : ""}{formatKickoffTr(fixture.kickoffAt)}
+          {fixture.kind === "cup" ? `${cupLabel(fixture.round)} · ` : showRound ? `${fixture.round}. hafta · ` : ""}{formatKickoffTr(fixture.kickoffAt)}
         </time>
         {outcome && (
           <span
@@ -70,7 +71,8 @@ function MatchRow({
             fixture.result ? "bg-brand-charcoal text-brand-silver" : "text-brand-silver/70"
           }`}
         >
-          {fixture.result ? `${fixture.result.homeGoals} - ${fixture.result.awayGoals}` : "–"}
+          {fixture.kind === "cup" ? formatCupScore(fixture.result)
+            : fixture.result ? `${fixture.result.homeGoals} - ${fixture.result.awayGoals}` : "–"}
         </span>
         <ClubSide club={clubs.get(fixture.awayClubId)} align="right" />
       </div>
@@ -162,7 +164,8 @@ function FixtureBoard({ schedule, playNextRound }: {
   playNextRound?: () => void;
 }) {
   const nowMs = useFixtureClock(schedule.serverNowMs);
-  const [view, setView] = useState<View>("round");
+  const [view, setView] = useState<View>(() =>
+    schedule.fixtures.some(({ kind }) => kind === "cup") ? "calendar" : "round");
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const { season, rounds, nextRound, fixtures } = schedule;
   const round = selectedRound ?? nextRound ?? rounds.at(-1);
@@ -219,7 +222,7 @@ function FixtureBoard({ schedule, playNextRound }: {
 
       {userClubId && <NextMatchCountdown fixtures={myFixtures} now={nowMs === undefined ? undefined : new Date(nowMs)} />}
 
-      {rounds.length > 0 && (
+      {fixtures.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {tab("round", "Haftalar")}
           {tab("calendar", "Takvim")}

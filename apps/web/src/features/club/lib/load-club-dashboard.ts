@@ -44,11 +44,10 @@ export async function loadClubDashboard() {
     supabase.from("clubs").select("id, name, short_name, crest")
       .eq("league_id", club.league_id).returns<DashboardClubRow[]>(),
     supabase.from("member_fixtures")
-      .select("id, round, kickoff_at, home_club_id, away_club_id, result")
+      .select("id, round, kickoff_at, home_club_id, away_club_id, result, kind")
       .eq("league_id", club.league_id)
       .eq("season", club.worlds.season_number)
-      // Dostluk ve kupa maçları ana sayfadaki lig bilgilerine girmez.
-      .eq("kind", "league")
+      .in("kind", ["league", "cup"])
       .returns<DashboardFixtureRow[]>(),
     supabase.from("players").select("id, first_name, last_name, shirt_number")
       .eq("club_id", club.id).returns<DashboardPlayerRow[]>(),
