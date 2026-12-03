@@ -16,11 +16,22 @@ const panel = "rounded-2xl border border-white/10 bg-black/55 shadow-xl ring-1 r
 const ghost = "rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold hover:border-brand-lime disabled:opacity-50";
 /** Seans başlangıcına bu kadar kala değiştirilemez (sunucu kuralı). */
 const LOCK_MS = 15 * 60_000;
+const MATCH_ICON = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13 3 2-1 4h-4l-1-4 3-2Z";
+const REST_ICON = "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z";
 
 type Form = {
   focus: AttributeGroup; duration: number; intensity: TrainingIntensity;
   group: GroupId; custom: string[]; time: string; weekdays: number[];
 };
+
+/** Yeni seansın saati: şablon saati; bugün için o saat geçtiyse 30 dk sonraki ilk çeyrek saat. */
+function defaultTime(startMinute: number, date?: string) {
+  const now = Date.now();
+  if (!date || date !== localDay(now)) return slotTime(startMinute);
+  const [hour, minute] = localTime(now).split(":").map(Number);
+  const earliest = Math.ceil((hour! * 60 + minute! + 30) / 15) * 15;
+  return slotTime(startMinute >= earliest ? startMinute : Math.min(earliest, 23 * 60 + 45));
+}
 
 function PanelTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -80,14 +91,14 @@ export function TrainingScreen() {
     .filter((item) => localDay(Date.parse(item.starts_at)) === date)
     .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)) ?? [], [calendar]);
 
-  const formFor = React.useCallback((data: Calendar, session: Session | undefined, schedule: boolean): Form => {
+  const formFor = React.useCallback((data: Calendar, session: Session | undefined, schedule: boolean, date?: string): Form => {
     const source = schedule || !session ? data.schedule : session;
     const ids = source.player_ids;
     const group = groupOf(data.players, ids);
     return {
       focus: source.focus, duration: source.duration, intensity: source.intensity,
       group, custom: group === "custom" ? ids : [],
-      time: session ? localTime(Date.parse(session.starts_at)) : slotTime(data.schedule.start_minute ?? 300),
+      time: session ? localTime(Date.parse(session.starts_at)) : defaultTime(data.schedule.start_minute ?? 300, date),
       weekdays: data.schedule.weekdays,
     };
   }, []);
@@ -100,7 +111,7 @@ export function TrainingScreen() {
     setDay(date);
     setMode("day");
     setSelected(session?.id ?? "new");
-    setForm(formFor(data, session, false));
+    setForm(formFor(data, session, false, date));
     setError("");
   }
 
@@ -190,7 +201,12 @@ export function TrainingScreen() {
                 aria-label={`${DAYS[position]} ${Number(date.slice(8))}: ${label}`}
                 className={`relative border-l border-white/10 px-1 py-2 first:border-l-0 sm:py-3 ${active ? "bg-brand-green/40 text-white" : "hover:bg-white/5"}`}>
                 <span className="block font-display text-base font-extrabold italic sm:text-2xl">{short}</span>
-                <span className={`block truncate text-[11px] sm:text-sm ${hasMatch ? "font-bold text-brand-lime" : ""}`}>{label}</span>
+                <span aria-hidden className={`mx-auto mt-1 block size-4 sm:hidden ${hasMatch ? "text-brand-lime" : first ? "" : "opacity-40"}`}>
+                  <svg viewBox="0 0 24 24" className="size-full" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={hasMatch ? MATCH_ICON : first ? FOCUS_ICONS[first.focus] : REST_ICON} />
+                  </svg>
+                </span>
+                <span className={`hidden truncate text-sm sm:block ${hasMatch ? "font-bold text-brand-lime" : ""}`}>{label}</span>
                 {date === today && <span aria-hidden className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand-lime" />}
                 {active && <span aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-brand-lime" />}
               </button>
@@ -201,9 +217,9 @@ export function TrainingScreen() {
         <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
           <section className={`${panel} overflow-hidden`} aria-labelledby="gun-basligi">
             <PanelTitle><span id="gun-basligi">{mode === "schedule" ? "Haftalık şablon" : `${DAYS[index]} antrenmanı`}</span></PanelTitle>
-            <div className="relative aspect-[16/7] lg:aspect-[16/9]">
-              <DrillArt focus={form.focus} />
-              <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-3 pt-8 text-sm">
+            <div className="relative sm:aspect-[16/9]">
+              <div className="hidden size-full sm:block"><DrillArt focus={form.focus} /></div>
+              <p className="px-4 pt-3 text-sm sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-gradient-to-t sm:from-black/85 sm:to-transparent sm:pb-3 sm:pt-8">
                 <span className="font-display text-lg font-bold italic text-white">{ATTRIBUTE_GROUPS[form.focus].label} çalışması</span>
                 <span className="block">{focusAttributes(form.focus)}</span>
               </p>
@@ -228,7 +244,7 @@ export function TrainingScreen() {
                 </li>;
               })}
               {day >= today && <li>
-                <button type="button" onClick={() => { setSelected("new"); setForm(formFor(calendar, undefined, false)); }}
+                <button type="button" onClick={() => { setSelected("new"); setForm(formFor(calendar, undefined, false, day)); }}
                   aria-pressed={selected === "new"}
                   className={`w-full rounded-xl border border-dashed px-3 py-2 font-semibold ${selected === "new" ? "border-brand-lime text-brand-lime" : "border-white/20 hover:border-white/40"}`}>
                   + Yeni seans
@@ -248,15 +264,15 @@ export function TrainingScreen() {
 
               <fieldset disabled={locked}>
                 <legend className="mb-2 font-display font-bold text-white">Çalışma türü</legend>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                   {FOCUSES.map((focus) => (
-                    <label key={focus} className="relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-white/15 px-1 py-3 text-center hover:border-white/40 has-[:checked]:border-brand-lime has-[:checked]:bg-brand-lime/10 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-lime">
+                    <label key={focus} className="relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-white/15 px-0.5 py-2.5 sm:py-3 text-center hover:border-white/40 has-[:checked]:border-brand-lime has-[:checked]:bg-brand-lime/10 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-lime">
                       <input type="radio" name="focus" value={focus} checked={form.focus === focus}
                         onChange={() => update({ focus })} className="peer sr-only" />
-                      <svg viewBox="0 0 24 24" aria-hidden className="size-8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                      <svg viewBox="0 0 24 24" aria-hidden className="size-6 sm:size-8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                         <path d={FOCUS_ICONS[focus]} />
                       </svg>
-                      <span className="font-display text-sm font-bold">{ATTRIBUTE_GROUPS[focus].label}</span>
+                      <span className="font-display text-[11px] font-bold sm:text-sm">{ATTRIBUTE_GROUPS[focus].label}</span>
                       <span aria-hidden className="absolute right-1.5 top-1.5 hidden size-4 rounded-full bg-brand-lime text-center text-[10px] leading-4 text-brand-charcoal peer-checked:block">✓</span>
                     </label>
                   ))}
