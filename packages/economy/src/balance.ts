@@ -1,6 +1,6 @@
 import type { LeagueTier } from "@futballion/shared";
 
-// GAME_DESIGN §12: Öneri - ekip onayı bekliyor.
+// GAME_DESIGN §12: Kesin.
 export const ECONOMY_BALANCE = {
   currencyName: "Aslan",
   currencyCode: "AS",

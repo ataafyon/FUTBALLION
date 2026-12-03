@@ -222,6 +222,50 @@ const seededTeam = (side: "home" | "away") => ({
     .map(({ id, name, role }) => ({ id, name, position: role, rating: 50 })),
 });
 
+it("motorun sekiz farklı tohumda ürettiği sakatlıklarda oyunu durdurur ve oyuncuyu sahadan çıkarır", () => {
+  const home = seededTeam("home");
+  const away = seededTeam("away");
+  const matches = [];
+  for (let seed = 1; seed <= 128 && matches.length < 8; seed++) {
+    const result = simulateMatch(home, away, seed);
+    const injuries = result.events.filter(({ type }) => type === "injury");
+    if (injuries.length) matches.push({ seed, result, injuries });
+  }
+  expect(matches).toHaveLength(8);
+
+  for (const { seed, result, injuries } of matches) {
+    const script = buildScript(result, DEMO_SCRIPT, DEMO_SCRIPT.players, seed);
+    const scenes = script.actions.filter(({ kind }) => kind === "injury");
+    expect(scenes.map(({ minute, actor }) => [minute, actor]))
+      .toEqual(injuries.map(({ minute, playerId }) => [minute, playerId]));
+    expect(script.actions.at(-1)!.score).toEqual({ home: result.homeGoals, away: result.awayGoals });
+    for (const scene of scenes) {
+      const label = `${seed}/${scene.minute}/${scene.actor}`;
+      const start = positionsAt(script, scene.t);
+      const initial = start.players[scene.actor!]!;
+      const outside = ({ y }: PitchPoint) => initial.y <= 34 ? y < 0 : y > 68;
+      const next = script.actions[script.actions.indexOf(scene) + 1]!;
+      expect(scene.duration, label).toBeGreaterThanOrEqual(4000);
+      expect(scene.duration, label).toBeLessThanOrEqual(8000);
+      expect(next.t - scene.t, label).toBeCloseTo(20_000);
+      let exited = false;
+      for (let time = scene.t; time < script.durationMs; time += 100) {
+        const frame = positionsAt(script, time);
+        const player = frame.players[scene.actor!]!;
+        if (time < scene.t + scene.duration) expect(distance(player, initial), label).toBeLessThan(1e-8);
+        if (time < next.t) {
+          expect(frame.ball, label).toEqual(start.ball);
+          expect(frame.possessionOwner, label).toBeUndefined();
+        }
+        if (time >= scene.t + 20_000 || exited) expect(outside(player), label).toBe(true);
+        exited ||= outside(player);
+      }
+      expect(outside(positionsAt(script, scene.t + 20_000).players[scene.actor!]!), label).toBe(true);
+      expect(outside(positionsAt(script, script.durationMs).players[scene.actor!]!), label).toBe(true);
+    }
+  }
+}, 15_000);
+
 describe("gol sevinci ve tünel", () => {
   it.each([1, 2, 3, 4, 5, 6, 42, 158])("motorun ürettiği maçı ölçer (tohum %i)", (seed) => {
     const result = simulateMatch(seededTeam("home"), seededTeam("away"), seed);
