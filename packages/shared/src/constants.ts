@@ -28,6 +28,8 @@ export const ROUNDS_PER_SEASON = (CLUBS_PER_LEAGUE - 1) * 2;
 export const MATCH_INTERVAL_DAYS = 2;
 /** Son maç gününden yeni sezonun ilk maç gününe kadar geçen gün. */
 export const SEASON_BREAK_DAYS = 4;
+/** Dünya kurulduğu günden ilk maç gününe kadar geçen gün. */
+export const WORLD_FIRST_MATCH_DAYS = 2;
 /** İstanbul saatiyle gün başlangıcından itibaren dakika, bitiş hariç. */
 export const MATCH_WINDOWS = [[600, 720], [900, 1020]] as const;
 export const MATCH_FALLBACK_WINDOWS = [

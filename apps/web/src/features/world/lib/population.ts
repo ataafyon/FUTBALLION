@@ -1,5 +1,5 @@
 import { generateFixtures } from "@futballion/league";
-import { MATCH_TIMEZONE, type Club, type Fixture, type Player } from "@futballion/shared";
+import { MATCH_TIMEZONE, WORLD_FIRST_MATCH_DAYS, type Club, type Fixture, type Player } from "@futballion/shared";
 import { ECONOMY_BALANCE } from "@futballion/economy";
 import { generateWorldBots } from "@futballion/worldgen";
 
@@ -38,9 +38,10 @@ export function planWorldPopulation(worldId: string, leagueIds: readonly string[
     month: "2-digit",
     day: "2-digit",
   }).format(now);
-  const tomorrow = new Date(`${localDate}T00:00:00Z`);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const startDate = tomorrow.toISOString().slice(0, 10);
+  // İlk maçlar dünya kurulduktan 2 gün sonra (İstanbul tarihiyle) oynanır.
+  const firstMatchday = new Date(`${localDate}T00:00:00Z`);
+  firstMatchday.setUTCDate(firstMatchday.getUTCDate() + WORLD_FIRST_MATCH_DAYS);
+  const startDate = firstMatchday.toISOString().slice(0, 10);
 
   const { clubs, players } = generateWorldBots({ worldId, leagueIds, seed, startingBudget: ECONOMY_BALANCE.startingBudget });
   const fixtures = leagueIds.flatMap((leagueId, index) => generateFixtures({

@@ -1,5 +1,5 @@
 -- Yerel test Supabase veritabanında migration'lar uygulandıktan sonra çalıştır.
--- Lig kupası: kura, tur ilerlemesi, kupa kaydı, ödüller ve tarafsız saha bilet geliri. Her şey geri alınır.
+-- Lig kupası: kura (3. haftadan sonra), tur ilerlemesi, kupa kaydı, ödüller ve tarafsız saha bilet geliri. Her şey geri alınır.
 begin;
 
 create function pg_temp.row_of(p_ids uuid[], p_row integer)
@@ -82,6 +82,21 @@ begin
     select league, 1, (x->>'round')::smallint, (x->>'kickoff_at')::timestamptz,
       (x->>'home_club_id')::uuid, (x->>'away_club_id')::uuid, 'league'
     from jsonb_array_elements(pg_temp.round_robin(ids, league, now() + interval '1 day', false)) as j(x);
+
+  -- Kura ligin 3. haftası oynanmadan çekilmez.
+  if public.ensure_season_cups(world) <> 0 then
+    raise exception 'Kupa kurası 3. haftadan önce çekildi.';
+  end if;
+  update public.fixtures set seed = 1, result = '{"homeGoals":1,"awayGoals":0}'
+    where league_id = league and kind = 'league' and round <= 2;
+  update public.fixtures set seed = 1, result = '{"homeGoals":1,"awayGoals":0}'
+    where league_id = league and kind = 'league' and round = 3 and id <> (
+      select id from public.fixtures where league_id = league and kind = 'league' and round = 3 limit 1);
+  if public.ensure_season_cups(world) <> 0 then
+    raise exception 'Kupa kurası 3. hafta bitmeden çekildi.';
+  end if;
+  update public.fixtures set seed = 1, result = '{"homeGoals":1,"awayGoals":0}'
+    where league_id = league and kind = 'league' and round = 3 and result is null;
 
   -- Kura bir kez çekilir: 8 eşleşme, 16 farklı kulüp, 4. haftanın ertesi günü.
   if public.ensure_season_cups(world) <> 1 or public.ensure_season_cups(world) <> 0 then
