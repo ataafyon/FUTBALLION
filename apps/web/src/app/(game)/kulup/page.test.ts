@@ -81,11 +81,20 @@ it("sunucu kulübünün ana sayfa panosunu gösterir", async () => {
   ]);
   const players = list([{ id: "p1", first_name: "Ali", last_name: "Kaleci", shirt_number: 1 }]);
   const tactic = query(null);
-  const from = useDatabase(club, clubs, fixtures, players, tactic);
+  const trophies = query(null);
+  trophies.order
+    .mockReturnValueOnce(trophies)
+    .mockReturnValueOnce(trophies)
+    .mockResolvedValueOnce({ data: [{ id: "k1", season: 3, tier: 1 }], error: null });
+  const from = useDatabase(club, clubs, fixtures, players, tactic, trophies);
 
   const html = renderToStaticMarkup(await ClubPage());
 
-  expect(from.mock.calls).toEqual([["clubs"], ["clubs"], ["member_fixtures"], ["players"], ["tactics"]]);
+  expect(from.mock.calls).toEqual([["clubs"], ["clubs"], ["member_fixtures"], ["players"], ["tactics"], ["club_trophies"]]);
+  expect(trophies.eq.mock.calls).toEqual([["club_id", "mavi"], ["kind", "cup"]]);
+  expect(trophies.order).toHaveBeenNthCalledWith(1, "season", { ascending: false });
+  expect(html).toContain("3. Sezon · 1. Lig Kupası");
+  expect(html).toContain('href="/kulup/deneme"');
   expect(club.eq).toHaveBeenCalledWith("manager_id", "menajer");
   expect(club.order.mock.calls).toEqual([["created_at"], ["id"]]);
   expect(clubs.eq).toHaveBeenCalledWith("league_id", "lig");
@@ -114,6 +123,7 @@ it("sunucu kulübü yoksa tarayıcıdaki kulüp taslağını gösterir", async (
 
   expect(from.mock.calls).toEqual([["clubs"]]);
   expect(html).toContain("Taslakspor");
+  expect(html).toContain("Henüz kupa yok");
   expect(html).toContain("Logoyu düzenle");
 });
 
