@@ -54,7 +54,7 @@ export function matchTimeAt(script: MatchScript, ms: number) {
 /** Topun bu eylemdeki uçuş oranı (0–1). Hazırlık (windup) boyunca 0'da bekler. */
 export function ballProgress(action: ScriptAction, ms: number) {
   const windup = action.windupMs ?? 0;
-  const flight = action.duration - windup;
+  const flight = action.flightMs ?? (action.duration - windup);
   const elapsed = ms - action.t - windup;
   // Uçuş süresi kalmadıysa top hazırlık bitince hedefte: 0/0 NaN konum üretmesin.
   if (flight <= 0) return elapsed >= 0 ? 1 : 0;

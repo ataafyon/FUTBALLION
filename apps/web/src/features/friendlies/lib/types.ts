@@ -1,3 +1,5 @@
+import type { Crest } from "@futballion/shared";
+
 export type OfferStatus = "pending" | "accepted" | "declined" | "withdrawn" | "expired";
 
 export type FriendlyOffer = {
@@ -16,10 +18,13 @@ export type FriendlyMatch = {
   home: string;
   away: string;
   score: string | null;
+  homeCrest?: Crest;
+  awayCrest?: Crest;
 };
 
 export type FriendlyState = {
   club: { id: string; name: string };
+  crests?: Record<string, Crest>;
   opponents: { id: string; name: string }[];
   incoming: FriendlyOffer[];
   outgoing: FriendlyOffer[];

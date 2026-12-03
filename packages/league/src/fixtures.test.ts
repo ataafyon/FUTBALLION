@@ -104,8 +104,8 @@ describe("generateFixtures", () => {
   });
 
   it("rejects an incorrect club count and duplicate IDs", () => {
-    expect(() => generateFixtures({ ...options, clubIds: clubIds.slice(1) })).toThrow("even number of club IDs");
+    expect(() => generateFixtures({ ...options, clubIds: clubIds.slice(1) })).toThrow("en az dört ve çift");
     expect(() => generateFixtures({ ...options, clubIds: [...clubIds.slice(1), clubIds[1]!] }))
-      .toThrow("Duplicate club IDs");
+      .toThrow("birden fazla kez");
   });
 });

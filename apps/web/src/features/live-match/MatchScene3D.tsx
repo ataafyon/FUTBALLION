@@ -8,7 +8,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefOb
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, OrthographicCamera, SRGBColorSpace, Vector3 } from "three";
 import { advanceCameraFrame, type CameraContext, type CameraFrame } from "../match-3d/camera/camera-path";
 import { createMatchCameraSystem } from "../match-3d/camera/MatchCameraSystem";
-import { cameraCues, cinematicReplayAt } from "../match-3d/camera/replay-timeline";
+import { cameraCues, type CameraFrame as ReplayFrame } from "../match-3d/camera/replay-timeline";
 import type { CameraPreference } from "../match-3d/camera/camera-preference";
 import { TUNNEL_TARGET } from "../match-3d/stadium/perimeter/layout";
 import { CharacterBatch, type CharacterActor, type CharacterPlacement } from "../match-3d/character/CharacterBatch";
@@ -31,6 +31,7 @@ import { BALL_RADIUS, ballRelease, ballShadowAt, officialAnimation, playerAnimat
 type PlaybackProps = {
   script: MatchScript;
   readPosition: () => number;
+  readCameraFrame?: () => ReplayFrame;
   pausedPosition?: number;
   cameraPreference: CameraPreference;
 };
@@ -212,7 +213,7 @@ function ballTextures(panelColor: string) {
   return { map, spot: new CanvasTexture(spot) };
 }
 
-const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, pausedPosition, cameraPreference, panelColor, quality }: PlaybackProps & {
+const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, readCameraFrame, pausedPosition, cameraPreference, panelColor, quality }: PlaybackProps & {
   panelColor: string;
   quality: RenderQuality;
 }) {
@@ -294,11 +295,10 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
   }, [invalidate, script, pausedPosition, cameraPreference]);
 
   useFrame(({ camera, size, gl, invalidate }, delta) => {
-    const livePosition = pausedPosition ?? readPosition();
-    const liveAction = actionAt(script, livePosition);
-    const cue = liveAction && cues.get(liveAction);
-    const replay = mode === "cinematic" ? cinematicReplayAt(liveAction, cue?.previousGoal, livePosition) : undefined;
-    const position = replay?.sceneTimeMs ?? livePosition;
+    const playback = pausedPosition === undefined ? readCameraFrame?.() : undefined;
+    const replayGoal = playback?.replayGoal;
+    const position = pausedPosition ?? playback?.sceneTimeMs ?? readPosition();
+    const cameraMode = replayGoal ? "cinematic" : mode;
     const current = frame.current;
     const newScript = current.script !== script;
     const changed = newScript || position !== current.position || officials.current?.figures[0]?.mesh.visible === false;
@@ -399,16 +399,16 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
       direction.y = Math.sin(facing);
     }
     context.behindPlayer = behindPlayer;
-    context.goalEnd = autoGoal ? cue?.end ?? goalEnd : goalEnd;
-    context.replayGoal = replay?.goal;
+    context.goalEnd = autoGoal && action ? cues.get(action) ?? goalEnd : goalEnd;
+    context.replayGoal = replayGoal;
     context.tunnel = mode === "cinematic" && active?.restart === "half_time_exit" && position < active.t + 750
       ? [TUNNEL_TARGET[0] - MIDFIELD, TUNNEL_TARGET[1], TUNNEL_TARGET[2] - CENTER] : undefined;
-    const pausedSeek = pausedPosition !== undefined && current.posePosition !== livePosition;
+    const pausedSeek = pausedPosition !== undefined && current.posePosition !== position;
     const reducedMotionCut = current.preference !== cameraPreference
       && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const previousCamera = newScript ? undefined : current.camera;
     current.camera = advanceCameraFrame(pausedSeek || reducedMotionCut ? undefined : previousCamera,
-      mode, ball, livePosition, delta, active, context);
+      cameraMode, ball, position, delta, active, context);
     if (previousCamera && (pausedSeek || reducedMotionCut)) {
       current.camera.cut = pausedSeek ? "seek" : "preference";
     }
@@ -425,8 +425,8 @@ const PlayersAndBall = memo(function PlayersAndBall({ script, readPosition, paus
     if (camera !== nextCamera) set({ camera: nextCamera });
     gl.domElement.dataset.cameraCut = current.camera.cut ?? "";
     gl.domElement.dataset.stadiumDrawCalls = String(gl.info.render.calls);
-    gl.domElement.dataset.goalReplay = replay ? "true" : "false";
-    current.posePosition = livePosition;
+    gl.domElement.dataset.goalReplay = replayGoal ? "true" : "false";
+    current.posePosition = position;
     current.preference = cameraPreference;
     const velocity = current.camera.pose.velocity;
     const moving = !!velocity && (Math.hypot(...velocity.position) > 0.02 || Math.hypot(...velocity.target) > 0.02);

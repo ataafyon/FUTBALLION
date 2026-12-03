@@ -1,10 +1,11 @@
 import "server-only";
 
+import type { Crest } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { toOffer, type FriendlyState } from "./types";
 
-type ClubRow = { id: string; name: string; manager_id: string | null };
+type ClubRow = { id: string; name: string; manager_id: string | null; crest: Crest };
 type FixtureRow = {
   id: string; kickoff_at: string; home_club_id: string; away_club_id: string;
   result: { homeGoals?: number; awayGoals?: number } | null;
@@ -26,7 +27,7 @@ export async function loadFriendlies(): Promise<FriendlyState | null> {
   if (!club) return null;
 
   const [clubs, offers, fixtures] = await Promise.all([
-    supabase.from("clubs").select("id, name, manager_id").eq("world_id", club.world_id).order("name")
+    supabase.from("clubs").select("id, name, manager_id, crest").eq("world_id", club.world_id).order("name")
       .overrideTypes<ClubRow[], { merge: false }>(),
     supabase.from("friendly_offers")
       .select("id, from_club, to_club, home_club, kickoff_at, status, fixture_id")
@@ -44,10 +45,12 @@ export async function loadFriendlies(): Promise<FriendlyState | null> {
   if (fixtures.error) throw new Error("Dostluk maçları okunamadı.", { cause: fixtures.error });
 
   const names = new Map(clubs.data.map(({ id, name }) => [id, name]));
+  const crests = Object.fromEntries(clubs.data.map(({ id, crest }) => [id, crest]));
   const now = Date.now();
   const all = offers.data.map((row) => toOffer(row, names, now));
   return {
     club: { id: club.id, name: club.name },
+    crests,
     opponents: clubs.data
       .filter(({ id, manager_id }) => manager_id !== null && manager_id !== auth.user.id && id !== club.id)
       .map(({ id, name }) => ({ id, name })),
@@ -58,6 +61,8 @@ export async function loadFriendlies(): Promise<FriendlyState | null> {
       kickoffAt: row.kickoff_at,
       home: names.get(row.home_club_id) ?? "Kulüp",
       away: names.get(row.away_club_id) ?? "Kulüp",
+      homeCrest: crests[row.home_club_id],
+      awayCrest: crests[row.away_club_id],
       score: row.result && Number.isInteger(row.result.homeGoals) && Number.isInteger(row.result.awayGoals)
         ? `${row.result.homeGoals} – ${row.result.awayGoals}` : null,
     })),

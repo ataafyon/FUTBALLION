@@ -42,7 +42,7 @@ describe("suspiciousTransfers", () => {
   it("çok pahalı satışı (para aktarma) işaretler", () => {
     const [flag] = suspiciousTransfers([transfer("t1", { price: 400_000 })], values);
     expect(flag).toMatchObject({ kind: "overpriced-sale", clubIds: ["A", "B"], transferIds: ["t1"] });
-    expect(flag!.message).toContain("4.0 katına");
+    expect(flag!.message).toContain("4,0 katına");
     expect(flag!.score).toBeGreaterThan(40);
   });
 
@@ -86,6 +86,16 @@ describe("suspiciousTransfers", () => {
     const buyback = flags.find(({ kind }) => kind === "quick-buyback");
     expect(buyback).toMatchObject({ clubIds: ["A", "B"], transferIds: ["sale", "back"] });
     expect(buyback!.message).toContain("100.000 AS");
+  });
+
+  it("değeri 0 kayıtlı oyuncunun aynı fiyata geri satışında puan sayı olarak kalır", () => {
+    const flags = suspiciousTransfers([
+      transfer("sale", { at: "2026-12-01T12:00:00Z" }),
+      transfer("back", { sellerClubId: "B", buyerClubId: "A", at: "2026-12-05T12:00:00Z" }),
+    ], new Map([["p1", 0]]));
+    const buyback = flags.find(({ kind }) => kind === "quick-buyback");
+    expect(buyback?.score).toBe(50);
+    expect(flags.every(({ score }) => Number.isFinite(score))).toBe(true);
   });
 
   it("14 günden sonra geri satış işaretlenmez", () => {

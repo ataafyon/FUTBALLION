@@ -138,11 +138,15 @@ for (const mode of ["yayin", "2d"] as const) {
     ];
 
     await page.emulateMedia({ reducedMotion: "reduce" });
+    if (mode === "2d") {
+      // 2D çekimleri, başlangıçta 3D tuvalin yüklenmesine bağlı kalmasın.
+      await page.addInitScript(() => localStorage.setItem("futballion.match-quality", "2d"));
+    }
     await page.goto("/mac/canli");
     const player = page.getByRole("region", { name: "Canlı maç oynatıcısı" });
     await player.getByRole("button", { name: "Durdur", exact: true }).click();
     await expect(player.getByRole("button", { name: "Oynat", exact: true })).toBeVisible();
-    if (mode === "2d") await player.getByRole("button", { name: "2D’ye geç" }).click();
+    if (mode === "2d") await expect(player.getByRole("button", { name: "3D’ye geç" })).toBeVisible();
 
     const field = mode === "yayin" ? player.locator("canvas") : player.locator("div:has(> [data-ball])");
     await expect(field).toBeVisible({ timeout: 30_000 });

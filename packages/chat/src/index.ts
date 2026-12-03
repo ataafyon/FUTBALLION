@@ -49,6 +49,11 @@ export function filterProfanity(text: string): string {
   );
 }
 
+/** Tekrar kontrolü için: görünmez karakterler ve baştaki/sondaki boşluk yok sayılır. */
+function repeatKey(text: string): string {
+  return text.normalize("NFC").replace(INVISIBLE, "").trim();
+}
+
 /**
  * Geçmiş, bu menajerin kabul edilen mesajlarını eskiden yeniye sıralar.
  * Son öğe, gönderilmek istenen mesajdır. now milisaniye cinsindendir.
@@ -58,7 +63,7 @@ export function rateLimit(history: readonly ChatHistoryEntry[], now: number): Me
   if (!candidate) return { ok: true };
 
   const previous = history.at(-2);
-  if (previous?.text.trim().normalize("NFC") === candidate.text.trim().normalize("NFC")) {
+  if (previous && repeatKey(previous.text) === repeatKey(candidate.text)) {
     return { ok: false, message: "Aynı mesajı art arda gönderemezsin." };
   }
 
@@ -71,8 +76,9 @@ export function rateLimit(history: readonly ChatHistoryEntry[], now: number): Me
   return { ok: true };
 }
 
+// "Ibrahim" Türkçe küçük harfte "ıbrahim" olur; etiketlemede ı ile i aynı sayılır.
 function normalizeName(name: string): string {
-  return name.normalize("NFC").toLocaleLowerCase("tr").normalize("NFC");
+  return name.normalize("NFC").toLocaleLowerCase("tr").normalize("NFC").replace(/ı/g, "i");
 }
 
 /** Bilinen adları mesajdaki ilk geçiş sırasıyla, birer kez döndürür. */

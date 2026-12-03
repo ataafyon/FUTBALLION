@@ -6,7 +6,7 @@
 ## Özet
 Oyunda gerçek takım ve gerçek oyuncu yoktur. Her menajer **kendi kulübünü sıfırdan kurar**: kulüp adı, logo ve **tüm özellikleri 50/100 olan 25 oyuncu**. Böylece herkes tamamen eşit başlar. Fark; yönetim, taktik, antrenman, tesisler ve transferlerle oluşur.
 
-Menajerler bir **dünya**ya katılır. Her dünyada 3 kademeli lig vardır. Her takım iki günlük lig turunda bir maç oynar. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
+Menajerler bir **dünya**ya katılır. Dünya tek ligle (16 kulüp) başlar. Menajer sayısı arttıkça yönetici dünya ayarlarından alt lig ekler; eklenen lig 16 bot kulüple kurulur ve sezon arasında açılır. Tek lig varken düşme yoktur; birden fazla lig açıkken ilk 3 yükselir, son 3 düşer. Yeni menajer boş bot kulübü olan en alt açık lige girer. Yeni dünyanın ilk maçları dünya kurulduktan 2 gün sonra oynanır. Her açık lig her sezon 16 takımlı bir eleme kupası oynar; kura ligin 3. haftası oynandıktan sonra çekilir: son 16, çeyrek final, yarı final ve final lig arası günlerde, tarafsız sahada oynanır. Berabere biten maçta 30 dakika uzatma, yine berabereyse penaltı atışları yapılır. Kupa maçının bilet geliri lig maçının 2 katıdır ve iki takıma yarı yarıya bölünür. Şampiyon kupayı kulüp profiline ekler; ödüller her ligde aynıdır: şampiyon 150.000, finalist 90.000, yarı finalde elenen iki takım 50.000'er Aslan. Her takım iki günlük lig turunda bir maç oynar. Sezon sonunda küme düşme ve çıkma olur, aynı kulüple yeni sezon başlar.
 
 ## 0. Oyunun amacı: adil rekabet — Kesin (en önemli kural)
 Herkes **tamamen eşit** başlar ve **sadece verdiği kararlarla** (kadro, taktik, antrenman, tesis, transfer, bütçe) rekabet eder.
@@ -105,7 +105,7 @@ Yaş seçimi stratejiktir. Ayrıntılar [karar 0009'da](decisions/0009-enerji-ve
 - **Son 3 takım bir alt lige düşer, ilk 3 takım bir üst lige çıkar.**
 - Puanlama: galibiyet 3, beraberlik 1, mağlubiyet 0. Eşitlikte sırasıyla averaj, atılan gol, ikili maçlar.
 - Kadrolar korunur; oyuncular 1 yaş büyür.
-- Öneri: kademeye göre para ödülü ve TV geliri.
+- Sezon ödülü ve TV payı lig kademesine göre belirlenir (§12).
 
 ## 7. Gelişim ve antrenman — Kesin
 - Yaş gelişim çarpanı antrenmana uygulanır. Sezon başında yaş artınca yaş tablosundaki gerileme uygulanır.
@@ -130,7 +130,7 @@ Yaş seçimi stratejiktir. Ayrıntılar [karar 0009'da](decisions/0009-enerji-ve
 - Enerji 40'ın altında risk artar ve 20'de yaklaşık iki katına çıkar. Yaş riski 17–21 için %10 azaltır, 30 ve üzeri için %15 artırır. 30 ve üzerindeki oyuncular %15 daha az kart görür.
 - Maçta sakatlık olabilir; sakat oyuncu belli sayıda maç oynayamaz.
 - **Fizik tedavi kliniği** seviyesi iyileşme süresini kısaltır.
-- Sarı ve kırmızı kart var. Öneri: kırmızı kart 1 maç ceza; 5 sarı kart 1 maç ceza.
+- Sarı ve kırmızı kart var. Direkt kırmızı kart 2 maç ceza; ikinci sarıdan gelen kırmızı 1 maç ceza; 5 sarı kart 1 maç ceza.
 
 ## 9. Taktik — Kesin: detaylı (adım adım)
 1. **Temel:** diziliş (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2…), ilk 11 ve yedekler.
@@ -165,7 +165,7 @@ Her kulüp tüm tesislere **seviye 1** ile başlar. Herkes eşittir.
 
 Geliştirme kuralları (öneri, dengelenecek):
 - Seviyeler **1–10**. Her seviye bir öncekinden pahalıdır.
-- Geliştirme hem **para** hem **inşaat süresi** ister. Öneri: seviye 2 için 1 gün, seviye 10 için 10 gün.
+- Geliştirme hem **para** hem **inşaat süresi** ister. Seviye başına 1 gün: seviye 2 için 1 gün, seviye 10 için 9 gün.
 - Aynı anda tek inşaat yapılabilir.
 - Stadyum inşaatı sırasında kapasite düşmez (basitlik için).
 - Tesislerin bakım gideri olur; yüksek seviye = yüksek gider.
@@ -186,7 +186,7 @@ Geliştirme kuralları (öneri, dengelenecek):
 - Maç lig maçıyla aynı şekilde oynanır ve izlenir (devre arası değişiklikleri dahil). Kondisyon düşer, sakatlık olabilir. Puan durumu, istatistik ve kart cezaları etkilenmez; mevcut ceza ve sakatlık bu maçla azalmaz.
 - Gelir yalnızca bilettir: ev sahibinin stadyum kapasitesi × ev sahibinin lig doluluk oranı × 12 AS. Ev sahibi ve deplasman takımı yarı yarıya paylaşır. TV payı, mağaza, maaş ve bakım dostluk maçında işlenmez.
 
-## 12. Finans — Öneri - ekip onayı bekliyor
+## 12. Finans — Kesin
 
 Para birimi **Aslan (AS)**. Her kulüp **500.000 AS** ile başlar. Değerleme tablosundaki 50 puanlı oyuncunun 100.000 AS temel değeri bu bütçenin beşte biridir.
 
@@ -204,11 +204,11 @@ Pozitif sözleşme maaşı aynen ödenir. Kuruluşta 0 yazılan maaş için tabl
 | 2. Lig | 16.000 AS | %70 | 90.000 AS | 8.000 AS | 210.000 AS |
 | 3. Lig | 12.000 AS | %60 | 60.000 AS | 6.000 AS | 150.000 AS |
 
-- Bilet fiyatı **12 AS**. İç sahada stadyum kapasitesi doluluk oranıyla çarpılır ve seyirci sayısı aşağı yuvarlanır. Deplasmanda bilet geliri yoktur.
+- Bilet fiyatı **12 AS**. Ev sahibinin stadyum kapasitesi ev sahibinin lig doluluk oranıyla çarpılır ve seyirci sayısı aşağı yuvarlanır. Lig maçında deplasman payı toplam bilet gelirinin %25’idir ve aşağı yuvarlanır. Kalan %75 ve yuvarlama farkı ev sahibine kalır.
 - TV payı ve taraftar mağazası geliri iç sahada ve deplasmanda alınır. Mağaza maç başına seviye başına 2.000 AS getirir. Tüm tesislerin bakımı her maçta ödenir ve 1. seviyede toplam 6.650 AS tutar.
-- 3. Lig'de stadyumu 2. seviyeye çıkarmak 120.000 AS tutar. 15 iç saha maçından gelen 108.000 AS ek bilet gelirinden 30 maçın 60.000 AS ek bakımı düşülünce sezon başına 48.000 AS kalır. Aynı koşullarda yatırım 2,5 sezonda geri döner.
+- 3. Lig'de stadyumu 2. seviyeye çıkarmak 120.000 AS tutar. Ev sahibinin 15 iç saha maçından aldığı 81.000 AS ek bilet gelirinden 30 maçın 60.000 AS ek bakımı düşülünce sezon başına 21.000 AS kalır. Aynı koşullarda yatırım yaklaşık 5,7 sezonda geri döner.
 - Sezon sonu ödülü ligdeki son sıraya göre hesaplanır. Oyuncu satışı ve tesis inşaatı ayrı işlemlerde bütçeye yansır.
-- Bütçe eksiye düşerse transfer ve inşaat yapılamaz.
+- Bütçe eksiye düşerse transfer teklifi verilemez ve inşaat başlatılamaz. Oyuncu satışa çıkarılabilir.
 
 ## 13. Hile ve adalet — Kesin
 - Maç, para, transfer, inşaat ve antrenman hesaplarının hepsi **sunucuda** yapılır; tarayıcıya güvenilmez.
