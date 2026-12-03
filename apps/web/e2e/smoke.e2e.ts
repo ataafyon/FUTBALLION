@@ -33,17 +33,20 @@ const menuPages = [
   { name: "Kulüp", path: "/kulup" },
   { name: "Kadro", path: "/kadro" },
   { name: "Taktik", path: "/taktik" },
-  { name: "Fikstür", path: "/fikstur", inMoreMenu: true },
+  { name: "Fikstür", path: "/fikstur" },
   { name: "Puan Durumu", path: "/puan-durumu", inMoreMenu: true },
   { name: "Transfer", path: "/transfer", heading: "Transfer pazarı", inMoreMenu: true },
   { name: "Tesisler", path: "/tesisler", inMoreMenu: true },
 ] as const;
 
-for (const screen of ["Masaüstü", "Mobil"] as const) {
+for (const { screen, viewport } of [
+  { screen: "Masaüstü", viewport: { width: 1440, height: 900 } },
+  { screen: "Mobil", viewport: { width: 375, height: 812 } },
+]) {
   test(`${screen} oyun menüsündeki yedi sayfa hatasız açılır`, async ({ page }) => {
     const pageErrors: string[] = [];
     page.on("pageerror", (error) => pageErrors.push(error.message));
-    if (screen === "Mobil") await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize(viewport);
 
     // İlk menü tıklaması da farklı bir sayfaya gitmeli.
     await page.goto("/tesisler");
@@ -55,7 +58,7 @@ for (const screen of ["Masaüstü", "Mobil"] as const) {
       const { name, path } = destination;
       const heading = "heading" in destination ? destination.heading : name;
       await test.step(`${name} sayfasını aç`, async () => {
-        const opensMoreMenu = screen === "Mobil" && "inMoreMenu" in destination;
+        const opensMoreMenu = "inMoreMenu" in destination;
         if (opensMoreMenu) {
           await menu.getByRole("button", { name: "Daha fazla", exact: true }).click();
           await expect(moreMenu).toBeVisible();
