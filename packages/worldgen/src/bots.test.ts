@@ -129,8 +129,8 @@ describe("generateWorldBots", () => {
   });
 
   it("rejects an empty or duplicated league list", () => {
-    expect(() => generateWorldBots({ ...worldOptions, leagueIds: [] })).toThrow("Expected at least one distinct league ID.");
-    expect(() => generateWorldBots({ ...worldOptions, leagueIds: ["a", "a"] })).toThrow("Expected at least one distinct league ID.");
+    expect(() => generateWorldBots({ ...worldOptions, leagueIds: [] })).toThrow("En az bir lig kimliği gerekli ve kimlikler farklı olmalı.");
+    expect(() => generateWorldBots({ ...worldOptions, leagueIds: ["a", "a"] })).toThrow("En az bir lig kimliği gerekli ve kimlikler farklı olmalı.");
   });
 
   it("fills a later league without reusing names already in the world", () => {

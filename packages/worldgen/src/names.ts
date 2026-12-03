@@ -76,10 +76,10 @@ export function pickClubName(rng: () => number, usedNames: Iterable<string>): st
     // Kelimeler bitti (4. ligden sonrası): kelime + ek birleşimi daha önce kullanılmamış olmalı.
     const free = CLUB_WORDS.flatMap((word) => suffixesFor(word).map((suffix) => word + suffix))
       .filter((candidate) => !usedFull.has(normalize(candidate)));
-    if (free.length === 0) throw new Error("No unused bot club names remain.");
+    if (free.length === 0) throw new Error("Kullanılmamış bot kulüp adı kalmadı.");
     name = free[Math.floor(rng() * free.length)]!;
   }
-  if (isBlocked(name)) throw new Error(`Blocked club name generated: ${name}`);
+  if (isBlocked(name)) throw new Error(`Yasaklı kulüp adı üretildi: ${name}`);
   return name;
 }
 

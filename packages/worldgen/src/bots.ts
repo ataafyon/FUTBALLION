@@ -135,7 +135,7 @@ export function generateWorldBots({
   worldId, leagueIds, seed, startingBudget, usedNames: existingNames = [], idPrefix = `${worldId}-bot`,
 }: WorldBotsOptions): { clubs: Club[]; players: Player[] } {
   if (leagueIds.length === 0 || new Set(leagueIds).size !== leagueIds.length) {
-    throw new Error("Expected at least one distinct league ID.");
+    throw new Error("En az bir lig kimliği gerekli ve kimlikler farklı olmalı.");
   }
 
   const rng = createRng(seed);
