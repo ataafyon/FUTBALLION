@@ -29,7 +29,8 @@ function FormBadges({ form }: { form: FormResult[] }) {
           title={FORM_STYLE[r].title}
           className={`flex h-5 w-5 items-center justify-center rounded text-[0.625rem] font-bold ${FORM_STYLE[r].className}`}
         >
-          {r}
+          <span aria-hidden>{r}</span>
+          <span className="sr-only">{FORM_STYLE[r].title}</span>
         </span>
       ))}
     </span>
