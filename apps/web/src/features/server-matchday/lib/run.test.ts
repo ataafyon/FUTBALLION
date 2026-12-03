@@ -352,6 +352,36 @@ it("ikinci yarıda sahadaki oyuncuları taktik ekranının kuralıyla yerleştir
 });
 
 describe("Kupa maçı", () => {
+  it("uzatma ve penaltıları ikinci parçaya ekler ve aynı sonucu maç sonunda kaydeder", async () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const cup: Fixture = { ...fixture, id: "kupa-yayin", seed };
+      const base = makeStore([cup]);
+      const store: MatchdayStore = {
+        ...base,
+        nextDue: async (cutoff) => {
+          const due = await base.nextDue(cutoff);
+          return due ? { ...due, knockout: true, twoHalves: true } : null;
+        },
+      };
+      await runMatchday(store, now);
+      expect(base.saveSegment.mock.lastCall?.[4]?.actions.some(({ minute }) => minute > 45)).toBe(false);
+      await runMatchday(store, new Date(now.getTime() + 240_000));
+      expect(base.saveMatch).not.toHaveBeenCalled();
+      const [, segment, checkpoint, , broadcast] = base.saveSegment.mock.lastCall!;
+      const kicks = broadcast?.actions.flatMap(({ shootout }) => shootout ? [shootout] : []) ?? [];
+      if (!kicks.length) continue;
+      expect(segment).toBe(2);
+      expect(checkpoint.state.minute).toBe(120);
+      expect(broadcast?.actions.some(({ kind, minute }) => kind === "extra_time" && minute === 91)).toBe(true);
+      await runMatchday(store, new Date(now.getTime() + 480_000));
+      expect(base.saveMatch).toHaveBeenCalledOnce();
+      const result = base.saveMatch.mock.lastCall?.[1];
+      expect(result?.shootout?.kicks.map(({ scored }) => scored)).toEqual(kicks.map(({ scored }) => scored));
+      expect(result?.shootout).toMatchObject({ home: kicks.at(-1)?.home, away: kicks.at(-1)?.away });
+      return;
+    }
+    throw new Error("Penaltı atışına giden kupa maçı bulunamadı.");
+  });
   it("parçalı oynanan kupa maçı her zaman kazananla biter; berabere 90 dakikada uzatma oynanır", async () => {
     let extraTime = 0;
     for (let seed = 1; seed <= 40; seed++) {

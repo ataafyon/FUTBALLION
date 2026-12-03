@@ -31,6 +31,7 @@ export const clipLabels = {
   tackle: "Ayakta müdahale", interception: "Pas arası", foul_committed: "Faul yapma", foul: "Faul alma",
   injury: "Sakatlanma", goal: "Gol sevinci", celebration: "Kayarak sevinme", yellow_card: "Sarı kart",
   red_card: "Kırmızı kart", show_card: "Kart gösterme", miss: "Hayal kırıklığı", offside: "Ofsayt işareti",
+  extra_time: "Uzatma", shootout_start: "Penaltı atışları", shootout_kick: "Penaltı vuruşu", shootout_result: "Penaltı sonucu",
   half_time: "Devre arası", full_time: "Maç sonu", walk: "Yürüyüş", jog: "Hafif koşu", run: "Koşu",
   sprint: "Depar", backward_run: "Geri koşu", sidestep: "Yan adım", turn: "Yön değiştirme",
   accelerate: "Hızlanma", decelerate: "Yavaşlama", jump: "Zıplama", land: "İniş", dribble: "Top sürme",

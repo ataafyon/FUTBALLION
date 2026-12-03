@@ -250,13 +250,20 @@ async function advanceFixture(store: MatchdayStore, fixture: DueMatch) {
   const awayChange = first ? {} : segmentChange(away.isBot, state.awayState.goals < state.homeState.goals, state.away, fixture.awayChange);
   const half = first ? 1 : 2;
   const segment = fixture.twoHalves ? half : state.minute / 15 + 1;
-  const { events, nextState } = fixture.twoHalves
+  let { events, nextState } = fixture.twoHalves
     ? simulateHalf(state, homeChange, awayChange, (formation, playerIds) => {
       const active = new Set(playerIds);
       return arrangeSlots([...home.players, ...away.players].filter(({ id }) => active.has(id)), formation)
         .map((player) => player?.id);
     })
     : simulateSegment(state, homeChange, awayChange, segment);
+  // Uzatma ve penaltılar mevcut ikinci yayın parçasının zaman çizelgesinde açılır.
+  if (fixture.twoHalves && half === 2 && fixture.knockout &&
+      nextState.homeState.goals === nextState.awayState.goals) {
+    const extra = simulateExtraTime(nextState);
+    nextState = extra.nextState;
+    events = [...events, ...extra.events];
+  }
   const next = { ...checkpoint, state: nextState, events: [...history, ...events] };
   if (!fixture.twoHalves) {
     await store.saveSegment(fixture.id, segment, next, events);

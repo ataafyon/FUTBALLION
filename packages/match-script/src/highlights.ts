@@ -8,6 +8,10 @@ export function matchClips(script: MatchScript, mode: SummaryMode): Clip[] {
   const clips: Clip[] = [];
   for (const action of script.actions) {
     if (mode === "goals") {
+      if (action.kind === "shootout_start" || action.kind === "shootout_kick" || action.kind === "shootout_result"
+        || (action.kind === "full_time" && clips.at(-1)?.end === action.t && action.minute >= 120)) {
+        clips.push({ start: action.t, end: action.t + action.duration, revealAt: action.t });
+      }
       if (action.kind !== "goal") continue;
       const end = Math.min(script.durationMs, Math.max(GOAL_CLIP_MS, action.t + action.duration + 4_000));
       clips.push({ start: Math.max(0, end - GOAL_CLIP_MS), end, revealAt: action.t, goal: action });

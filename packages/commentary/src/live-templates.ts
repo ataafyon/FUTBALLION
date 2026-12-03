@@ -120,6 +120,10 @@ export const LIVE_TEMPLATES = {
   full_time: [
     "Bitti!", "Final!", "Maç sona erdi!", "Son düdük geldi!", "Karşılaşma tamamlandı!", "Hakem maçı bitirdi!",
   ],
+  extra_time: ["Uzatma başladı!", "Uzatmadayız!", "Uzatma oynanıyor!", "Uzatma!", "Oyun sürüyor!", "Devam!"],
+  shootout_start: ["Penaltılar başlıyor!", "Sıra penaltılarda!", "Penaltı atışları!", "Penaltılar!", "İlk atış!", "Vuruşlar!"],
+  shootout_kick: ["Vuruş!", "Penaltı!", "Topun başında!", "Hazır!", "Atış!", "Vurdu!"],
+  shootout_result: ["Sonuç!", "Atış bitti!", "Vuruş tamam!", "Penaltı bitti!", "Atış tamam!", "Tamam!"],
 } satisfies Record<ActionKind, [string, string, string, string, string, string, ...string[]]>;
 
 /** Aynı eylem türünün özel durumları (kale vuruşu, taç vb.). Motor bunları başka türlerle gönderir. */

@@ -1,4 +1,4 @@
-import { DEMO_SCRIPT } from "@futballion/match-script";
+import { buildScript, DEMO_SCRIPT } from "@futballion/match-script";
 import { describe, expect, it, vi } from "vitest";
 import { ballAt, livePosition, matchFrame, playbackPosition, subscribeToClock, type Playback } from "./clock";
 
@@ -25,6 +25,17 @@ describe("playbackPosition", () => {
 });
 
 describe("matchFrame", () => {
+  it("penaltı sonucunu oynatma zamanı gelince ayrı skora ekler", () => {
+    const script = buildScript({
+      homeTeamId: "home", awayTeamId: "away", homeGoals: 0, awayGoals: 0, events: [], extraTime: true,
+      shootout: { home: 1, away: 0, kicks: [{ teamId: "home", playerId: "home-10", scored: true }] },
+    }, DEMO_SCRIPT, DEMO_SCRIPT.players, 42);
+    const outcome = script.actions.find(({ kind }) => kind === "shootout_result")!;
+    expect(matchFrame(script, outcome.t - 1)).toMatchObject({ shootout: { home: 0, away: 0 }, kicks: [] });
+    expect(matchFrame(script, outcome.t)).toMatchObject({
+      extraTime: true, shootout: { home: 1, away: 0 }, score: { home: 0, away: 0 },
+    });
+  });
   it("başlangıçtan önce altyazı veya eylem göstermez", () => {
     expect(matchFrame(DEMO_SCRIPT, -1)).toMatchObject({ subtitles: [], action: undefined, minute: 0 });
   });
