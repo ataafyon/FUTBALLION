@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actionAt, DEMO_SCRIPT, validateScript } from "./index";
+import { actionAt, ballProgress, DEMO_SCRIPT, validateScript } from "./index";
+import type { ScriptAction } from "./types";
 
 describe("maç senaryosu", () => {
   it("örnek senaryo sözleşmeye uyar", () => {
@@ -28,5 +29,27 @@ describe("maç senaryosu", () => {
     expect(actionAt(script, 100)).toBe(last);
     expect(actionAt(script, 299)).toBe(last);
     expect(actionAt(script, 300)).toBe(next);
+  });
+});
+
+describe("top ilerlemesi", () => {
+  const pass = { ...DEMO_SCRIPT.actions.find((a) => a.kind === "pass")!, t: 1000, duration: 1000 } as ScriptAction;
+
+  it("hazırlık boyunca 0, sonra uçuş süresine göre 0–1 arası ilerler", () => {
+    const withWindup = { ...pass, windupMs: 400 };
+    expect(ballProgress(withWindup, 1200)).toBe(0);
+    expect(ballProgress(withWindup, 1400)).toBe(0);
+    expect(ballProgress(withWindup, 1700)).toBeCloseTo(0.5);
+    expect(ballProgress(withWindup, 2400)).toBe(1);
+    expect(ballProgress(pass, 1250)).toBeCloseTo(0.25);
+  });
+
+  it("hazırlık eylem süresini doldurunca NaN değil, hazırlık bitince 1 verir", () => {
+    for (const windupMs of [1000, 1200]) {
+      const action = { ...pass, windupMs };
+      expect(ballProgress(action, 1500)).toBe(0);
+      expect(ballProgress(action, 1000 + windupMs)).toBe(1);
+      expect(ballProgress(action, 3000)).toBe(1);
+    }
   });
 });
