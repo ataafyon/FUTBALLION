@@ -6,6 +6,10 @@
     "dev": "pnpm --filter @futballion/web dev",
     "build": "pnpm --filter @futballion/web build",
     "test": "pnpm -r --if-present test",
-    "lint": "pnpm -r --if-present lint"
+    "lint": "pnpm -r --if-present lint",
+    "test:sql": "node tools/sql-test/run.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.2.17"
   }
 }

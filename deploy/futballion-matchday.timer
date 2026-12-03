@@ -1,0 +1,11 @@
+# Dakikada bir maç günü uç noktasını çağırır: maçlar, antrenman, transfer, kupa kurası, sezon geçişi.
+[Unit]
+Description=FUTBALLION mac gunu zamanlayicisi
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
