@@ -25,7 +25,7 @@ export function WaitlistCard({ worldId, worldName, seasonText }: { worldId: stri
       <p>3. Lig’de yer varsa sezon başında kayıt sırasına göre katılacaksın.</p>
       <form action={leave}>
         <input type="hidden" name="worldId" value={worldId} />
-        <button disabled={leaving} className="rounded-lg bg-brand-green px-4 py-2 font-bold text-brand-silver disabled:opacity-60">
+        <button type="submit" disabled={leaving} className="rounded-lg bg-brand-green px-4 py-2 font-bold text-brand-silver disabled:opacity-60">
           {leaving ? "Listeden çıkılıyor…" : "Bekleme listesinden çık"}
         </button>
       </form>
@@ -54,7 +54,7 @@ export function WorldEntryForms({ canCreateWorld }: { canCreateWorld: boolean })
           <h2 className="font-display text-xl font-bold">Dünya oluştur</h2>
           <label className="block" htmlFor="world-name">Dünya adı</label>
           <input id="world-name" name="name" className={inputStyle} required minLength={3} maxLength={40} />
-          <button disabled={creating} className="rounded-lg bg-brand-lime px-4 py-2 font-bold text-brand-charcoal disabled:opacity-60">
+          <button type="submit" disabled={creating} className="rounded-lg bg-brand-lime px-4 py-2 font-bold text-brand-charcoal disabled:opacity-60">
             {creating ? "Oluşturuluyor…" : "Oluştur"}
           </button>
           <Result result={created} />
@@ -65,7 +65,7 @@ export function WorldEntryForms({ canCreateWorld }: { canCreateWorld: boolean })
         <label className="block" htmlFor="world-code">Davet kodu</label>
         <input id="world-code" name="code" className={inputStyle} required autoCapitalize="characters" spellCheck={false} />
         <div className="flex flex-wrap items-center gap-3">
-          <button disabled={joining} className="rounded-lg bg-brand-green px-4 py-2 font-bold text-brand-silver disabled:opacity-60">
+          <button type="submit" disabled={joining} className="rounded-lg bg-brand-green px-4 py-2 font-bold text-brand-silver disabled:opacity-60">
             {joining ? "Katılınıyor…" : "Katıl"}
           </button>
           <Link href="/kulup-kur" className="underline">Kulüp kur</Link>

@@ -69,11 +69,11 @@ export function TrainingScreen() {
       {calendar === null && <p>Kulübünü kurduktan sonra antrenman planlayabilirsin. <Link className="underline" href="/kulup-kur">Kulüp kur</Link></p>}
       {calendar && <>
         <div className="flex flex-wrap items-center gap-2">
-          <button className={button} disabled={saving} onClick={() => moveWeek(-7)}>Önceki hafta</button>
+          <button className={button} type="button" disabled={saving} onClick={() => moveWeek(-7)}>Önceki hafta</button>
           <span>{week.split("-").reverse().join(".")} – {addDays(week, 6).split("-").reverse().join(".")}</span>
-          <button className={button} disabled={saving} onClick={() => moveWeek(7)}>Sonraki hafta</button>
-          <button className={`${button} bg-brand-lime text-brand-charcoal`} disabled={saving} onClick={() => setEditor({ kind: "session" })}>Seans ekle</button>
-          <button className={button} disabled={saving} onClick={() => setEditor({ kind: "schedule" })}>Haftalık şablon</button>
+          <button className={button} type="button" disabled={saving} onClick={() => moveWeek(7)}>Sonraki hafta</button>
+          <button className={`${button} bg-brand-lime text-brand-charcoal`} type="button" disabled={saving} onClick={() => setEditor({ kind: "session" })}>Seans ekle</button>
+          <button className={button} type="button" disabled={saving} onClick={() => setEditor({ kind: "schedule" })}>Haftalık şablon</button>
         </div>
         <p className="text-sm">Saatler Türkiye saatiyle gösterilir.</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
@@ -90,7 +90,7 @@ export function TrainingScreen() {
                 id: item.id,
                 node: <><strong>Antrenman</strong><br />{localTime(Date.parse(item.starts_at))}–{localTime(Date.parse(item.starts_at) + item.duration * 60_000)}
                   <br />{item.player_ids.length ? `${item.player_ids.length} oyuncu` : "Tüm kadro"}
-                  {Date.parse(item.starts_at) > Date.now() + 900_000 && <button className={`${button} mt-1`} disabled={saving}
+                  {Date.parse(item.starts_at) > Date.now() + 900_000 && <button className={`${button} mt-1`} type="button" disabled={saving}
                     onClick={() => setEditor({ kind: "session", session: item })}>Düzenle</button>}</>,
               })),
             ].sort((a, b) => a.time - b.time);
@@ -136,7 +136,7 @@ export function TrainingScreen() {
             </div>
           </fieldset>
           <div className="flex gap-2">
-            <button className={`${button} bg-brand-lime text-brand-charcoal`} disabled={saving}>Kaydet</button>
+            <button className={`${button} bg-brand-lime text-brand-charcoal`} type="submit" disabled={saving}>Kaydet</button>
             {session && <button className={button} type="submit" value="delete" formNoValidate disabled={saving}>Sil</button>}
             <button className={button} type="button" disabled={saving} onClick={() => setEditor(undefined)}>Vazgeç</button>
           </div>
