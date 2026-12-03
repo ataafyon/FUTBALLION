@@ -9,11 +9,11 @@ import { loadTrainingCalendar, saveTrainingCalendar } from "./lib/actions";
 import {
   addDays, calendarMatch, DAYS, localDay, localTime, SHORT_DAYS, slotTime, weekStart, type Calendar, type Session,
 } from "./lib/calendar";
-import { focusAttributes, groupOf, groupPlayerIds, GROUPS, planSentence, type GroupId } from "./lib/plan-ui";
+import { focusAttributes, groupOf, groupPlayerIds, GROUPS, type GroupId } from "./lib/plan-ui";
 import { FOCUSES, INTENSITIES } from "./lib/preview";
 
-const panel = "rounded-2xl border border-white/10 bg-black/55 shadow-xl ring-1 ring-brand-green/40 backdrop-blur-sm";
-const ghost = "rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold hover:border-brand-lime disabled:opacity-50";
+const panel = "rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm";
+const ghost = "rounded-lg border border-brand-silver/15 px-3 py-2 text-sm font-semibold hover:border-brand-lime disabled:opacity-50";
 /** Seans başlangıcına bu kadar kala değiştirilemez (sunucu kuralı). */
 const LOCK_MS = 15 * 60_000;
 const MATCH_ICON = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-13 3 2-1 4h-4l-1-4 3-2Z";
@@ -35,8 +35,8 @@ function defaultTime(startMinute: number, date?: string) {
 
 function PanelTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="flex items-center gap-2 border-b border-white/10 bg-gradient-to-r from-brand-green/40 to-transparent px-4 py-3 font-display text-xl font-extrabold italic text-white">
-      <span aria-hidden className="h-5 w-1.5 -skew-x-12 rounded-sm bg-brand-lime" />
+    <h2 className="flex items-center gap-2 px-4 py-3 font-display text-xl font-extrabold italic text-brand-silver">
+      <span aria-hidden className="h-1 w-5 shrink-0 rounded-full bg-brand-lime" />
       {children}
     </h2>
   );
@@ -48,10 +48,10 @@ function Segmented<T extends string | number>({ legend, name, value, options, di
 }) {
   return (
     <fieldset disabled={disabled}>
-      <legend className="mb-2 font-display font-bold text-white">{legend}</legend>
-      <div className="grid overflow-hidden rounded-xl border border-white/15" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <legend className="mb-2 font-display font-bold text-brand-silver">{legend}</legend>
+      <div className="grid overflow-hidden rounded-xl border border-brand-silver/15" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
         {options.map((option) => (
-          <label key={option.value} className="cursor-pointer border-l border-white/10 first:border-l-0 has-[:checked]:bg-brand-lime has-[:checked]:text-brand-charcoal has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-lime">
+          <label key={option.value} className="cursor-pointer border-l border-brand-silver/10 first:border-l-0 has-[:checked]:bg-brand-deep has-[:checked]:text-brand-lime has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-lime">
             <input type="radio" name={name} value={option.value} checked={value === option.value}
               onChange={() => onChange(option.value)} className="sr-only" />
             <span className="block py-2.5 text-center font-display font-bold">{option.label}</span>
@@ -163,13 +163,12 @@ export function TrainingScreen() {
   const matches = calendar?.matches.filter((match) => localDay(Date.parse(match.kickoff_at)) === day) ?? [];
   const locked = mode === "day" && (session ? Date.parse(session.starts_at) <= now + LOCK_MS : day < today);
   const players = form && calendar ? groupPlayerIds(calendar.players, form.group, form.custom) : [];
-  const sentence = form && planSentence(DAYS[index]!, form.group, form.duration, form.intensity, form.focus, players.length);
   const update = (patch: Partial<Form>) => setForm((current) => current && { ...current, ...patch });
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 text-brand-silver">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-3 font-display text-3xl font-extrabold italic text-white sm:text-4xl">
+        <h1 className="flex items-center gap-3 font-display text-3xl font-extrabold italic text-brand-silver sm:text-4xl">
           <span aria-hidden className="h-8 w-2 -skew-x-12 rounded-sm bg-brand-lime" />
           Antrenman
         </h1>
@@ -185,7 +184,7 @@ export function TrainingScreen() {
         </div>
       </div>
 
-      {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-950/40 px-3 py-2">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-brand-green/60 bg-brand-deep/60 px-3 py-2">{error}</p>}
       {calendar === undefined && !error && <p role="status">Takvim yükleniyor…</p>}
 
       {calendar && form && <>
@@ -199,7 +198,7 @@ export function TrainingScreen() {
             return (
               <button key={date} type="button" onClick={() => pick(date)} aria-current={active ? "date" : undefined}
                 aria-label={`${DAYS[position]} ${Number(date.slice(8))}: ${label}`}
-                className={`relative border-l border-white/10 px-1 py-2 first:border-l-0 sm:py-3 ${active ? "bg-brand-green/40 text-white" : "hover:bg-white/5"}`}>
+                className={`relative border-l border-brand-silver/10 px-1 py-2 first:border-l-0 sm:py-3 ${active ? "bg-brand-green/40 text-brand-silver" : "hover:bg-brand-silver/5"}`}>
                 <span className="block font-display text-base font-extrabold italic sm:text-2xl">{short}</span>
                 <span aria-hidden className={`mx-auto mt-1 block size-4 sm:hidden ${hasMatch ? "text-brand-lime" : first ? "" : "opacity-40"}`}>
                   <svg viewBox="0 0 24 24" className="size-full" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -219,8 +218,8 @@ export function TrainingScreen() {
             <PanelTitle><span id="gun-basligi">{mode === "schedule" ? "Haftalık şablon" : `${DAYS[index]} antrenmanı`}</span></PanelTitle>
             <div className="relative sm:aspect-[16/9]">
               <div className="hidden size-full sm:block"><DrillArt focus={form.focus} /></div>
-              <p className="px-4 pt-3 text-sm sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-gradient-to-t sm:from-black/85 sm:to-transparent sm:pb-3 sm:pt-8">
-                <span className="font-display text-lg font-bold italic text-white">{ATTRIBUTE_GROUPS[form.focus].label} çalışması</span>
+              <p className="px-4 pt-3 text-sm sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-gradient-to-t sm:from-brand-charcoal/85 sm:to-transparent sm:pb-3 sm:pt-8">
+                <span className="font-display text-lg font-bold italic text-brand-silver">{ATTRIBUTE_GROUPS[form.focus].label} çalışması</span>
                 <span className="block">{focusAttributes(form.focus)}</span>
               </p>
             </div>
@@ -228,7 +227,7 @@ export function TrainingScreen() {
               {matches.map((match) => {
                 const time = calendarMatch(match.kickoff_at);
                 return <li key={match.id} className="flex flex-wrap items-center justify-between gap-1 rounded-xl border border-brand-lime/40 bg-brand-lime/10 px-3 py-2">
-                  <span className="font-semibold text-white">{match.name}</span>
+                  <span className="font-semibold text-brand-silver">{match.name}</span>
                   <span className="text-sm tabular-nums">Isınma {time.warmup} · Maç {time.kickoff}–{time.end}</span>
                 </li>;
               })}
@@ -237,8 +236,8 @@ export function TrainingScreen() {
                 const group = GROUPS.find(({ id }) => id === groupOf(calendar.players, item.player_ids))!;
                 return <li key={item.id}>
                   <button type="button" onClick={() => pick(day, calendar, item.id)} aria-pressed={item.id === selected}
-                    className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left ${item.id === selected ? "border-brand-lime bg-white/10" : "border-white/10 hover:border-white/30"}`}>
-                    <span className="font-semibold text-white">{ATTRIBUTE_GROUPS[item.focus].label} · {group.id === "custom" ? `${item.player_ids.length} oyuncu` : group.label}</span>
+                    className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left ${item.id === selected ? "border-brand-lime bg-brand-silver/10" : "border-brand-silver/10 hover:border-brand-silver/30"}`}>
+                    <span className="font-semibold text-brand-silver">{ATTRIBUTE_GROUPS[item.focus].label} · {group.id === "custom" ? `${item.player_ids.length} oyuncu` : group.label}</span>
                     <span className="text-sm tabular-nums">{localTime(start)}–{localTime(start + item.duration * 60_000)}</span>
                   </button>
                 </li>;
@@ -246,7 +245,7 @@ export function TrainingScreen() {
               {day >= today && <li>
                 <button type="button" onClick={() => { setSelected("new"); setForm(formFor(calendar, undefined, false, day)); }}
                   aria-pressed={selected === "new"}
-                  className={`w-full rounded-xl border border-dashed px-3 py-2 font-semibold ${selected === "new" ? "border-brand-lime text-brand-lime" : "border-white/20 hover:border-white/40"}`}>
+                  className={`w-full rounded-xl border border-dashed px-3 py-2 font-semibold ${selected === "new" ? "border-brand-lime text-brand-lime" : "border-brand-silver/20 hover:border-brand-silver/40"}`}>
                   + Yeni seans
                 </button>
               </li>}
@@ -263,10 +262,10 @@ export function TrainingScreen() {
               {locked && <p className="text-sm">Bu seans başladı ya da başlamak üzere; değiştirilemez.</p>}
 
               <fieldset disabled={locked}>
-                <legend className="mb-2 font-display font-bold text-white">Çalışma türü</legend>
+                <legend className="mb-2 font-display font-bold text-brand-silver">Çalışma türü</legend>
                 <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                   {FOCUSES.map((focus) => (
-                    <label key={focus} className="relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-white/15 px-0.5 py-2.5 sm:py-3 text-center hover:border-white/40 has-[:checked]:border-brand-lime has-[:checked]:bg-brand-lime/10 has-[:checked]:text-white has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-lime">
+                    <label key={focus} className="relative flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-brand-silver/15 px-0.5 py-2.5 sm:py-3 text-center hover:border-brand-silver/40 has-[:checked]:border-brand-lime has-[:checked]:bg-brand-lime/10 has-[:checked]:text-brand-silver has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-lime">
                       <input type="radio" name="focus" value={focus} checked={form.focus === focus}
                         onChange={() => update({ focus })} className="peer sr-only" />
                       <svg viewBox="0 0 24 24" aria-hidden className="size-6 sm:size-8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -281,23 +280,23 @@ export function TrainingScreen() {
 
               <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
                 <label className="block">
-                  <span className="mb-2 block font-display font-bold text-white">Oyuncu grubu</span>
+                  <span className="mb-2 block font-display font-bold text-brand-silver">Oyuncu grubu</span>
                   <select disabled={locked} value={form.group} onChange={(event) => update({ group: event.target.value as GroupId })}
-                    className="w-full rounded-xl border border-white/15 bg-brand-charcoal px-3 py-2.5 text-white">
+                    className="w-full rounded-xl border border-brand-silver/15 bg-brand-charcoal px-3 py-2.5 text-brand-silver">
                     {GROUPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                   </select>
                 </label>
                 <label className="block">
-                  <span className="mb-2 block font-display font-bold text-white">Saat</span>
+                  <span className="mb-2 block font-display font-bold text-brand-silver">Saat</span>
                   <select name="time" disabled={locked} value={form.time} onChange={(event) => update({ time: event.target.value })}
-                    className="w-full rounded-xl border border-white/15 bg-brand-charcoal px-3 py-2.5 tabular-nums text-white">
+                    className="w-full rounded-xl border border-brand-silver/15 bg-brand-charcoal px-3 py-2.5 tabular-nums text-brand-silver">
                     {Array.from({ length: 96 }, (_, slot) => slotTime(slot * 15)).map((slot) => <option key={slot}>{slot}</option>)}
                   </select>
                 </label>
               </div>
 
-              {form.group === "custom" && <fieldset disabled={locked} className="max-h-48 overflow-y-auto rounded-xl border border-white/10 p-3">
-                <legend className="px-1 text-sm">Oyuncular</legend>
+              {form.group === "custom" && <fieldset disabled={locked} className="max-h-48 overflow-y-auto rounded-xl border border-brand-silver/10 p-3">
+                <legend className="px-1 text-sm">Oyuncular <strong className="font-display tabular-nums">({players.length} oyuncu)</strong></legend>
                 <div className="grid gap-1 sm:grid-cols-2">
                   {calendar.players.map(({ id, first_name, last_name }) => <label key={id} className="flex items-center gap-2">
                     <input type="checkbox" checked={form.custom.includes(id)} className="accent-[var(--color-brand-lime)]"
@@ -315,10 +314,10 @@ export function TrainingScreen() {
                 onChange={(intensity) => update({ intensity })} />
 
               {mode === "schedule" && <fieldset>
-                <legend className="mb-2 font-display font-bold text-white">Günler</legend>
+                <legend className="mb-2 font-display font-bold text-brand-silver">Günler</legend>
                 <div className="grid grid-cols-7 gap-1">
                   {SHORT_DAYS.map((short, position) => (
-                    <label key={short} className="cursor-pointer rounded-lg border border-white/15 py-2 text-center font-display font-bold has-[:checked]:border-brand-lime has-[:checked]:bg-brand-lime has-[:checked]:text-brand-charcoal">
+                    <label key={short} className="cursor-pointer rounded-lg border border-brand-silver/15 py-2 text-center font-display font-bold has-[:checked]:border-brand-lime has-[:checked]:bg-brand-deep has-[:checked]:text-brand-lime">
                       <input type="checkbox" name="weekdays" value={position + 1} checked={form.weekdays.includes(position + 1)} className="sr-only"
                         onChange={(event) => update({ weekdays: event.target.checked
                           ? [...form.weekdays, position + 1] : form.weekdays.filter((value) => value !== position + 1) })} />
@@ -328,11 +327,6 @@ export function TrainingScreen() {
                 </div>
               </fieldset>}
 
-              {sentence && !locked && <p className="border-t border-white/10 pt-4 text-center text-lg">
-                {mode === "schedule" ? "Seçili günlerde" : <><strong className="text-brand-lime">{sentence.day}</strong> günü</>} {sentence.who}{" "}
-                <strong className="text-brand-lime">{sentence.duration}</strong> yoğunlukta{" "}
-                <strong className="text-brand-lime">{sentence.focus}</strong> çalışması yapacak.
-              </p>}
 
               {!locked && <div className="mt-auto flex flex-wrap gap-2">
                 <button disabled={saving || (form.group === "custom" && !form.custom.length)}
