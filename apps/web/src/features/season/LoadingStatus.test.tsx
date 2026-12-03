@@ -9,6 +9,7 @@ import { DemoStandingsScreen } from "../standings/DemoStandingsScreen";
 import { StatsScreen } from "../stats-screen/StatsScreen";
 import { LoadingStatus } from "./LoadingStatus";
 
+vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/" }));
 // Vitest "@/" yolunu çözmez: ekranların kullandığı modüller gerçek dosyalarına yönlendirilir.
 vi.mock("@/features/season/LoadingStatus", () => import("./LoadingStatus"));
