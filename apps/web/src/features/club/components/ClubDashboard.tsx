@@ -118,7 +118,7 @@ export function ClubDashboard({ club, nextMatch, lineup, standings, recent, serv
 
 function LineupPitch({ lineup, kit }: Pick<ClubDashboardData, "lineup"> & { kit: ClubDashboardData["club"]["kit"] }) {
   return (
-    <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-white/20 bg-[repeating-linear-gradient(to_bottom,#1f6b3a_0_10%,#237a42_10%_20%)]">
+    <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-white/20 bg-[repeating-linear-gradient(to_bottom,var(--color-brand-deep)_0_10%,var(--color-brand-green)_10%_20%)]">
       <svg aria-hidden viewBox="0 0 100 125" preserveAspectRatio="none" className="absolute inset-0 size-full" fill="none" stroke="rgb(255 255 255 / 0.55)" strokeWidth="0.6">
         <rect x="3" y="3" width="94" height="119" />
         <line x1="3" y1="62.5" x2="97" y2="62.5" />
