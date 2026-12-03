@@ -34,6 +34,7 @@ function query(data: unknown) {
   return {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
+    in: vi.fn().mockReturnThis(),
     or: vi.fn().mockReturnThis(),
     gt: vi.fn().mockReturnThis(),
     is: vi.fn().mockReturnThis(),
@@ -88,7 +89,8 @@ it("sunucu kulübünün ana sayfa panosunu gösterir", async () => {
   expect(club.eq).toHaveBeenCalledWith("manager_id", "menajer");
   expect(club.order.mock.calls).toEqual([["created_at"], ["id"]]);
   expect(clubs.eq).toHaveBeenCalledWith("league_id", "lig");
-  expect(fixtures.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2], ["kind", "league"]]);
+  expect(fixtures.eq.mock.calls).toEqual([["league_id", "lig"], ["season", 2]]);
+  expect(fixtures.in).toHaveBeenCalledWith("kind", ["league", "cup"]);
   expect(players.eq).toHaveBeenCalledWith("club_id", "mavi");
   expect(tactic.eq).toHaveBeenCalledWith("club_id", "mavi");
   expect(html).toContain("Mavi Dalga Gücü logosu");

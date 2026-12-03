@@ -74,6 +74,7 @@ const menuGroups: readonly [MenuGroup, ...MenuGroup[]] = [
   {
     label: "Lig",
     items: [
+      { href: "/kupa", label: "Kupa", icon: "M8 3h8v6a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 2v5m-4 3h8m-7 0v-3h6v3" },
       { href: "/haberler", label: "Haberler", icon: ICON.news },
       { href: "/istatistik", label: "İstatistik", icon: ICON.stats },
       { href: "/karsilastir", label: "Karşılaştır", icon: ICON.compare },
