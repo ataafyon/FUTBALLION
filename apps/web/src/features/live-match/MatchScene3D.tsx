@@ -19,6 +19,7 @@ import { stadiumQuality, type RenderQuality, type QualityPreference } from "../m
 import { stadiumConfigFor, type StadiumConfig } from "../match-3d/stadium/config";
 import { StadiumSettings, useStadiumSettings } from "../match-3d/stadium/StadiumSettings";
 import { CENTER, MIDFIELD } from "../match-3d/scene/geometry";
+import { SAVER_FPS } from "../match-3d/quality/battery-saver";
 import { benchActor, benchCharacters } from "../match-3d/scene/bench-characters";
 import { frameStadium } from "../match-3d/scene/stadium-framing";
 import { PitchScene } from "../match-3d/scene/PitchScene";
@@ -44,6 +45,8 @@ type Props = PlaybackProps & {
   fpsOutput: RefObject<HTMLOutputElement | null>;
   stadium?: StadiumConfig;
   showRenderStats?: boolean;
+  /** GEL-12: pil tasarrufu → 30 fps, gölge ve yüksek kalite kapalı. */
+  batterySaver?: boolean;
 };
 
 function FrameQuality({ preference, fpsOutput, playing, quality, showRenderStats }: Pick<Props, "preference" | "fpsOutput" | "showRenderStats"> & {
@@ -454,7 +457,8 @@ const densityLabels = {
   empty: "Boş", sparse: "Az", medium: "Orta", high: "Yüksek", full: "Tam dolu",
 } satisfies Record<CrowdDensity, string>;
 
-export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, score, time, stadium, showRenderStats, ...props }: Props) {
+export default memo(function MatchScene3D({ preference: chosen, fpsOutput, batterySaver = false, kickoffAt, score, time, stadium, showRenderStats, ...props }: Props) {
+  const preference = batterySaver && chosen !== "2d" ? "low" : chosen;
   const [density, setDensity] = useState<CrowdDensity>("high");
   const { matchId, home, away } = props.script;
   const config = useMemo(() => stadium ?? stadiumConfigFor({ matchId, kickoffAt }, home), [stadium, matchId, kickoffAt, home]);
@@ -471,7 +475,8 @@ export default memo(function MatchScene3D({ preference, fpsOutput, kickoffAt, sc
       <StadiumSettings.Provider value={settings}>
         <PitchScene openRoof={props.cameraPreference.mode === "overhead"} lowQuality={quality === "low"} perimeter={perimeter} teamColors={config.seatColors} pattern={config.pattern}
           lighting={config.lighting} rainEnabled={stadiumQuality[quality].particles} matchId={matchId} scoreboard={{ score, time, clubs: perimeter.clubs }}
-          crowdDensity={stadium ? config.crowdDensity : density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined} className="h-full w-full">
+          crowdDensity={stadium ? config.crowdDensity : density} readCrowdFrame={readCrowdFrame} animate={props.pausedPosition === undefined}
+          maxFps={batterySaver ? SAVER_FPS : undefined} className="h-full w-full">
           {(colors) => (
             <>
               <FrameQuality preference={preference} fpsOutput={fpsOutput} playing={props.pausedPosition === undefined}
