@@ -93,10 +93,15 @@ export function createMatchdayStore(client: SupabaseClient): MatchdayStore {
         const owned = new Set(players.map((player) => player.id));
         const missing = [...tactic.startingEleven, ...tactic.substitutes].filter((id) => id && !owned.has(id));
         if (missing.length) {
-          const sales = await client.from("auctions").select("player_id")
-            .eq("seller_club_id", id).eq("status", "sold").in("player_id", missing);
+          // Kadrodan ayrılan oyuncu (satılan veya emekli olan) maçta yerine yedekle değiştirilir.
+          const [sales, retired] = await Promise.all([
+            client.from("auctions").select("player_id")
+              .eq("seller_club_id", id).eq("status", "sold").in("player_id", missing),
+            client.from("retired_players").select("player_id").eq("club_id", id).in("player_id", missing),
+          ]);
           if (sales.error) throw sales.error;
-          for (const { player_id } of sales.data) soldPlayerIds.add(player_id);
+          if (retired.error && retired.error.code !== "42P01") throw retired.error;
+          for (const { player_id } of [...sales.data, ...(retired.data ?? [])]) soldPlayerIds.add(player_id);
         }
       }
       return { id, name: club.data.name, isBot: club.data.manager_id === null, players, tactic, facilityLevels, soldPlayerIds };

@@ -57,6 +57,7 @@ declare
     "physioClinic":{"level":1,"upgradeCompletesAt":null},"fitnessCenter":{"level":1,"upgradeCompletesAt":null},
     "fanShop":{"level":1,"upgradeCompletesAt":null},"youthAcademy":{"level":1,"upgradeCompletesAt":null}}';
   next_fixtures jsonb := '[]';
+  attrs constant jsonb := '{"finishing":50,"shotPower":50,"passing":50,"dribbling":50,"crossing":50,"tackling":50,"marking":50,"heading":50,"pace":50,"strength":50,"stamina":50,"positioning":50,"decisions":50,"leadership":50,"reflexes":50,"handling":50,"goalkeeperPositioning":50}';
   t integer;
   i integer;
   moved integer;
@@ -84,6 +85,15 @@ begin
   end loop;
   insert into public.players (club_id, first_name, last_name, position, age, shirt_number, appearance, attributes)
     values (ids[1][1], 'Yaşlı', 'Oyuncu', 'MF', 45, 10, '{}', '{}'), (ids[3][1], 'Genç', 'Oyuncu', 'MF', 20, 10, '{}', '{}');
+  -- Sezon sonu kuralları için: 30→31 (fizik düşer), 32→33 (hepsi düşer), 33→34 (emekli olmaz),
+  -- 39→40 açık artırmada (emekli olmaz), sarı kartlı oyuncu.
+  insert into public.players (club_id, first_name, last_name, position, age, shirt_number, appearance, attributes, yellow_cards)
+    values (ids[2][1], 'Otuz', 'Bir', 'DF', 30, 11, '{}', attrs, 4),
+           (ids[2][1], 'Otuz', 'Uc', 'DF', 32, 12, '{}', attrs, 0),
+           (ids[2][1], 'Otuz', 'Dort', 'DF', 33, 13, '{}', attrs, 0),
+           (ids[2][1], 'Kirk', 'Pazar', 'DF', 39, 14, '{}', attrs, 0);
+  insert into public.auctions (world_id, player_id, seller_club_id, start_price, ends_at)
+    select world, id, ids[2][1], 1000, now() + interval '1 day' from public.players where club_id = ids[2][1] and age = 39;
 
   -- Botlarla dolu dünyada yeni menajer en alt AÇIK lige girer (bekleyen 3. Lig'e değil).
   if public.world_open_league(world) is distinct from lig[2] then
@@ -139,8 +149,19 @@ begin
     or exists (select 1 from public.leagues where world_id = world and not active)
     or (select league_id from public.clubs where id = ids[1][16]) <> lig[2]
     or (select league_id from public.clubs where id = ids[2][1]) <> lig[1]
-    or (select age from public.players where club_id = ids[1][1]) <> 45
+    or exists (select 1 from public.players where club_id = ids[1][1])
+    or (select age from public.retired_players where club_id = ids[1][1]) <> 46 - 1
     or (select age from public.players where club_id = ids[3][1]) <> 21
+    or (select count(*) from public.players where club_id = ids[2][1]) <> 4
+    or exists (select 1 from public.players where club_id = ids[2][1] and yellow_cards <> 0)
+    -- 31: fizik 47–49, diğerleri 50
+    or exists (select 1 from public.players p, jsonb_each_text(p.attributes) a where p.club_id = ids[2][1] and p.age = 31
+        and ((a.key in ('pace', 'strength', 'stamina') and a.value::int not between 47 and 49)
+          or (a.key not in ('pace', 'strength', 'stamina') and a.value::int <> 50)))
+    -- 33: fizik 47–49, diğerleri 48–49
+    or exists (select 1 from public.players p, jsonb_each_text(p.attributes) a where p.club_id = ids[2][1] and p.age = 33
+        and ((a.key in ('pace', 'strength', 'stamina') and a.value::int not between 47 and 49)
+          or (a.key not in ('pace', 'strength', 'stamina') and a.value::int not between 48 and 49)))
     or (select count(*) from public.fixtures f where f.league_id = any(lig) and f.season = 2 and f.seed is not null) <> 0 then
     raise exception 'Sezon geçişi sonucu hatalı.';
   end if;
