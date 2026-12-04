@@ -56,7 +56,7 @@ Bildirimlere şu kurallar uygulanır:
    - `VAPID_PRIVATE_KEY`: gizli anahtar.
    - `VAPID_SUBJECT`: iletişim adresi, örneğin `mailto:...`.
    Gizli anahtarı koda, PR'a veya sohbete yazmayın.
-3. PM `supabase/migrations/20261202100000_web_bildirim.sql` dosyasını uygular.
+3. PM `supabase/migrations/20261204100000_web_bildirim.sql` dosyasını uygular.
 
 Anahtarlar tanımlı değilse bildirimler kuyrukta bekler ve 7 gün sonra silinir. Maç günü bundan etkilenmez.
 

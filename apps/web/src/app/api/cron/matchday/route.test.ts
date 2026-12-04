@@ -11,6 +11,8 @@ vi.mock("../../../../features/server-matchday/lib/run", () => ({ runMatchday }))
 vi.mock("../../../../features/server-matchday/lib/supabase-store", () => ({ createMatchdayStore: () => ({}) }));
 vi.mock("../../../../features/server-matchday/lib/transfer-cron", () => ({ runTransferCron: async () => {} }));
 vi.mock("../../../../features/server-youth/lib/run", () => ({ runDueYouthTrainings: async () => 0 }));
+vi.mock("../../../../features/notifications/lib/push-cycle", () => ({ runPushCycle: async () => ({ sent: 0 }) }));
+vi.mock("../../../../features/notifications/lib/push-server", () => ({ createPushStore: () => ({}), createWebPushSender: () => ({}) }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -31,5 +33,5 @@ it("tesis tamamlama RPC'si hata verse de maç gününü çalıştırır", async 
   expect(log).toHaveBeenCalledWith("Tesis inşaatları tamamlanamadı.", error);
   expect(runMatchday).toHaveBeenCalledOnce();
   expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({ played: 2 });
+  await expect(response.json()).resolves.toEqual({ played: 2, notifications: 0 });
 });

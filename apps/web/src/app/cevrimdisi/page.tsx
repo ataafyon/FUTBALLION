@@ -4,7 +4,7 @@ import "@/features/layout/stadium-theme.css";
 import { RetryButton } from "@/features/pwa/RetryButton";
 
 // GEL-12 (#315): servis çalışanı ağ yokken bu sayfayı gösterir (önbellekte saklanır).
-export const metadata: Metadata = { title: "Bağlantı yok · FUTBALLION" };
+export const metadata: Metadata = { title: "Bağlantı yok" };
 
 export default function OfflinePage() {
   return (
