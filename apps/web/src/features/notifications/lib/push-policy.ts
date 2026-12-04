@@ -2,6 +2,7 @@
 // - Maç bildirimlerini fikstürden üretir; sonuç, yayın bitmeden ASLA kuyruğa girmez (spoiler yok).
 // - Gece sessizliği (varsayılan 23:00–08:00, Türkiye saati) ve saatte en çok 4 bildirim.
 import { buildNotification, groupNotifications, type Notification, type NotificationEvent } from "@futballion/notify";
+import { FACILITY_LABELS, type FacilityType } from "@futballion/shared";
 
 export type NotificationType = NotificationEvent["type"];
 
@@ -157,4 +158,38 @@ export function planDispatch(pending: readonly PendingNotice[], sentThisHour: nu
   }
   plan.sentIds.push(...ready.map((item) => item.id));
   return plan;
+}
+
+// --- Veritabanı tetikleyicilerinden gelen olaylar ---
+
+const text = (value: unknown, max = 60) => typeof value === "string" && value.length > 0 && value.length <= max ? value : null;
+const count = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 99 ? value : null;
+
+/**
+ * Kuyruktaki olay kaydını (veritabanı tetikleyicisi yazar) bildirim metnine çevirir.
+ * Metin tek kaynaktan, `@futballion/notify` şablonlarından gelir. Bozuk/bilinmeyen kayıt → null (gönderilmez).
+ */
+export function notificationFromEvent(raw: unknown): Notification | null {
+  if (!raw || typeof raw !== "object") return null;
+  const event = raw as Record<string, unknown>;
+  const playerName = text(event.playerName);
+  switch (event.type) {
+    case "outbid":
+    case "auction-won":
+    case "auction-lost":
+      return playerName ? buildNotification({ type: event.type, playerName }) : null;
+    case "injury":
+    case "suspension": {
+      const matches = count(event.matches);
+      return playerName && matches ? buildNotification({ type: event.type, playerName, matches }) : null;
+    }
+    case "construction-complete": {
+      const facility = typeof event.facilityType === "string" && Object.hasOwn(FACILITY_LABELS, event.facilityType)
+        ? FACILITY_LABELS[event.facilityType as FacilityType] : null;
+      const level = count(event.level);
+      return facility && level ? buildNotification({ type: event.type, facilityName: facility, level }) : null;
+    }
+    default:
+      return null;
+  }
 }

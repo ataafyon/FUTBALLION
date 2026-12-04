@@ -42,6 +42,15 @@ Maç günü zamanlayıcısı her çalıştığında bildirim döngüsünü de ç
 - **Maç başladı:** İlk yarı yayını başlayınca, canlı izleme linkiyle gönderilir.
 - **Maç sonucu:** Yalnızca ikinci yarı yayını **bittikten sonra** kuyruğa girer. Bildirim yayından önce sonucu göstermez.
 
+Veritabanı tetikleyicileri şu olayları da kuyruğa ekler (`20261204110000_bildirim_olaylari.sql`). Bunlar zamanlayıcının bir sonraki çalışmasında, yani en geç 5 dk içinde gider:
+
+- **Teklifin geçildi:** Önceki en yüksek teklifi veren kulübe gider.
+- **Açık artırma:** Kazanan kulübe "kazandın", diğer teklif verenlere "kaybettin" gider.
+- **İnşaat bitti:** Tesis seviyesi artınca gider.
+- **Sakatlık ve ceza:** Maçta olduysa, kulübün maç yayını **bittikten sonra** gider (spoiler yok).
+
+Bildirim metinleri tek kaynaktan, `packages/notify` şablonlarından gelir. Bildirim eklenemezse asıl işlem (teklif, maç sonu, tesis) bozulmaz. Sezon sonu ve sözleşme bildirimleri, bu işlemler oyuna eklenince bağlanacak.
+
 Bildirimlere şu kurallar uygulanır:
 
 - **Gece sessizliği:** Varsayılan 23:00–08:00 (Türkiye saati). Oyuncu bu aralığı profilinden değiştirebilir.
@@ -56,7 +65,7 @@ Bildirimlere şu kurallar uygulanır:
    - `VAPID_PRIVATE_KEY`: gizli anahtar.
    - `VAPID_SUBJECT`: iletişim adresi, örneğin `mailto:...`.
    Gizli anahtarı koda, PR'a veya sohbete yazmayın.
-3. PM `supabase/migrations/20261204100000_web_bildirim.sql` dosyasını uygular.
+3. PM `supabase/migrations/20261204100000_web_bildirim.sql` ve `20261204110000_bildirim_olaylari.sql` dosyalarını sırayla uygular.
 
 Anahtarlar tanımlı değilse bildirimler kuyrukta bekler ve 7 gün sonra silinir. Maç günü bundan etkilenmez.
 

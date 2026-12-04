@@ -5,14 +5,21 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendNotification } from "web-push";
 import type { PushSender, PushStore, PushUser } from "./push-cycle";
-import type { FixtureNotice, PendingNotice } from "./push-policy";
+import { notificationFromEvent, type FixtureNotice, type PendingNotice } from "./push-policy";
 
 const HOUR_MS = 60 * 60 * 1000;
 
 type OutboxRow = {
-  id: number; user_id: string; type: string; title: string; body: string; link: string;
-  priority: "low" | "high"; not_before: string; expires_at: string;
+  id: number; user_id: string; type: string; title: string | null; body: string | null; link: string | null;
+  priority: "low" | "high" | null; not_before: string; expires_at: string; event: unknown;
 };
+
+/** Hazır metinli satır (maç bildirimleri) ya da olay satırı (tetikleyiciler). */
+function rowNotification(row: OutboxRow) {
+  if (row.event != null) return notificationFromEvent(row.event);
+  return row.title && row.body && row.link && row.priority
+    ? { title: row.title, body: row.body, link: row.link, priority: row.priority } : null;
+}
 
 export function createPushStore(client: SupabaseClient): PushStore {
   return {
@@ -62,10 +69,17 @@ export function createPushStore(client: SupabaseClient): PushStore {
     async claim(now) {
       const { data, error } = await client.rpc("claim_notification_outbox", { cutoff: now.toISOString() });
       if (error) throw error;
-      return (data as OutboxRow[]).map((row): PendingNotice & { userId: string } => ({
-        id: row.id, userId: row.user_id, type: row.type, notBefore: row.not_before, expiresAt: row.expires_at,
-        notification: { title: row.title, body: row.body, link: row.link, priority: row.priority },
-      }));
+      const rows = data as OutboxRow[];
+      const claimed: (PendingNotice & { userId: string })[] = [];
+      const broken: number[] = [];
+      for (const row of rows) {
+        const notification = rowNotification(row);
+        if (!notification) broken.push(row.id);
+        else claimed.push({ id: row.id, userId: row.user_id, type: row.type, notBefore: row.not_before, expiresAt: row.expires_at, notification });
+      }
+      // Bozuk kayıt gönderilmez, kuyruktan düşer.
+      if (broken.length) await client.from("notification_outbox").update({ sent_at: now.toISOString() }).in("id", broken);
+      return claimed;
     },
     async loadUsers(userIds) {
       const users = new Map<string, PushUser>();

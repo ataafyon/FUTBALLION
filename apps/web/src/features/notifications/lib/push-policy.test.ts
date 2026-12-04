@@ -1,7 +1,7 @@
 import { buildNotification } from "@futballion/notify";
 import { describe, expect, it } from "vitest";
 import {
-  DEFAULT_PUSH_SETTINGS, HOURLY_LIMIT, isQuietHour, matchNotifications, planDispatch,
+  DEFAULT_PUSH_SETTINGS, HOURLY_LIMIT, isQuietHour, matchNotifications, notificationFromEvent, planDispatch,
   type FixtureNotice, type PendingNotice,
 } from "./push-policy";
 
@@ -91,5 +91,26 @@ describe("planDispatch", () => {
     const settings = { ...DEFAULT_PUSH_SETTINGS, disabledTypes: ["injury"] };
     const plan = planDispatch([item(1, "injury"), { ...item(2), expiresAt: minutes(-1) }, item(3, "outbid", minutes(5))], 0, settings, NOON);
     expect(plan).toEqual({ send: [], sentIds: [], droppedIds: [1, 2] });
+  });
+});
+
+describe("notificationFromEvent (veritabanı tetikleyicisi olayları)", () => {
+  it("transfer, inşaat, sakatlık ve ceza olayları notify şablonuyla metne döner", () => {
+    expect(notificationFromEvent({ type: "outbid", playerName: "Arın Gökyel" }))
+      .toEqual({ title: "Teklifin geçildi", body: "Arın Gökyel için daha yüksek bir teklif verildi.", priority: "high", link: "/transfer" });
+    expect(notificationFromEvent({ type: "auction-won", playerName: "Arın Gökyel" })?.title).toBe("Açık artırmayı kazandın");
+    expect(notificationFromEvent({ type: "auction-lost", playerName: "Arın Gökyel" })?.title).toBe("Açık artırmayı kaybettin");
+    expect(notificationFromEvent({ type: "construction-complete", facilityType: "physioClinic", level: 4 })?.body)
+      .toBe("Fizik tedavi kliniği artık 4. seviyede.");
+    expect(notificationFromEvent({ type: "injury", playerName: "Arın Gökyel", matches: 3 })?.link).toBe("/kadro");
+    expect(notificationFromEvent({ type: "suspension", playerName: "Arın Gökyel", matches: 1 })?.title).toBe("Oyuncun ceza aldı");
+  });
+
+  it("bozuk ya da bilinmeyen olay gönderilmez", () => {
+    for (const raw of [null, "x", {}, { type: "outbid" }, { type: "injury", playerName: "A B", matches: 0 },
+      { type: "construction-complete", facilityType: "__proto__", level: 2 }, { type: "hack", playerName: "x" },
+      { type: "outbid", playerName: "x".repeat(200) }]) {
+      expect(notificationFromEvent(raw)).toBeNull();
+    }
   });
 });
