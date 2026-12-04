@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminClient } from "@/features/auth/lib/membership";
 
+export const metadata = { title: "Hatalar" };
+
 // GEL-13 (#316): son 7 günün en sık 20 istemci hatası (yalnızca yönetici).
 const kindLabels: Record<string, string> = {
   error: "Hata",
