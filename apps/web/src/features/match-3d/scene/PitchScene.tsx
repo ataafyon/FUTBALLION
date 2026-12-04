@@ -16,6 +16,7 @@ import { StadiumScoreboard, type ScoreboardProps } from "../stadium/scoreboard/S
 import { pitchOrigin } from "./geometry";
 import { PlayerMeshes } from "./PlayerMeshes";
 import { Stadium } from "./Stadium";
+import { FrameCap } from "../quality/FrameCap";
 
 const MOBILE_QUERY = "(max-width: 767px), (orientation: landscape) and (max-height: 540px)";
 const PORTRAIT_PHONE_QUERY = "(orientation: portrait) and (max-width: 767px)";
@@ -60,7 +61,7 @@ const lightLabels = {
 } satisfies Record<Lighting, string>;
 
 export function PitchScene({ children, lowQuality, ultra = false, openRoof = false, pattern, teamColors, perimeter,
-  crowdDensity, readCrowdFrame, lighting = "night", matchId, scoreboard, rainEnabled = false, animate = children != null, className = "aspect-[16/10] w-full" }: {
+  crowdDensity, readCrowdFrame, lighting = "night", matchId, scoreboard, rainEnabled = false, animate = children != null, maxFps, className = "aspect-[16/10] w-full" }: {
   children?: ReactNode | ((colors: SceneColors, mobile: boolean) => ReactNode);
   lowQuality?: boolean;
   ultra?: boolean;
@@ -75,6 +76,8 @@ export function PitchScene({ children, lowQuality, ultra = false, openRoof = fal
   rainEnabled?: boolean;
   scoreboard?: ScoreboardProps;
   animate?: boolean;
+  /** GEL-12: pil tasarrufu → saniyede en çok bu kadar kare. */
+  maxFps?: number;
   className?: string;
 }) {
   const mobile = useSyncExternalStore(subscribeToMobile, isMobile, getServerQuality);
@@ -105,13 +108,14 @@ export function PitchScene({ children, lowQuality, ultra = false, openRoof = fal
           dpr={pitchPixelRatio(window.devicePixelRatio, mobile, simplified)}
           gl={{ antialias: true }}
           shadows={simplified ? false : { type: PCFSoftShadowMap }}
-          frameloop={animate ? "always" : "demand"}
+          frameloop={animate ? (maxFps ? "never" : "always") : "demand"}
           onCreated={({ camera, gl }) => {
             camera.lookAt(0, 0, 0);
             gl.toneMapping = ACESFilmicToneMapping;
             gl.outputColorSpace = SRGBColorSpace;
           }}
           fallback={<p className="p-4 text-brand-silver">Cihazınız üç boyutlu sahayı desteklemiyor.</p>}>
+          {animate && maxFps && <FrameCap fps={maxFps} />}
           <CameraLens portrait={portrait} />
           <StadiumLighting colors={colors} lighting={lighting} weather={weather} lowQuality={simplified} rainSeed={rainSeed} />
           <mesh position={[0, -0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}>

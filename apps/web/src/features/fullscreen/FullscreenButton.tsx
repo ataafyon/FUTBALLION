@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getFullscreenMode, type FullscreenMode } from "./lib/mode";
+import { isPhone, lockLandscape, unlockOrientation } from "./lib/orientation";
 
 type WebkitDocument = Document & {
   webkitFullscreenEnabled?: boolean;
@@ -79,10 +80,13 @@ export function FullscreenButton({ className = "" }: { className?: string }) {
     const doc = document as WebkitDocument;
     try {
       if (isFullscreenNow()) {
+        unlockOrientation(screen.orientation);
         await (doc.exitFullscreen ? doc.exitFullscreen() : doc.webkitExitFullscreen?.());
       } else {
         const el = document.documentElement as WebkitElement;
         await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen?.());
+        // GEL-12: telefonda maçı yatay izle (destek yoksa sessizce geçer).
+        if (isPhone(navigator.maxTouchPoints ?? 0, Math.min(screen.width, screen.height))) await lockLandscape(screen.orientation);
       }
     } catch {
       // Tarayıcı reddederse sessizce geç.

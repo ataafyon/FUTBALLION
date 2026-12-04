@@ -3,12 +3,20 @@ import { buildNotification, groupNotifications, scheduleFor } from "./index";
 import type { Notification, NotificationEvent } from "./index";
 
 const playerName = "Arın Gökyel";
-const reminder = { type: "match-reminder", opponent: "Kuzeyyeli SK" } as const;
+const reminder = { type: "match-reminder", opponent: "Kuzeyyeli SK", minutes: 15 } as const;
 const outbid = { type: "outbid", playerName } as const;
 
 describe("buildNotification", () => {
   const cases: [NotificationEvent, string, string, Notification["priority"], string][] = [
-    [reminder, "Yarın maç var", "Yarın saat 21:00'de rakibin Kuzeyyeli SK.", "low", "/fikstur"],
+    [reminder, "Maçın yaklaşıyor", "Rakibin Kuzeyyeli SK. Taktiğin 15 dk sonra kilitlenecek.", "high", "/taktik"],
+    [
+      { type: "match-started", homeTeam: "Gökova SK", awayTeam: "Kuzeyyeli SK", fixtureId: "f 1" },
+      "Maç başladı", "Gökova SK – Kuzeyyeli SK canlı yayında.", "high", "/mac/f%201/canli",
+    ],
+    [
+      { type: "match-result", homeTeam: "Gökova SK", awayTeam: "Kuzeyyeli SK", homeGoals: 1, awayGoals: 1, fixtureId: "f1" },
+      "Maç sonucu", "Gökova SK 1–1 Kuzeyyeli SK", "low", "/mac/f1",
+    ],
     [
       { type: "match-result", homeTeam: "Gökova SK", awayTeam: "Kuzeyyeli SK", homeGoals: 0, awayGoals: 2 },
       "Maç sonucu", "Gökova SK 0–2 Kuzeyyeli SK", "low", "/fikstur",
@@ -79,7 +87,7 @@ describe("groupNotifications", () => {
 });
 
 describe("scheduleFor", () => {
-  const low = buildNotification(reminder);
+  const low = buildNotification({ type: "contract-expiring", playerName, days: 3 });
 
   it.each([
     ["2026-12-31T20:59:59.999Z", "2026-12-31T20:59:59.999Z"],

@@ -6,6 +6,8 @@ import { createMatchdayStore } from "../../../../features/server-matchday/lib/su
 import { createSeasonStore, runSeasonRollover } from "../../../../features/server-matchday/lib/season-cron";
 import { runTransferCron } from "../../../../features/server-matchday/lib/transfer-cron";
 import { runDueYouthTrainings } from "../../../../features/server-youth/lib/run";
+import { runPushCycle } from "../../../../features/notifications/lib/push-cycle";
+import { createPushStore, createWebPushSender } from "../../../../features/notifications/lib/push-server";
 
 export async function GET(request: Request) {
   if (!isAuthorizedCronRequest(request.headers.get("authorization"), process.env.CRON_SECRET)) {
@@ -30,7 +32,14 @@ export async function GET(request: Request) {
     });
     try {
       const played = await runMatchday(createMatchdayStore(client), new Date());
-      return Response.json(youth ? { played, youth } : { played });
+      // GEL-06 (#309): bildirimler maç gününü asla durdurmaz (ör. migration henüz uygulanmadıysa).
+      let notifications = 0;
+      try {
+        notifications = (await runPushCycle(createPushStore(client), createWebPushSender(), new Date())).sent;
+      } catch {
+        notifications = -1;
+      }
+      return Response.json(youth ? { played, youth, notifications } : { played, notifications });
     } finally {
       await runTransferCron(client);
       // Sezon geçişi maç gününü durdurmaz; hata kaydedilir, sonraki dakikada yeniden denenir.

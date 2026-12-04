@@ -12,6 +12,7 @@ import { saveRemoteTactic } from "./lib/actions";
 import { INSTRUCTIONS, instructionKeys, isInstructionValue } from "./lib/instructions";
 import { assignStarter, changeFormation, createTactic, getSlots, MAX_SUBSTITUTES, reconcileSubstitutionPlan, toggleSubstitute } from "./lib/lineup";
 import { loadTactic, saveTactic } from "./lib/storage";
+import { PushOfferCard } from "../notifications/PushOfferCard";
 
 const control = "min-h-11 rounded-lg border border-brand-green bg-brand-charcoal px-3 text-brand-silver";
 const panel = "min-w-0 space-y-3 rounded-2xl border border-brand-green/40 bg-brand-charcoal/75 p-4 shadow-xl ring-1 ring-brand-green/20 backdrop-blur-sm";
@@ -50,6 +51,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
   const [tactic, setTactic] = useState(initial);
   const [selected, setSelected] = useState(0);
   const [isSaving, startSaving] = useTransition();
+  const [savedRemote, setSavedRemote] = useState(false);
   const toast = useToast();
   const slot = getSlots(tactic.formation)[selected];
   const starter = players.find((p) => p.id === tactic.startingEleven[selected]);
@@ -64,11 +66,19 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
       else toast.error("Taktik kaydedilemedi.");
       return;
     }
+    // GEL-12: taktik çevrimdışı kaydedilemez; sunucu doğrulaması şart (adil oyun).
+    if (!navigator.onLine) {
+      toast.error("Çevrimdışıyken taktik kaydedilemez. Bağlantı gelince tekrar dene.");
+      return;
+    }
     startSaving(async () => {
       try {
         const { error } = await saveRemoteTactic(tactic);
         if (error) toast.error(error);
-        else toast.success("Taktik kaydedildi.");
+        else {
+          toast.success("Taktik kaydedildi.");
+          setSavedRemote(true);
+        }
       } catch {
         toast.error("Taktik kaydedilemedi. Tekrar dene.");
       }
@@ -84,6 +94,7 @@ function TacticEditor({ players, initial, localClub }: { players: Player[]; init
           {isSaving ? "Kaydediliyor…" : "Taktiği kaydet"}
         </button>
       </div>
+      <PushOfferCard show={savedRemote} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <section className={panel}>
           <h2 className="mb-3 flex items-center gap-2 font-display text-xl font-extrabold italic text-brand-silver before:h-1 before:w-5 before:shrink-0 before:rounded-full before:bg-brand-lime">İlk 11</h2>

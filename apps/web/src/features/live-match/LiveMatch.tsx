@@ -9,6 +9,8 @@ import { MatchAudio } from "../match-3d/audio/MatchAudio";
 import { CameraModeSelector } from "../match-3d/camera";
 import { useCameraPreference } from "../match-3d/camera/camera-preference";
 import { QualitySettings } from "../match-3d/quality/QualitySettings";
+import { parseBatterySaverChoice } from "../match-3d/quality/battery-saver";
+import { useBatterySaver } from "../match-3d/quality/useBatterySaver";
 import { useQualityPreference } from "./useQualityPreference";
 import { matchFrame } from "./lib/clock";
 import { MatchLineups } from "./MatchLineups";
@@ -59,6 +61,7 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
       "yellow_card", "red_card", "injury", "substitution",
     ].includes(action.kind)) : [];
   const quality = useQualityPreference();
+  const battery = useBatterySaver();
   const using3D = quality.preference !== "2d";
   const [showPhoneHint, setShowPhoneHint] = useState(true);
   const [showFps, setShowFps] = useState(false);
@@ -82,7 +85,7 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
       <div className={`relative grid h-[min(54vw,28rem)] min-h-0 min-w-0 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-deep/40 [@media(orientation:landscape)_and_(max-height:540px)]:h-auto [@media(orientation:landscape)_and_(max-height:540px)]:flex-1 ${using3D ? "[@media(orientation:portrait)_and_(max-width:767px)]:h-auto [@media(orientation:portrait)_and_(max-width:767px)]:aspect-[100/62] [@media(orientation:portrait)_and_(max-width:767px)]:w-full" : ""}`}>
         {shootoutAction && !replaying
           ? <ShootoutScene action={shootoutAction} readPosition={clock.readPosition} perspective={using3D} />
-          : using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} readCameraFrame={clock.readCameraFrame} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
+          : using3D ? <Scene3D script={script} kickoffAt={kickoffAt} score={display.score} time={display.time} readPosition={clock.readPosition} readCameraFrame={clock.readCameraFrame} pausedPosition={pausedPosition} cameraPreference={cameraPreference} preference={quality.preference} fpsOutput={fpsOutput} batterySaver={battery.active} /> : <MatchPitch script={script} readPosition={clock.readPosition} />}
         {using3D && showFps && !shootoutAction && (
           <output ref={fpsOutput} aria-live="off" className="pointer-events-none absolute right-2 top-2 z-30 rounded bg-brand-charcoal/80 px-2 py-1 text-xs text-brand-silver">
             FPS ölçülüyor…
@@ -110,7 +113,7 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
         </div>
       )}
 
-      <div aria-label="Spiker altyazıları" className="flex h-28 shrink-0 flex-col justify-end overflow-auto rounded-lg bg-brand-deep/40 p-2 text-sm [@media(orientation:landscape)_and_(max-height:540px)]:h-20">
+      <div aria-label="Spiker altyazıları" className="[@media(orientation:landscape)_and_(max-height:540px)]:order-3 flex h-28 shrink-0 flex-col justify-end overflow-auto rounded-lg bg-brand-deep/40 p-2 text-sm [@media(orientation:landscape)_and_(max-height:540px)]:h-20">
         <ul className="overflow-auto" aria-hidden="true">
           {frame.subtitles.map((item) => (
             <li key={item.id} className={item === frame.action ? "font-bold text-brand-lime" : "text-brand-silver/80"}>{item.commentary}</li>
@@ -119,7 +122,7 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
         <p aria-live="polite" aria-atomic="true" className={frame.action ? "sr-only" : ""}>{frame.action?.commentary ?? "Maçın başlaması bekleniyor."}</p>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5" aria-label="Oynatma kontrolleri" role="group">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:order-2 [@media(orientation:landscape)_and_(max-height:540px)]:z-40 [@media(orientation:landscape)_and_(max-height:540px)]:-mt-14 [@media(orientation:landscape)_and_(max-height:540px)]:mx-2 [@media(orientation:landscape)_and_(max-height:540px)]:rounded-lg [@media(orientation:landscape)_and_(max-height:540px)]:bg-brand-charcoal/60 [@media(orientation:landscape)_and_(max-height:540px)]:p-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:backdrop-blur" aria-label="Oynatma kontrolleri" role="group">
         <button type="button" className={button} disabled={liveIsGrowing} onClick={clock.togglePlaying}>
           {clock.playing ? "Durdur" : !liveIsGrowing && clock.position >= script.durationMs ? "Tekrarı izle" : "Oynat"}
         </button>
@@ -186,25 +189,38 @@ export function LiveMatch({ script: source, startAt, kickoffAt = startAt, server
                 FPS göster
               </label>
             )}
+            {using3D && (
+              <label className="grid gap-1 font-display text-brand-silver">
+                Pil tasarrufu (30 fps, gölgesiz)
+                <select value={battery.choice} onChange={(event) => battery.setChoice(parseBatterySaverChoice(event.currentTarget.value))}
+                  className="min-h-9 rounded border border-brand-green bg-brand-charcoal px-2">
+                  <option value="auto">Otomatik (pil %20 altı)</option>
+                  <option value="on">Açık</option>
+                  <option value="off">Kapalı</option>
+                </select>
+              </label>
+            )}
             <MatchAudio script={script} elapsedMs={elapsedMs} playing={clock.playing && !replaying && !clock.jump && !clock.awaitingHighlight} />
           </div>
         </details>
         <FullscreenButton className="relative z-40" />
       </div>
-      {frame.extraTime && (
-        <details className="shrink-0 rounded-lg bg-brand-deep px-3 py-2 text-sm">
-          <summary className="cursor-pointer font-display font-bold">Uzatma</summary>
-          {extraEvents.length ? (
-            <ul className="mt-2 max-h-36 overflow-auto">
-              {extraEvents.map((action) => <li key={action.id}>{action.minute}′ {action.commentary}</li>)}
-            </ul>
-          ) : <p>Henüz uzatma olayı yok.</p>}
-        </details>
-      )}
-      {frame.shootout && <ShootoutList kicks={frame.kicks.flatMap(({ shootout, side }) =>
-        shootout && side ? [{ ...shootout, team: script[side].name }] : []
-      )} />}
-      <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
+      <div className="flex flex-col gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:order-4">
+        {frame.extraTime && (
+          <details className="shrink-0 rounded-lg bg-brand-deep px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-display font-bold">Uzatma</summary>
+            {extraEvents.length ? (
+              <ul className="mt-2 max-h-36 overflow-auto">
+                {extraEvents.map((action) => <li key={action.id}>{action.minute}′ {action.commentary}</li>)}
+              </ul>
+            ) : <p>Henüz uzatma olayı yok.</p>}
+          </details>
+        )}
+        {frame.shootout && <ShootoutList kicks={frame.kicks.flatMap(({ shootout, side }) =>
+          shootout && side ? [{ ...shootout, team: script[side].name }] : []
+        )} />}
+        <MatchLineups homeName={script.home.name} awayName={script.away.name} script={script} />
+      </div>
     </section>
   );
 }
