@@ -42,7 +42,7 @@ Maç günü zamanlayıcısı her çalıştığında bildirim döngüsünü de ç
 - **Maç başladı:** İlk yarı yayını başlayınca, canlı izleme linkiyle gönderilir.
 - **Maç sonucu:** Yalnızca ikinci yarı yayını **bittikten sonra** kuyruğa girer. Bildirim yayından önce sonucu göstermez.
 
-Veritabanı tetikleyicileri şu olayları da kuyruğa ekler (`20261202110000_bildirim_olaylari.sql`). Bunlar zamanlayıcının bir sonraki çalışmasında, yani en geç 5 dk içinde gider:
+Veritabanı tetikleyicileri şu olayları da kuyruğa ekler (`20261204110000_bildirim_olaylari.sql`). Bunlar zamanlayıcının bir sonraki çalışmasında, yani en geç 5 dk içinde gider:
 
 - **Teklifin geçildi:** Önceki en yüksek teklifi veren kulübe gider.
 - **Açık artırma:** Kazanan kulübe "kazandın", diğer teklif verenlere "kaybettin" gider.
