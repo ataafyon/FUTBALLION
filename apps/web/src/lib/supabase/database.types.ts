@@ -11,6 +11,9 @@ type JoinClub = Pick<Club, "name" | "crest"> & {
   kits: { home: KitColors; away?: KitColors };
 };
 
+/** İstemci hata raporu (src/lib/error-report.ts → ClientErrorReport). */
+type ClientErrorReportJson = { [key: string]: string | number | null };
+
 type JoinPlayer = Pick<Player, "position" | "age" | "appearance" | "attributes"> & {
   first_name: string;
   last_name: string;
@@ -362,6 +365,19 @@ export type Database = {
       start_youth_training: {
         Args: { p_club: string; p_role: string };
         Returns: string;
+      };
+      /** GEL-13 (#316): kişisel veri içermeyen istemci hata raporu; sunucuda hız sınırı. */
+      report_client_error: {
+        Args: { report: ClientErrorReportJson };
+        Returns: boolean;
+      };
+      /** GEL-13 (#316): yalnızca yönetici; son 7 günün en sık 20 hatası. */
+      client_error_summary: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          kind: string; message: string; browser: string; os: string; renderer: string;
+          occurrences: number; last_seen: string;
+        }[];
       };
     };
     Enums: { [_ in never]: never };

@@ -128,6 +128,12 @@ export function AuthForm({ mode }: { mode: "signIn" | "signUp" }) {
           Ham IP adresi ve cihaz kimliği adil oyun tablosuna yazılmaz. Özetleri son kayıttan 90 gün sonra sileriz.
           Yetkili yöneticiler şüpheli kulüp eşleşmelerini ve teklifleri inceleyebilir.
         </p>
+        <p className="mt-2">
+          Oyun sayfalarında bir hata olursa ya da 3D maç takılırsa anonim bir rapor göndeririz: hata mesajının kısa hali,
+          sorgu dizesi olmadan sayfa yolu, tarayıcı ve işletim sistemi türü (sürüm yok), ekran kartı adı, kalite ayarı ve FPS özeti.
+          E-posta, kullanıcı kimliği, IP veya tam adres rapora girmez. Raporları 30 gün sonra sileriz. Performans ölçümünü
+          canlı maçtaki “Yayın ayarları”ndan kapatabilirsin.
+        </p>
       </details>
       <p className="mt-4 text-center text-sm">
         {isSignUp ? "Zaten hesabın var mı?" : "Hesabın yok mu?"}{" "}

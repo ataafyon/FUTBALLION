@@ -1,11 +1,13 @@
 "use client"; // Hata sınırları istemci bileşeni olmalı
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/error-report";
 
 /** Oyun sayfalarında beklenmeyen hata. Menü (AppShell) yerinde kalır, sadece içerik değişir. */
 export default function GameError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    reportClientError("react", error);
   }, [error]);
 
   return (
