@@ -28,6 +28,8 @@ export async function loadRemoteMarket() {
     supabase.from("players").select(playerColumns).eq("club_id", club.id).order("shirt_number")
       .overrideTypes<PlayerRow[], { merge: false }>(),
     client.from("auctions").select(auctionColumns).eq("world_id", club.world_id).neq("status", "open")
+      // Emekli olan oyuncunun eski ilanı geçmişte kalır ama listede gösterilmez.
+      .not("player_id", "is", null)
       .order("ends_at", { ascending: false }).order("id").limit(10)
       .order("amount", { referencedTable: "leading", ascending: false }).limit(1, { referencedTable: "leading" })
       .overrideTypes<AuctionRow[], { merge: false }>(),

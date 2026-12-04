@@ -61,7 +61,7 @@ Supabase'e migration'lar **SQL Editor** üzerinden elle uygulanır (CLI kullanı
 5. Oyunun sahibi onaylayınca: Supabase → SQL Editor → dosyanın tamamını yapıştır → Run. "Destructive operation" uyarısı kısıt değiştirmede normaldir; veri silen komut varsa ayrıca kontrol edin.
 6. Doğrulama sorgusu çalıştırın (yeni fonksiyon/sütun var mı, yetkiler doğru mu), sonra PR'ı birleştirip yayınlayın.
 
-En son uygulanan migration (bu belge yazıldığında): `20261203220000_kupa_kurasi_3_haftadan_sonra.sql`.
+En son uygulanan migration (bu belge yazıldığında): `20261203220000_kupa_kurasi_3_haftadan_sonra.sql`. Onay bekleyen: `20261204120000_sezon_sonu_yaslanma_emeklilik.sql`.
 
 Supabase ücretsiz planda otomatik yedek yoktur. Gerçek oyuncular gelmeden ücretli plana geçilmesi (günlük yedek) önerilir.
 
@@ -85,7 +85,8 @@ Supabase ücretsiz planda otomatik yedek yoktur. Gerçek oyuncular gelmeden ücr
 - Yeni menajer boş bot kulübü olan en alt açık lige girer; yer yoksa veya sezon başladıysa bekleme listesine alınır.
 - **Kupa:** her açık lig her sezon 16 takımlı eleme; kura 3. haftadan sonra; turlar 4, 11, 19, 27. haftaların ertesi günü; tarafsız saha, uzatma + penaltı; bilet geliri lig maçının 2 katı ve yarı yarıya; ödül 150.000 / 90.000 / 50.000 + 50.000; kupa kulüp profiline yazılır.
 - **Sezon geçişi:** tüm lig maçları bittikten 3 saat sonra; yeni sezon 4 gün sonra başlar. Düşme/çıkma, bekleyen ligleri açma, yeni fikstür, oyuncu yaşı +1, sezon ödülleri ve bekleme listesi tek işlemde.
-- **Kartlar:** direkt kırmızı 2 maç, ikinci sarıdan kırmızı 1 maç, her 5 sarı 1 maç ceza; dostluk maçları sayılmaz.
+- **Kartlar:** direkt kırmızı 2 maç, ikinci sarıdan kırmızı 1 maç, her 5 sarı 1 maç ceza; dostluk maçları sayılmaz. Sarı kart sayacı sezon başında sıfırlanır.
+- **Yaşlanma ve emeklilik (sezon geçişinde):** 31+ fiziksel özellikler 1–3, 33+ diğerleri 1–2 puan düşer; 35'te %25, 36'da %50, 37'de %75, 38+ kesin emeklilik. 18'in altına düşen bot kadroları gençlerle tamamlanır. Sözleşmeler bitmez.
 
 Ayrıntılar ve gerekçeler: [GAME_DESIGN.md](GAME_DESIGN.md), [decisions/](decisions).
 
@@ -100,10 +101,8 @@ Ayrıntılar ve gerekçeler: [GAME_DESIGN.md](GAME_DESIGN.md), [decisions/](deci
 
 ## 9. Açık işler (bu belge yazıldığında)
 
-**İlk sezon bitmeden yapılmalı:**
-- Sezon geçişinde sözleşme sürelerinin azalması ve biten sözleşmeler.
-- Yaşlı oyuncuların özellik düşüşü ve emeklilik (yerel demoda `declineWithAge` var, sunucuda yok).
-- Sarı kart sayacının sezon başında sıfırlanması.
+**İlk sezon bitmeden izlenmeli:**
+- Emekli oyuncuların oyunda gösterilmesi (haberler / kulüp geçmişi): veri `retired_players` tablosunda, ekran yok.
 - Canlıda henüz görülmedi: sezon geçişi, kupa maçları, uzatma/penaltı yayını, alt lig ekleme ekranı. Test dünyasında izlenmeli.
 
 **Açılış için:**

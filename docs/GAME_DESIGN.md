@@ -64,7 +64,9 @@ Yaş seçimi stratejiktir. Ayrıntılar [karar 0009'da](decisions/0009-enerji-ve
 | Liderlik ve kart | Gerideki takım sahadaki her 30 ve üzeri oyuncu başına %1 güç kazanır, en çok %3. 30 ve üzeri oyuncular %15 daha az kart görür. |
 | Fizik | Maçta hız ve ivme 17–21 yaşta +%4, 22–29 yaşta %0, 30 ve üzerinde −%4. |
 
-- Öneri: 35 yaşından sonra emeklilik ihtimali başlar.
+- **Emeklilik (Kesin, 4 Aralık 2026):** sezon geçişinde 35 yaşında %25, 36'da %50, 37'de %75 ihtimalle, 38 ve üzeri kesin emekli olur (oyuncu ve sezon tohumuyla). Açık artırmadaki oyuncu o sezon emekli olmaz. Emekliler `retired_players` tablosuna yazılır. 18'in altına düşen **bot** kadroları 17 yaşında, başlangıç özellikli gençlerle 18'e tamamlanır; insan menajer kadrosunu transfer ve akademiyle tamamlar.
+- **Sözleşme (Kesin, 4 Aralık 2026):** sözleşmeler bitmez; oyuncu kulüpte kalır.
+- Sarı kart sayacı her sezon başında sıfırlanır; çekilmekte olan ceza maçları devam eder.
 
 ## 3. Oyuncu özellikleri — Kesin: hepsi 50'den başlar
 Özellikler 1–100 arasıdır. Liste aşağıdadır (öneri; motor geliştikçe netleşir):

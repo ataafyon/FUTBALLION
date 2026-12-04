@@ -13,6 +13,7 @@ function store(overrides: Partial<SeasonStore> = {}): SeasonStore & { started: u
     nextSeasonLeagues: async () => Array.from({ length: 16 }, (_, index) => ({ clubId: `k${index}`, leagueId: "lig-1" })),
     startNextSeason: async (...args) => { started.push(args); },
     ensureCups: async () => {},
+    refillBotSquads: async () => {},
     ...overrides,
   };
 }

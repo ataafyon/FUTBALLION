@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { nextSeasonStartDate, planNextSeasonFixtures, type ClubLeague } from "@futballion/league";
 import { CLUBS_PER_LEAGUE, ROUNDS_PER_SEASON } from "@futballion/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { planBotRefill, type SquadMember } from "./bot-refill";
 
 const MATCHES_PER_LEAGUE = (CLUBS_PER_LEAGUE / 2) * ROUNDS_PER_SEASON;
 /** Son maçın canlı yayını bitmeden sezon numarası değişmesin. */
@@ -15,6 +16,8 @@ export interface SeasonStore {
   startNextSeason(worldId: string, season: number, fixtures: unknown[]): Promise<void>;
   /** Sezonun kupa kurasını çeker (ilk tur saati gelmeden, bir kez). */
   ensureCups(worldId: string): Promise<void>;
+  /** Emeklilikten sonra 18'in altına düşen bot kadrolarını tamamlar. */
+  refillBotSquads(worldId: string, season: number): Promise<void>;
 }
 
 export function seasonSeed(worldId: string, season: number) {
@@ -51,6 +54,8 @@ export async function runSeasonRollover(store: SeasonStore, now: Date): Promise<
         away_club_id: fixture.awayClubId,
       })));
       started++;
+      await store.refillBotSquads(world.id, season).catch((error: unknown) =>
+        console.error("Bot kadroları tamamlanamadı.", world.id, error));
       await store.ensureCups(world.id).catch((error: unknown) => console.error("Kupa kurası çekilemedi.", world.id, error));
     } catch (error) {
       console.error("Yeni sezon başlatılamadı.", world.id, error);
@@ -88,6 +93,17 @@ export function createSeasonStore(client: SupabaseClient): SeasonStore {
       const { data, error } = await client.rpc("next_season_leagues", { p_world: worldId, p_season: season });
       if (error) throw error;
       return (data as { club_id: string; league_id: string }[]).map(({ club_id, league_id }) => ({ clubId: club_id, leagueId: league_id }));
+    },
+    async refillBotSquads(worldId, season) {
+      const { data, error } = await client.from("clubs").select("id, players(position, shirt_number)")
+        .eq("world_id", worldId).is("manager_id", null);
+      if (error) throw error;
+      const rows = (data as { id: string; players: SquadMember[] }[])
+        .flatMap(({ id, players }) => planBotRefill(id, season, players));
+      if (rows.length) {
+        const { error: insertError } = await client.from("players").insert(rows);
+        if (insertError) throw insertError;
+      }
     },
     async ensureCups(worldId) {
       const { error } = await client.rpc("ensure_season_cups", { p_world: worldId });
