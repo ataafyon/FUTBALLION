@@ -6,6 +6,8 @@ export type CameraMode = typeof CAMERA_MODES[number];
 
 export const MATCH_FOV = 48;
 export function overheadBounds(aspect: number) {
+  // Pencere 0 genişlik/yükseklikteyken oran 0 veya sonsuz olur; sınırlar NaN olmasın diye sahanın oranı kullanılır.
+  if (!Number.isFinite(aspect) || aspect <= 0) aspect = (PITCH_LENGTH + 8) / (PITCH_WIDTH + 8);
   const height = Math.max(PITCH_WIDTH + 8, (PITCH_LENGTH + 8) / aspect);
   const width = height * aspect;
   return { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 };
