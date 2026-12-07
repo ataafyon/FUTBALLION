@@ -62,6 +62,8 @@ export function matchTimeLabel({ minute, second, extraTime, shootout }: { minute
 }
 
 export function actionProgress(action: ScriptAction, position: number) {
+  // Süresi 0 olan eylemde bölme NaN verirdi; eylem başladıysa bitmiş say.
+  if (action.duration <= 0) return position >= action.t ? 1 : 0;
   return Math.min(1, Math.max(0, (position - action.t) / action.duration));
 }
 
